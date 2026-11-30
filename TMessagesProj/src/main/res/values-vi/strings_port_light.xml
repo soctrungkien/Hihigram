@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="SearchFilterByType">Lọc theo loại</string>
+    <string name="SearchFilterPhotos">Ảnh</string>
+    <string name="SearchFilterVideos">Video</string>
+    <string name="SearchFilterVoice">Tin nhắn thoại</string>
+    <string name="SearchFilterRound">Tin nhắn video</string>
+    <string name="SearchFilterLocations">Vị trí</string>
+    <string name="SearchFilterPinned">Đã ghim</string>
+    <string name="SearchFilterMentions">Đề cập</string>
+
+    <string name="UpdateInstalling">Đang cập nhật…</string>
+    <string name="UpdateInstallingRelaunch">Ứng dụng sẽ khởi động lại sau khi cập nhật xong.</string>
+    <string name="UpdateInstallingNotification">Bạn sẽ được thông báo khi cập nhật hoàn tất.</string>
+    <string name="UpdateInstalledNotification">Cập nhật hoàn tất. Nhấn để mở ứng dụng.</string>
+    <string name="UpdateFailedToInstall">Cài đặt cập nhật thất bại với mã lỗi: %d</string>
+
+    <string name="FilterZalgo">Lọc ký tự \"Zalgo\"</string>
+    <string name="FilterZalgoInfo">Xóa các ký tự \"%1$s\" trong tên và tin nhắn.</string>
+</resources>

@@ -172,6 +172,23 @@ import java.util.Scanner;
 import tw.nekomimi.nekogram.NekoConfig;
 
 public class PaymentFormActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
+    static {
+        try {
+            com.exteragram.messenger.security.SensitiveRequestConfirmation.verifyPolicy();
+        } catch (Throwable ignored) {
+            // native policy may not be registered yet; keep payment screens usable
+        }
+    }
+
+    @Override
+    public Dialog showDialog(Dialog dialog) {
+        Dialog shown = super.showDialog(dialog);
+        if (shown != null) {
+            com.exteragram.messenger.security.SensitiveRequestConfirmation.onDialogShown(shown);
+        }
+        return shown;
+    }
+
     private final static List<String> WEBVIEW_PROTOCOLS = Arrays.asList(
             "http",
             "https"

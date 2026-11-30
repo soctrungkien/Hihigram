@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+
+ This is the source code of exteraGram for Android.
+
+ We do not and cannot prevent the use of our code,
+ but be respectful and credit the original author.
+
+ Copyright @exteraGram, 2022-2026
+
+-->
+
+<resources>
+    <string name="ExportDelay">Güvenliğiniz nedeniyle verilerinizi indirmeye **%1$s** sonra başlayabilirsiniz. Bu talebin sizin tarafınızdan yapıldığından emin olmak ve yetkisiz durumlarda müdahale edebilmeniz için tüm cihazlarınıza bilgi verildi.\n\nLütfen **%2$s** tarihinde aynı cihaz üzerinden talebinizi yineleyin.</string>
+    <string name="ExportInvalid">Yeni bir veri dışa aktarma talebinde bulunduğunuz için önceki talep iptal edildi.</string>
+    <string name="ExportSettings">Ayarları Dışa Aktar</string>
+</resources>

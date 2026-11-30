@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="SettingsSaved">Settings file saved successfully.</string>
+    <string name="PluginAnalyzerUpdateTitle">Analyzer Update</string>
+    <string name="PluginAnalyzerUpdateInfo">A new version of the plugin analyzer is available.</string>
+    <string name="SearchPhotoInfo">Services can use images following their privacy policies and terms of use.</string>
+    <string name="PlayerLyrics">Lyrics</string>
+</resources>

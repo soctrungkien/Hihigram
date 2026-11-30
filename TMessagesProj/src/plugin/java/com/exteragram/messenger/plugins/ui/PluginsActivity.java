@@ -19,6 +19,8 @@ import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.plugins.Plugin;
 import com.exteragram.messenger.plugins.PluginsConstants;
 import com.exteragram.messenger.plugins.PluginsController;
+import com.exteragram.messenger.plugins.catalog.PluginCatalogController;
+import com.exteragram.messenger.plugins.catalog.ui.PluginCatalogActivity;
 import com.exteragram.messenger.preferences.BasePreferencesActivity;
 import com.exteragram.messenger.plugins.ui.components.EmptyPluginsView;
 import com.exteragram.messenger.plugins.ui.components.PluginCell;
@@ -140,6 +142,15 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
             @Override
             public void onClick(View v) {
                 presentFragment(new PluginsInfoActivity());
+            }
+        });
+
+        ActionBarMenuItem catalogItem = menu.addItem(3, R.drawable.settings_business);
+        catalogItem.setContentDescription(LocaleController.getString(R.string.PluginCatalog));
+        catalogItem.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                presentFragment(new PluginCatalogActivity(PluginCatalogController.ALL_REPOSITORIES));
             }
         });
         return view;

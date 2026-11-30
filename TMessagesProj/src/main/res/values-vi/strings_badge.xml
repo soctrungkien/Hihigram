@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ApiBadge">Hiện huy hiệu Hihigram</string>
+    <string name="ApiBadgeDesc">Hiện huy hiệu cạnh tên người dùng khi dịch vụ huy hiệu xác nhận.</string>
+    <string name="HihigramBadge">Huy hiệu Hihigram</string>
+</resources>

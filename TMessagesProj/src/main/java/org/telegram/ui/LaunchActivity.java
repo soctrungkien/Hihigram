@@ -69,6 +69,7 @@ import android.view.ActionMode;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.plugins.IntentsController;
 import com.exteragram.messenger.plugins.PluginsController;
+import com.exteragram.messenger.updater.UpdaterUtils;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.KeyEvent;
@@ -300,7 +301,6 @@ import tw.nekomimi.nekogram.helpers.MonetHelper;
 import tw.nekomimi.nekogram.helpers.SettingsHelper;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.helpers.remote.PagePreviewRulesHelper;
-import tw.nekomimi.nekogram.helpers.remote.UpdateHelper;
 import tw.nekomimi.nekogram.settings.GhostModeActivity;
 import tw.nekomimi.nekogram.settings.MainTabsCustomizeActivity;
 import tw.nekomimi.nekogram.settings.NekoSettingsActivity;
@@ -6985,11 +6985,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         final int accountNum = currentAccount;
         if (progress != null) progress.init();
-        UpdateHelper.getInstance().checkNewVersionAvailable((res, error) -> {
+        UpdaterUtils.getAppUpdate((res, error) -> {
             SharedConfig.lastUpdateCheckTime = System.currentTimeMillis();
             SharedConfig.saveConfig();
             AndroidUtilities.runOnUIThread(() -> {
-                if (res != null) {
+                if (res != null && error == null) {
                     SharedConfig.setNewAppVersionAvailable(res);
                     if (res.can_not_skip) {
                         showUpdateActivity(accountNum, res, false);
@@ -7004,7 +7004,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                             if (error == null) {
                                 BulletinFactory.of(fragment).createSimpleBulletin(R.raw.done, LocaleController.getString(R.string.YourVersionIsLatestNax)).show();
                             } else {
-                                AlertsCreator.createSimpleAlert(this, getString(R.string.ErrorOccurred) + "\n" + error).show();
+                                AlertsCreator.createSimpleAlert(this, getString(R.string.ErrorOccurred) + "\n" + error.text).show();
                             }
                         }
                     }
@@ -7015,7 +7015,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                     progress.end();
                 }
             });
-        }, updateAlways);
+        });
         if (progress != null) {
             progress.init();
         }

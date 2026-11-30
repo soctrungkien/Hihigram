@@ -149,6 +149,9 @@ import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.hooks.MenuItemRecord;
 import com.exteragram.messenger.plugins.ui.components.PluginsMenuWrapper;
 import com.exteragram.messenger.plugins.utils.MenuContextBuilder;
+import com.exteragram.messenger.messageexport.MessageExport;
+import com.exteragram.messenger.pdf.ui.PdfViewerActivity;
+import com.exteragram.messenger.utils.ui.ChatSearchFilterUiHelper;
 import com.exteragram.messenger.feed.FeedChatIntegration;
 import com.exteragram.messenger.feed.FeedChannelActions;
 import com.exteragram.messenger.feed.FeedController;
@@ -801,6 +804,8 @@ public class ChatActivity extends BaseFragment implements
     private FrameLayout searchContainer;
     private ImageView searchCalendarButton;
     private ImageView searchUserButton;
+    private ImageView searchFilterButton;
+    private final ChatSearchFilterUiHelper searchFilterUiHelper = new ChatSearchFilterUiHelper(this);
     private AnimatedTextView searchCountText;
     private AnimatedTextView searchExpandList;
     private AnimatedTextView searchOtherButton;
@@ -881,6 +886,7 @@ public class ChatActivity extends BaseFragment implements
     public static final int SEARCH_MY_MESSAGES = 1;
     public static final int SEARCH_PUBLIC_POSTS = 2;
     public static final int SEARCH_CHANNEL_POSTS = 3;
+    public static final int SEARCH_FEED = 4;
     private int searchType;
 
     public TL_account.TL_businessChatLink businessLink = null;
@@ -1935,6 +1941,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int topic_close = 60;
     private final static int open_forum = 61;
     private final static int combine_message = 6200;
+    private final static int export_image = 9701;
 
     private final static int translate = 62;
     private final static int scheduled = 63;
@@ -9886,7 +9893,7 @@ public class ChatActivity extends BaseFragment implements
                     updateSearchUpDownButtonVisibility(true);
                     updatePagedownButtonVisibility(true);
                     searchingQuery = searchItem.getSearchField().getText().toString();
-                    getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, false, searchingUserMessages, searchingChatMessages, !TextUtils.isEmpty(searchingQuery) || searchingReaction != null, searchingReaction, searchingType);
+                    getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, false, searchingUserMessages, searchingChatMessages, !TextUtils.isEmpty(searchingQuery) || searchingReaction != null, searchingReaction, searchFilterUiHelper.getFilter());
                     AndroidUtilities.hideKeyboard(searchItem.getSearchField());
                     return true;
                 }
@@ -10274,7 +10281,7 @@ public class ChatActivity extends BaseFragment implements
     public void hitSearch() {
         searchWas = true;
         updateSearchButtons(0, 0, -1);
-        getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchingType);
+        getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchFilterUiHelper.getFilter());
         searchItemVisible = searching = !TextUtils.isEmpty(searchingQuery) || searchingReaction != null;
         updateBottomOverlay();
         updateSearchUpDownButtonVisibility(true);
@@ -11901,6 +11908,7 @@ public class ChatActivity extends BaseFragment implements
         actionModeOtherItem.addSubItem(nkbtn_hide, R.drawable.msg_disable, LocaleController.getString(R.string.Hide));
         actionModeOtherItem.addSubItem(nkbtn_report, R.drawable.msg_report, LocaleController.getString(R.string.ReportChat));
         actionModeOtherItem.addSubItem(nkbtn_detail,R.drawable.msg_info,LocaleController.getString(R.string.MessageDetails));
+        actionModeOtherItem.addSubItem(export_image, R.drawable.msg_photos, LocaleController.getString(R.string.MessageExport));
 
         actionMode.setItemVisibility(nkactionbarbtn_reply, ChatObject.canSendMessages(currentChat) && (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 1) && NaConfig.INSTANCE.getActionBarButtonReply().Bool() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(edit, canEditMessagesCount == 1 && (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 1) && NaConfig.INSTANCE.getActionBarButtonEdit().Bool() ? View.VISIBLE : View.GONE);
@@ -11914,6 +11922,7 @@ public class ChatActivity extends BaseFragment implements
         actionMode.setItemVisibility(share, View.GONE);
 
         actionModeOtherItem.setSubItemVisibility(star, selectedMessagesCanStarIds[0].size() + selectedMessagesCanStarIds[1].size() != 0);
+        actionModeOtherItem.setSubItemVisibility(export_image, MessageExport.canExport(this, selectedMessagesCanCopyIds));
         boolean doShrinkActionBarItems = isActionBarTooNarrow && actionMode.getItem(edit).getVisibility() == View.VISIBLE && actionMode.getItem(copy).getVisibility() == View.VISIBLE && actionMode.getItem(delete).getVisibility() == View.VISIBLE;
         if (doShrinkActionBarItems) {
             actionMode.getItem(nkactionbarbtn_reply).setVisibility(View.GONE);
@@ -12094,14 +12103,19 @@ public class ChatActivity extends BaseFragment implements
             @Override
             protected void measureChildWithMargins(View child, int parentWidthMeasureSpec, int widthUsed, int parentHeightMeasureSpec, int heightUsed) {
                 if (child == searchCountText) {
-                    int leftMargin = 18;
+                    float leftMargin = 18;
                     if (searchCalendarButton != null && searchCalendarButton.getVisibility() != GONE) {
                         leftMargin += 48;
                     }
                     if (searchUserButton != null && searchUserButton.getVisibility() != GONE) {
                         leftMargin += 48;
                     }
+                    if (searchFilterButton != null && searchFilterButton.getVisibility() != GONE) {
+                        leftMargin += 45.33f;
+                    }
                     ((MarginLayoutParams) child.getLayoutParams()).leftMargin = AndroidUtilities.dp(leftMargin);
+                } else if (child == searchFilterButton) {
+                    ((MarginLayoutParams) child.getLayoutParams()).leftMargin = AndroidUtilities.dp(2.66f) + ChatSearchFilterUiHelper.getButtonLeftMargin(searchCalendarButton, searchUserButton);
                 }
                 super.measureChildWithMargins(child, parentWidthMeasureSpec, widthUsed, parentHeightMeasureSpec, heightUsed);
             }
@@ -12200,6 +12214,16 @@ public class ChatActivity extends BaseFragment implements
                 }, themeDelegate).create());
             });
             searchCalendarButton.setContentDescription(LocaleController.getString(R.string.JumpToDate));
+
+            searchFilterButton = searchFilterUiHelper.createButton(getContext(), themeDelegate, searchItem, this::onSearchMessagesFilterChanged);
+            searchContainer.addView(searchFilterButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP));
+        }
+    }
+
+    private void onSearchMessagesFilterChanged() {
+        if (!searchingForUser && searchItem != null) {
+            getSearchItemListener().onSearchPressed(searchItem.getSearchField());
+            updateSearchUpDownButtonVisibility(true);
         }
     }
 
@@ -12934,7 +12958,7 @@ public class ChatActivity extends BaseFragment implements
         mentionContainer.getAdapter().searchUsernameOrHashtag(null, 0, null, false, true);
         searchItem.setSearchFieldHint(null);
         searchItem.clearSearchText();
-        getMediaDataController().searchMessagesInChat(searchingQuery = "", dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchingType = null);
+        getMediaDataController().searchMessagesInChat(searchingQuery = "", dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchFilterUiHelper.getFilter());
     }
 
     private void updateTranslateItemVisibility() {
@@ -26439,7 +26463,7 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == NotificationCenter.chatSearchResultsLoading) {
             if (classGuid == (Integer) args[0]) {
                 if (searchItem != null) {
-                    searchItem.setShowSearchProgress(!TextUtils.isEmpty(searchingQuery) || searchingReaction != null);
+                    searchItem.setShowSearchProgress(!TextUtils.isEmpty(searchingQuery) || searchingReaction != null || searchFilterUiHelper.getFilter() != null);
                 }
                 onSearchLoadingUpdate(true);
                 if (messagesSearchAdapter != null) {
@@ -29970,6 +29994,7 @@ public class ChatActivity extends BaseFragment implements
     private void updateSearchCountText() {
         if (searchCountText != null) {
             boolean animated = !LocaleController.isRTL;
+            boolean approximate = chatMode != MODE_SEARCH && getMediaDataController().isSearchCountApproximate();
             if (searchLastCount < 0) {
                 searchCountText.setText("", animated);
             } else if (searchLastCount == 0) {
@@ -29977,7 +30002,7 @@ public class ChatActivity extends BaseFragment implements
             } else if (searchingFiltered) {
                 searchCountText.setText(LocaleController.formatPluralString("TaggedMessages", searchLastCount), animated);
             } else if (chatMode == MODE_SEARCH || isMessagesSearchListVisible()) {
-                searchCountText.setText(LocaleController.formatPluralString("SearchMessagesResultCount", searchLastCount, LocaleController.formatNumber(searchLastCount, ' ')), animated);
+                searchCountText.setText(LocaleController.formatPluralString("SearchMessagesResultCount", searchLastCount, (approximate ? "≈" : "") + LocaleController.formatNumber(searchLastCount, ' ')), animated);
             } else {
                 searchCountText.setText(LocaleController.formatString(R.string.Of, searchLastIndex + 1, searchLastCount), animated);
             }
@@ -39055,7 +39080,7 @@ public class ChatActivity extends BaseFragment implements
         if (searchItem != null) {
             searchItem.setSearchFieldText(text, false);
         }
-        getMediaDataController().searchMessagesInChat(searchingQuery = (text == null ? "" : text), dialog_id, mergeDialogId, classGuid, 0, threadMessageId, false, searchingUserMessages, searchingChatMessages, !TextUtils.isEmpty(text), searchingReaction, searchingType = null);
+        getMediaDataController().searchMessagesInChat(searchingQuery = (text == null ? "" : text), dialog_id, mergeDialogId, classGuid, 0, threadMessageId, false, searchingUserMessages, searchingChatMessages, !TextUtils.isEmpty(text), searchingReaction, searchFilterUiHelper.getFilter());
         updatePinnedMessageView(true);
     }
 
@@ -39122,6 +39147,10 @@ public class ChatActivity extends BaseFragment implements
         if (searchUserButton != null) {
             searchUserButton.setVisibility(View.GONE);
         }
+        if (searchFilterButton != null) {
+            searchFilterButton.setVisibility(View.GONE);
+        }
+        searchFilterUiHelper.clear();
         if (channelHashtags || forcePublic || ChatObject.isChannelAndNotMegaGroup(currentChat) && ChatObject.isPublic(currentChat) && searchingHashtag != null) {
             defaultSearchPage = 2;
             defaultSearchPage = NaConfig.INSTANCE.getSearchHashtagDefaultPageChannel().Int();
@@ -39148,7 +39177,7 @@ public class ChatActivity extends BaseFragment implements
             searchItem.setSearchFieldText(hashtag, false);
             searchItem.setSearchFieldHint(LocaleController.getString(R.string.SearchHashtagsHint));
         }
-        getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, false, searchingUserMessages, searchingChatMessages, false, searchingReaction, searchingType);
+        getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, false, searchingUserMessages, searchingChatMessages, false, searchingReaction, searchFilterUiHelper.getFilter());
         updatePinnedMessageView(true);
         hashtagSearchEmptyView.showProgress(true);
         showMessagesSearchListView(true);
@@ -42624,6 +42653,12 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public void onSearchFilterCleared(FiltersView.MediaFilterData filterData) {
             super.onSearchFilterCleared(filterData);
+            if (searchFilterUiHelper.onFilterCleared(filterData)) {
+                if (searchItem != null && searchItem.isSearchFieldVisible2()) {
+                    onSearchMessagesFilterChanged();
+                }
+                return;
+            }
             if (actionBarSearchTags != null) {
                 actionBarSearchTags.clear();
             }
@@ -42643,6 +42678,9 @@ public class ChatActivity extends BaseFragment implements
             }
             if (searchUserButton != null) {
                 searchUserButton.setVisibility(View.VISIBLE);
+            }
+            if (searchFilterButton != null) {
+                searchFilterButton.setVisibility(View.VISIBLE);
             }
             if (searchingForUser) {
                 mentionContainer.getAdapter().searchUsernameOrHashtag(null, 0, null, false, true);
@@ -42859,7 +42897,7 @@ public class ChatActivity extends BaseFragment implements
                 hashtagSearchTabs.tabs.scrollToTab(defaultSearchPage, defaultSearchPage);
             }
 
-            getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchingType);
+            getMediaDataController().searchMessagesInChat(searchingQuery, dialog_id, mergeDialogId, classGuid, 0, threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchFilterUiHelper.getFilter());
         }
 
         @Override
@@ -42914,8 +42952,14 @@ public class ChatActivity extends BaseFragment implements
                 if (searchUserButton != null) {
                     searchUserButton.setVisibility(View.VISIBLE);
                 }
+                if (searchFilterButton != null) {
+                    searchFilterButton.setVisibility(View.VISIBLE);
+                }
                 searchingUserMessages = null;
                 searchingChatMessages = null;
+                if (searchFilterUiHelper.getFilter() != null) {
+                    onSearchMessagesFilterChanged();
+                }
             }
         }
 
@@ -45037,6 +45081,9 @@ public class ChatActivity extends BaseFragment implements
             if (url == null) {
                 return;
             }
+            if (cell != null && webpage != null && webpage.document != null && PdfViewerActivity.openWebPageDocument(ChatActivity.this, cell.getMessageObject())) {
+                return;
+            }
             Uri uri = Uri.parse(url);
             if (uri == null) {
                 return;
@@ -45847,6 +45894,9 @@ public class ChatActivity extends BaseFragment implements
                         PhotoViewer.getInstance().setParentActivity(ChatActivity.this, themeDelegate);
                         PhotoViewer.getInstance().openPhoto(message, ChatActivity.this, message.type != 0 ? dialog_id : 0, message.type != 0 ? mergeDialogId : 0, message.type != 0 ? getTopicId() : 0, photoViewerProvider);
                         handled = true;
+                    }
+                    if (!handled && PdfViewerActivity.isPdf(message)) {
+                        handled = PdfViewerActivity.open(ChatActivity.this, message);
                     }
                     if (MarkdownParser.isMarkdown(message) || MarkdownParser.isDiff(message)) {
                         parseMarkdownAsync(message);
@@ -46881,6 +46931,8 @@ public class ChatActivity extends BaseFragment implements
 
         themeDescriptions.add(new ThemeDescription(searchCalendarButton, ThemeDescription.FLAG_BACKGROUNDFILTER | ThemeDescription.FLAG_DRAWABLESELECTEDSTATE, null, null, null, null, Theme.key_actionBarActionModeDefaultSelector));
         themeDescriptions.add(new ThemeDescription(searchUserButton, ThemeDescription.FLAG_BACKGROUNDFILTER | ThemeDescription.FLAG_DRAWABLESELECTEDSTATE, null, null, null, null, Theme.key_actionBarActionModeDefaultSelector));
+        themeDescriptions.add(new ThemeDescription(searchFilterButton, ThemeDescription.FLAG_IMAGECOLOR, null, null, null, null, Theme.key_chat_searchPanelIcons));
+        themeDescriptions.add(new ThemeDescription(searchFilterButton, ThemeDescription.FLAG_BACKGROUNDFILTER | ThemeDescription.FLAG_DRAWABLESELECTEDSTATE, null, null, null, null, Theme.key_actionBarActionModeDefaultSelector));
 
 
         themeDescriptions.add(new ThemeDescription(bigEmptyView, ThemeDescription.FLAG_TEXTCOLOR, null, null, null, null, Theme.key_chat_serviceText));
@@ -48311,7 +48363,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public boolean isFeedSearch() {
-        return chatMode == MODE_SEARCH && searchType == 4;
+        return chatMode == MODE_SEARCH && searchType == SEARCH_FEED;
     }
 
     /** Whether messages of this screen are rendered as wide channel posts. */
@@ -49125,6 +49177,8 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
             if (hideTitleItem != null) hideTitleItem.setVisibility(android.view.View.GONE);
+        } else if (id == export_image) {
+            MessageExport.open(this, selectedMessagesCanCopyIds);
         } else if (id == nkbtn_detail) {
             ArrayList<MessageObject> messageObjects = getSelectedMessages();
             if (!messageObjects.isEmpty()) {
@@ -52779,7 +52833,7 @@ public class ChatActivity extends BaseFragment implements
             }
             HashtagSearchController.getInstance(currentAccount).jumpToMessage(classGuid, hashtagSearchSelectedIndex + (searchUp ? 1 : -1), searchType);
         } else {
-            getMediaDataController().searchMessagesInChat(null, dialog_id, mergeDialogId, classGuid, searchUp ? (reversed ? 2 : 1) : (reversed ? 1 : 2), threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchingType);
+            getMediaDataController().searchMessagesInChat(null, dialog_id, mergeDialogId, classGuid, searchUp ? (reversed ? 2 : 1) : (reversed ? 1 : 2), threadMessageId, searchingUserMessages, searchingChatMessages, searchingReaction, searchFilterUiHelper.getFilter());
             showMessagesSearchListView(false);
         }
     }

@@ -3,7 +3,7 @@ name: Staging build
 on:
   push:
     branches:
-      - dev
+      - main
     paths-ignore:
       - '**.md'
       - '.github/**'
@@ -85,15 +85,11 @@ jobs:
         run: |
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           export BUILD_TIMESTAMP=$(date +%s)
-          ./gradlew TMessagesProj:assembleStaging
+          ./gradlew TMessagesProj:assemblePluginStaging
+      # Chỉ build flavor `plugin`; đây là bản phát hành thông dụng duy nhất.
       - uses: actions/upload-artifact@v4
         with:
           name: normal-staging
-          path: TMessagesProj/build/outputs/apk/normal/staging/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: plugin-staging
           path: TMessagesProj/build/outputs/apk/plugin/staging/
           if-no-files-found: error
 

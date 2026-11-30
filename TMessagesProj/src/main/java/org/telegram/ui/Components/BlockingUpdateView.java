@@ -40,8 +40,9 @@ import org.telegram.ui.Components.voip.CellFlickerDrawable;
 
 import java.util.Locale;
 
+import com.exteragram.messenger.updater.UpdaterUtils;
+
 import tw.nekomimi.nekogram.TextViewEffects;
-import tw.nekomimi.nekogram.helpers.remote.UpdateHelper;
 
 public class BlockingUpdateView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate, Theme.Colorable {
 
@@ -295,8 +296,8 @@ public class BlockingUpdateView extends FrameLayout implements NotificationCente
         NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoadFailed);
         NotificationCenter.getInstance(accountNum).addWeakObserver(this, NotificationCenter.fileLoadProgressChanged);
         if (check) {
-            UpdateHelper.getInstance().checkNewVersionAvailable((response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                if (response != null) {
+            UpdaterUtils.getAppUpdate((response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                if (response != null && error == null) {
                     if (!response.can_not_skip) {
                         setVisibility(GONE);
                         SharedConfig.pendingAppUpdate = null;

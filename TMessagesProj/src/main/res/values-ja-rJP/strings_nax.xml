@@ -154,7 +154,7 @@
     <string name="Other">その他</string>
     <string name="RestartApp">アプリを再起動</string>
     <string name="ResetSettings">設定をリセット</string>
-    <string name="ResetSettingsAlert">「N-設定」をリセットしますか？</string>
+    <string name="ResetSettingsAlert">「Hihigram 設定」をリセットしますか？</string>
     <string name="DontAutoPlayNextVoice">次のボイスメッセージを自動再生しない</string>
     <string name="SaveToChatSubfolder">チャット別にファイルを保存</string>
     <string name="MessageColoredBackground">カラフルなメッセージ背景</string>
@@ -380,7 +380,7 @@
     <string name="CenterActionBarTitleOn">オン</string>
     <string name="HideBottomNavigationBar">下部ナビゲーションバーを非表示</string>
     <string name="HideDialogsSearchField">検索ボックスを非表示</string>
-    <string name="JoinOfficialChannelMessage">Nagram X へようこそ！最新の更新情報を受け取るため、公式チャンネル @NagramXF に参加しますか？</string>
+    <string name="JoinOfficialChannelMessage">Hihigram へようこそ！最新の更新情報を受け取るため、公式チャンネル @Hihi_E_Button に参加しますか？</string>
     <string name="JoinOfficialChannelTitle">公式チャンネルに参加</string>
     <string name="StrokeOnViews">光沢効果</string>
     <string name="TabletModeOff">オフ</string>
@@ -440,7 +440,7 @@
     <string name="PluginsDocumentation">ドキュメント</string>
     <string name="PluginsEngine">プラグインエンジン</string>
     <string name="PluginsEmptyTitle">プラグインはまだありません</string>
-    <string name="PluginsEmptyChannelHint">NagramXF のプラグインチャンネルで、信頼できるプラグインを探せます。</string>
+    <string name="PluginsEmptyChannelHint">Hihigram のプラグインチャンネルで、信頼できるプラグインを探せます。</string>
     <string name="PluginsOpenChannel">プラグインチャンネルを開く</string>
     <string name="PluginsInstallSmokeTest">スモークテストプラグインをインストール</string>
     <string name="PluginsInstallSmokeTestInfo">アプリイベント、リクエスト/更新フック、送信メッセージフック、プラグインメニューコールバックを検証する開発者専用のヘルパープラグインです。</string>

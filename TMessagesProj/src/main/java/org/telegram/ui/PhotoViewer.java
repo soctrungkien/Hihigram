@@ -156,6 +156,10 @@ import com.google.android.gms.vision.Frame;
 import com.google.android.gms.vision.face.Face;
 import com.google.android.gms.vision.face.FaceDetector;
 
+import com.exteragram.messenger.components.ReverseImageSearch;
+import com.exteragram.messenger.components.SearchPhotoPopupWrapper;
+import com.exteragram.messenger.utils.system.SystemUtils;
+
 import org.jetbrains.annotations.NotNull;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
@@ -6036,6 +6040,52 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.getPopupLayout().setSwipeBackForegroundColor(0xff222222);
         menuItem.getPopupLayout().swipeBackGravityRight = true;
         menuItem.getPopupLayout().setFitItems(true);
+
+        SearchPhotoPopupWrapper searchPhotoPopupWrapper = new SearchPhotoPopupWrapper(activityContext, menuItem.getPopupLayout().getSwipeBack(), provider -> {
+            if (switchingToIndex < 0 || (switchingToIndex >= imagesArr.size() && switchingToIndex >= avatarsArr.size())) {
+                return;
+            }
+            File f = !isCurrentAvatarSet() &&
+                    (
+                            (switchingToIndex >= 0 && switchingToIndex < imagesArr.size() && imagesArr.get(switchingToIndex) != null && imagesArr.get(switchingToIndex).isVideo()) ||
+                                    (switchingToIndex >= 0 && switchingToIndex < avatarsArr.size() && avatarsArr.get(switchingToIndex) != null && !avatarsArr.get(switchingToIndex).video_sizes.isEmpty())
+                    )
+                    ? getFrameAsFile() : getPhoto();
+
+            menuItem.toggleSubMenu();
+
+            if (f == null || !f.exists()) {
+                BulletinFactory.of(containerView, resourcesProvider).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.ErrorOccurred)).show();
+                return;
+            }
+
+            if (isPlaying) {
+                pauseVideoOrWeb();
+            }
+
+            if (provider == ReverseImageSearch.Provider.GOOGLE && SystemUtils.isLensAvailable()) {
+                Uri uri = FileProvider.getUriForFile(activityContext, ApplicationLoader.getApplicationId() + ".provider", f);
+                SystemUtils.shareImageWithGoogleLens(parentActivity, uri);
+            } else {
+                final AlertDialog progressDialog = new AlertDialog(parentActivity, AlertDialog.ALERT_TYPE_SPINNER, resourcesProvider);
+                final Runnable cancel = ReverseImageSearch.search(f, provider, url -> {
+                    progressDialog.dismiss();
+                    if (url == null) {
+                        BulletinFactory.of(containerView, resourcesProvider).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.ErrorOccurred)).show();
+                    } else {
+                        ReverseImageSearch.open(parentActivity, url);
+                    }
+                });
+                progressDialog.setOnCancelListener(d -> cancel.run());
+                progressDialog.showDelayed(150);
+            }
+        });
+
+        ActionBarMenuSubItem searchItem = menuItem.addSwipeBackItem(R.drawable.msg_search, null, LocaleController.getString(R.string.Search), searchPhotoPopupWrapper.searchSwipeBackLayout);
+        searchItem.setColors(0xfffafafa, 0xfffafafa);
+        searchItem.getRightIcon().setColorFilter(0xfffafafa);
+        ActionBarPopupWindow.GapView searchGap = menuItem.addColoredGap();
+        searchGap.setColor(0xff181818);
 
         chooseDownloadQualityLayout = new ChooseDownloadQualityLayout(activityContext, menuItem.getPopupLayout().getSwipeBack(), (messageObject, quality) -> {
             saveVideoQuality(messageObject, quality);
@@ -14122,6 +14172,101 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
         }
         return null;
+    }
+
+    private File getFrameAsFile() {
+        Bitmap bitmap = null;
+        try {
+            if (usedSurfaceView) {
+                Drawable drawable = textureImageView.getDrawable();
+                if (drawable instanceof BitmapDrawable) {
+                    bitmap = ((BitmapDrawable) drawable).getBitmap();
+                } else {
+                    bitmap = Bitmaps.createBitmap(videoSurfaceView.getWidth(), videoSurfaceView.getHeight(), Bitmap.Config.ARGB_8888);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        AndroidUtilities.getBitmapFromSurface(videoSurfaceView, bitmap);
+                    }
+                }
+            } else if (videoTextureView != null && videoTextureView.isAvailable()) {
+                bitmap = Bitmaps.createBitmap(videoTextureView.getWidth(), videoTextureView.getHeight(), Bitmap.Config.ARGB_8888);
+                videoTextureView.getBitmap(bitmap);
+            }
+        } catch (Throwable e) {
+            if (bitmap != null) {
+                bitmap.recycle();
+                bitmap = null;
+            }
+            FileLog.e(e);
+        }
+
+        if (bitmap == null && centerImage != null) {
+            ImageReceiver.BitmapHolder bitmapHolder = centerImage.getBitmapSafe();
+            if (bitmapHolder != null && bitmapHolder.bitmap != null) {
+                try {
+                    bitmap = bitmapHolder.bitmap.copy(Bitmap.Config.ARGB_8888, true);
+                } catch (Throwable e) {
+                    FileLog.e(e);
+                }
+            }
+        }
+
+        if (bitmap == null) {
+            return null;
+        }
+
+        try {
+            return SystemUtils.getFileFromBitmap(bitmap);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    private File getPhoto() {
+        File f;
+        if (currentMessageObject != null) {
+            if (currentMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage && currentMessageObject.messageOwner.media.webpage != null && currentMessageObject.messageOwner.media.webpage.document == null) {
+                TLObject fileLocation = getFileLocation(currentIndex, null);
+                f = FileLoader.getInstance(currentAccount).getPathToAttach(fileLocation, true);
+            } else {
+                f = FileLoader.getInstance(currentAccount).getPathToMessage(currentMessageObject.messageOwner);
+            }
+        } else if (isCurrentAvatarSet()) {
+            ArrayList<TLRPC.PhotoSize> resolutionsSorted = new ArrayList<>(avatarsArr.get(switchingToIndex).sizes);
+            resolutionsSorted.sort((a, b) -> Integer.compare(b.size, a.size));
+            if (!resolutionsSorted.isEmpty() && resolutionsSorted.get(0) != null) {
+                TLRPC.FileLocation fileLocation = resolutionsSorted.get(0).location;
+                f = FileLoader.getInstance(currentAccount).getPathToAttach(fileLocation, true);
+                if (f != null) {
+                    return f;
+                }
+            }
+            if (!imagesArrLocationsVideo.isEmpty() && imagesArrLocationsVideo.get(0) != null) {
+                f = FileLoader.getInstance(currentAccount).getPathToAttach(imagesArrLocationsVideo.get(0).location, true);
+                if (f != null) {
+                    return f;
+                }
+            }
+            if (currentAvatarLocation != null) {
+                f = FileLoader.getInstance(currentAccount).getPathToAttach(currentAvatarLocation.location, true);
+                if (f != null) {
+                    return f;
+                }
+            }
+            if (currentFileLocation != null) {
+                f = FileLoader.getInstance(currentAccount).getPathToAttach(currentFileLocation.location, true);
+                if (f != null) {
+                    return f;
+                }
+            }
+            f = null;
+        } else if (currentFileLocationVideo != null) {
+            f = FileLoader.getInstance(currentAccount).getPathToAttach(getFileLocation(currentFileLocationVideo), getFileLocationExt(currentFileLocationVideo), !Objects.equals(getFileLocationExt(currentFileLocationVideo), "mp4") && avatarsDialogId != 0 || isEvent);
+        } else if (pageBlocksAdapter != null) {
+            f = pageBlocksAdapter.getFile(currentIndex);
+        } else {
+            f = null;
+        }
+        return f;
     }
 
     private TLObject getFileLocation(int index, long[] size) {

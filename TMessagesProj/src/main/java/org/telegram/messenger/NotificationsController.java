@@ -66,6 +66,9 @@ import androidx.core.graphics.drawable.IconCompat;
 
 import com.google.common.collect.Lists;
 
+import com.exteragram.messenger.notifications.AccountNotifications;
+import com.exteragram.messenger.notifications.NotificationAvatars;
+
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.messenger.utils.tlutils.TlUtils;
@@ -2108,7 +2111,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (!UserConfig.getInstance(a).isClientActivated()) {
                 continue;
             }
-            if (!SharedConfig.showNotificationsForAllAccounts && UserConfig.selectedAccount != a) {
+            if (!AccountNotifications.shouldShow(a)) {
                 continue;
             }
 
@@ -4507,7 +4510,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private void showOrUpdateNotification(boolean notifyAboutLast) {
-        if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !SharedConfig.showNotificationsForAllAccounts && currentAccount != UserConfig.selectedAccount) {
+        if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !AccountNotifications.shouldShow(currentAccount)) {
             dismissNotification();
             return;
         }
@@ -5544,8 +5547,8 @@ public class NotificationsController extends BaseController implements Notificat
 
             if (chat != null) {
                 Person.Builder personBuilder = new Person.Builder().setName(name);
-                if (avatarFile != null && avatarFile.exists() && Build.VERSION.SDK_INT >= 28) {
-                    loadRoundAvatar(dialogId, avatarFile, personBuilder);
+                if (Build.VERSION.SDK_INT >= 28 && !waitingForPasscode) {
+                    NotificationAvatars.loadAvatar(currentAccount, dialogId, avatarFile, chat, personBuilder);
                 }
                 personCache.put(-chat.id, personBuilder.build());
             }
@@ -5785,7 +5788,7 @@ public class NotificationsController extends BaseController implements Notificat
                                     }
                                 }
                             }
-                            loadRoundAvatar(dialogId, avatar, personBuilder);
+                            NotificationAvatars.loadAvatar(currentAccount, dialogId, avatar, uid > 0 ? getMessagesController().getUser(uid) : getMessagesController().getChat(-uid), personBuilder);
                         }
                         person = personBuilder.build();
                         personCache.put(uid, person);

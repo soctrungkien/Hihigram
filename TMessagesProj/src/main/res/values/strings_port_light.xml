@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="SearchFilterByType">Filter by type</string>
+    <string name="SearchFilterPhotos">Photos</string>
+    <string name="SearchFilterVideos">Videos</string>
+    <string name="SearchFilterVoice">Voice Messages</string>
+    <string name="SearchFilterRound">Video Messages</string>
+    <string name="SearchFilterLocations">Locations</string>
+    <string name="SearchFilterPinned">Pinned</string>
+    <string name="SearchFilterMentions">Mentions</string>
+
+    <string name="UpdateInstalling">Updating in progress…</string>
+    <string name="UpdateInstallingRelaunch">The app will restart once the update is finished.</string>
+    <string name="UpdateInstallingNotification">You will be notified when the update is complete.</string>
+    <string name="UpdateInstalledNotification">Update complete. Tap to open the app.</string>
+    <string name="UpdateFailedToInstall">Update installation failed with error code: %d</string>
+
+    <string name="FilterZalgo">Filter \"Zalgo\"</string>
+    <string name="FilterZalgoInfo">Removes \"%1$s\" symbols in names and messages.</string>
+</resources>

@@ -411,7 +411,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="vnd.android.cursor.item/vnd.fork.risin42.nagramx.android.profile"/>
+                <data android:mimeType="vnd.android.cursor.item/vnd.app.hihigram.messenger.android.profile"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -470,8 +470,8 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:mimeType="vnd.android.cursor.item/vnd.fork.risin42.nagramx.android.call"/>
-                <data android:mimeType="vnd.android.cursor.item/vnd.fork.risin42.nagramx.android.call.video"/>
+                <data android:mimeType="vnd.android.cursor.item/vnd.app.hihigram.messenger.android.call"/>
+                <data android:mimeType="vnd.android.cursor.item/vnd.app.hihigram.messenger.android.call.video"/>
             </intent-filter>
         </activity-alias>
         <activity
@@ -571,7 +571,24 @@
         <activity
             android:name="tw.nekomimi.nekogram.helpers.AppRestartHelper"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:process=":nagramx"
+            android:process=":hihigram"
+            android:exported="false"
+        />
+
+        <!-- exteraGram ported activities -->
+        <activity
+            android:name="com.exteragram.messenger.notifications.AccountNotificationsActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"
+            android:exported="false"
+        />
+        <activity
+            android:name="com.exteragram.messenger.plugins.catalog.ui.PluginCatalogActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"
+            android:exported="false"
+        />
+        <activity
+            android:name="com.exteragram.messenger.plugins.catalog.ui.PluginRepositoriesActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|uiMode"
             android:exported="false"
         />
 
@@ -686,6 +703,19 @@
             android:exported="true"
             android:foregroundServiceType="dataSync"
         />
+        <!-- Block copied from exteraGram AndroidManifest.xml (HEAD b4d852f) -->
+        <service
+            android:name="com.exteragram.messenger.export.ExportService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+        />
+        <!-- Block copied from exteraGram src/full/AndroidManifest.xml (HEAD b4d852f) -->
+        <service
+            android:name="com.exteragram.messenger.plugins.analyzer.PluginAnalyzerService"
+            android:exported="false"
+            android:process=":analyzer"
+        />
         <service
             android:name=".LocationSharingService"
             android:enabled="true"
@@ -745,6 +775,12 @@
             <intent-filter>
                 <action android:name="org.telegram.start" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver android:name="com.exteragram.messenger.updater.UpdaterUtils$UpdateReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

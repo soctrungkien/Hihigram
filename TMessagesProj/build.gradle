@@ -11,6 +11,7 @@ import org.telegram.chaquopy.ChaquopyPipDownload
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android' version '2.3.0'
+    id 'com.google.devtools.ksp' version '2.3.0'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
     id 'org.telegram.build-plugin'
@@ -525,13 +526,15 @@ androidComponents {
                 def abi = output.filters.find { it.filterType.name() == 'ABI' }?.identifier
                 output.enabled.set(pluginAbis.contains(abi))
             }
-            String gramName = 'NagramXF'
+            String gramName = 'Hihigram'
             String first = String.format('%s-v%s(%s)', gramName, verName, verCode)
             output.outputFileName.set(
                 output.outputFileName.get()
                     .replace('TMessagesProj', first)
                     .replace('-release', '')
                     .replace('-staging', '')
+                    // Bản plugin là bản phát hành thông dụng duy nhất.
+                    .replace('-plugin', '')
             )
         }
         if (isPluginFlavor) {
@@ -632,6 +635,8 @@ dependencies {
     // add for save deleted messages
     implementation 'androidx.room:room-runtime:2.8.4'
     annotationProcessor 'androidx.room:room-compiler:2.8.4'
+    // Ported exteraGram catalog uses Kotlin Room entities/DAOs.
+    ksp 'androidx.room:room-compiler:2.8.4'
     // add for keep formatting in translations
     implementation 'org.apache.commons:commons-text:1.15.0'
     // translator from nekogram

@@ -1115,6 +1115,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         setTitle(value, scam, fake, verified, premium, emojiStatus, animated, false);
     }
 
+    /**
+     * Hihigram: overload dùng bởi plugin catalog đã port từ exteraGram.
+     * Badge được xử lý ở lớp view của profile; ở đây chỉ nhận tham số để tương thích nguồn.
+     */
+    public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, com.exteragram.messenger.api.dto.BadgeDTO badge, TLRPC.EmojiStatus emojiStatus, boolean animated) {
+        setTitle(value, scam, fake, verified, premium, emojiStatus, animated, false);
+    }
+
     public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, TLRPC.EmojiStatus emojiStatus, boolean animated, boolean scrollable) {
         if (value != null) {
             value = MessageHelper.zalgoFilter(value);

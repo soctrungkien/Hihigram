@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+
+ This is the source code of exteraGram for Android.
+
+ We do not and cannot prevent the use of our code,
+ but be respectful and credit the original author.
+
+ Copyright @exteraGram, 2022-2026
+
+-->
+
+<resources>
+    <string name="ExportDelay">보안상의 이유로 %1$s 후에 데이터 다운로드를 시작할 수 있습니다. 내보내기 요청이 승인되었는지 확인하고 그렇지 않은 경우 대응할 시간을 주기 위해 모든 기기에 알렸습니다.\n\n%2$s에 다시 와서 동일한 기기를 사용하여 요청을 반복하세요.</string>
+    <string name="ExportInvalid">죄송합니다. 새 데이터 내보내기를 시작했으므로 이 데이터 내보내기가 취소되었습니다.</string>
+    <string name="ExportSettings">설정 내보내기</string>
+</resources>

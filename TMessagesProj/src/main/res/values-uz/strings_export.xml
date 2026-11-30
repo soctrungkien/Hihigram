@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+
+ This is the source code of exteraGram for Android.
+
+ We do not and cannot prevent the use of our code,
+ but be respectful and credit the original author.
+
+ Copyright @exteraGram, 2022-2026
+
+-->
+
+<resources>
+    <string name="ExportDelay">Xavfsizlik nuqtai nazaridan, siz maʼlumotlaringizni yuklab olishni %1$s dan keyin boshlashingiz mumkin. Eksport soʻrovi haqida barcha qurilmalaringizga xabar yubordik, bu soʻrov vakolatli ekanligiga ishonch hosil qilish va agar boʻlmasa, reaksiya bildirish uchun vaqt berish.\n\nIltimos, %2$s da qaytib, xuddi shu qurilma yordamida soʻrovni takrorlang.</string>
+    <string name="ExportInvalid">Kechirasiz, siz yangi maʼlumotlar eksportini boshladingiz, shuning uchun bu eksport bekor qilindi.</string>
+    <string name="ExportSettings">Sozlamalarni eksport qilish</string>
+</resources>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="NekoSettings">N-налаштування</string>
+    <string name="NekoSettings">Hihigram-налаштування</string>
     <string name="IPv6">Надавати перевагу IPv6</string>
     <string name="MessageMenu">Меню повідомлень</string>
     <string name="HidePhone">Приховати номер телефону</string>
@@ -73,7 +73,7 @@
     <string name="DisableNumberRounding">Не округлювати числа</string>
     <string name="Categories">Категорії</string>
     <string name="OfficialChannel">Канал Nagram</string>
-    <string name="About">Про Nagram XF</string>
+    <string name="About">Про Hihigram</string>
     <string name="IgnoreBlockedAbout">Ви більше не бачитимете повідомлень від заблокованих користувачів.</string>
     <string name="SourceCode">Вихідний код</string>
     <string name="ResetStickerSize">Скинути розмір наліпок</string>
@@ -111,10 +111,10 @@
     <string name="DatacenterStatus">Стан дата-центрів</string>
     <string name="enhancedFileLoader">Прискорене завантаження файлів</string>
     <string name="MapProviderOpenFreeMap">Використовувати OpenFreeMap замість Google Maps</string>
-    <string name="UnknownNekoSettingsOption">У «N-налаштуваннях» немає такої опції.</string>
+    <string name="UnknownNekoSettingsOption">У «Hihigram-налаштуваннях» немає такої опції.</string>
     <string name="PasscodeNeeded">Спочатку ввімкніть пароль блокування</string>
     <string name="PasscodeNeko">Код блокування</string>
-    <string name="PasscodeShowInSettings">Показати в N-налаштуваннях</string>
+    <string name="PasscodeShowInSettings">Показати в Hihigram-налаштуваннях</string>
     <string name="PasscodeShowInSettingsAbout">Після приховування ви зможете відкрити цю сторінку **ЛИШЕ** за посиланням:</string>
     <string name="PasscodeSet">Встановити код розблокування</string>
     <string name="PasscodeEdit">Змінити код розблокування</string>
@@ -153,7 +153,7 @@
     <string name="ClearRecentChats">Очистити нещодавні чати</string>
     <string name="ClearRecentChatAlert">Ви дійсно хочете очистити останні чати?</string>
     <string name="CloudConfig">Налаштування хмарного сховища</string>
-    <string name="CloudConfigDesc">Збережіть свої N-налаштування у хмарі Telegram.</string>
+    <string name="CloudConfigDesc">Збережіть свої Hihigram-налаштування у хмарі Telegram.</string>
     <string name="CloudConfigSyncDate">Остання синхронізація: %s, хмара: %s</string>
     <string name="CloudConfigSyncDateNever">ніколи</string>
     <string name="CloudConfigSync">Синхронізувати з хмарою</string>

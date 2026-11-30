@@ -640,6 +640,7 @@ public class Emoji {
         if (cs == null || cs.length() == 0) {
             return cs;
         }
+        cs = com.exteragram.messenger.utils.text.ZalgoFilter.filterSpannable(cs);
         Spannable s;
         if (!createNew && cs instanceof Spannable) {
             s = (Spannable) cs;

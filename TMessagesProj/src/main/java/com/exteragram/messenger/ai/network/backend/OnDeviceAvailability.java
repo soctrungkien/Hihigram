@@ -1,0 +1,33 @@
+/*
+
+ This is the source code of exteraGram for Android.
+
+ We do not and cannot prevent the use of our code,
+ but be respectful and credit the original author.
+
+ Copyright @exteraGram, 2022-2026
+
+ Licensed under the GNU GPL v. 3 or later, with the additional terms
+ in ADDITIONAL_TERMS.md at the root of the repository.
+
+*/
+
+package com.exteragram.messenger.ai.network.backend;
+
+/**
+ * Minimal stand-in used by the ported settings backup/restore code.
+ *
+ * <p>On-device model availability is not ported, so configuration changes are
+ * a no-op.
+ */
+public final class OnDeviceAvailability {
+
+    private OnDeviceAvailability() {
+    }
+
+    public static void onModelConfigChanged(Runnable onDone) {
+        if (onDone != null) {
+            onDone.run();
+        }
+    }
+}

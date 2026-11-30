@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="XChannel">Nagram X 频道</string>
-    <string name="NagramXForkChannel">Nagram XF 频道</string>
+    <string name="NagramXForkChannel">Hihigram 频道</string>
     <string name="EnableSaveDeletedMessages">保存已删除消息</string>
     <string name="OnceVideoMessageNote">此视频消息将在查看后保留。</string>
     <string name="OncePhotoMessageNote">此照片消息将在查看后保留。</string>
@@ -157,7 +157,7 @@
     <string name="Other">其他</string>
     <string name="RestartApp">重启应用</string>
     <string name="ResetSettings">重置设置</string>
-    <string name="ResetSettingsAlert">您确定要重置所有 N-设置 吗？</string>
+    <string name="ResetSettingsAlert">您确定要重置所有 Hihigram 设置 吗？</string>
     <string name="DontAutoPlayNextVoice">禁用自动播放下一条语音消息</string>
     <string name="SaveToChatSubfolder">按聊天名称保存附件</string>
     <string name="MessageColoredBackground">多彩消息背景</string>
@@ -474,7 +474,7 @@
     <string name="PluginsEngine">插件引擎</string>
     <string name="EnablePluginsEngine">启用插件引擎</string>
     <string name="PluginsEmptyTitle">还没有插件</string>
-    <string name="PluginsEmptyChannelHint">前往 NagramXF 插件频道，查找受信任的插件。</string>
+    <string name="PluginsEmptyChannelHint">前往 Hihigram 插件频道，查找受信任的插件。</string>
     <string name="PluginsOpenChannel">打开插件频道</string>
     <string name="PluginsNotFound">未找到插件</string>
     <string name="PluginDelete">删除插件？</string>
@@ -557,7 +557,7 @@
     <string name="ChatHistory_ChatsRemoved_many">已移除 %1$d 个聊天</string>
     <string name="HideBottomNavigationBar">隐藏底部导航栏</string>
     <string name="HideDialogsSearchField">隐藏搜索框</string>
-    <string name="JoinOfficialChannelMessage">欢迎使用 Nagram X！要加入官方频道 @NagramXF 以获取最新更新与消息吗？</string>
+    <string name="JoinOfficialChannelMessage">欢迎使用 Hihigram！要加入官方频道 @Hihi_E_Button 以获取最新更新与消息吗？</string>
     <string name="JoinOfficialChannelTitle">加入官方频道</string>
     <string name="LlmApiUrl">API 地址</string>
     <string name="MapPreviewProviderYandexNax">Yandex</string>

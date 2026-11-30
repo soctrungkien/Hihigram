@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+
+ This is the source code of exteraGram for Android.
+
+ We do not and cannot prevent the use of our code,
+ but be respectful and credit the original author.
+
+ Copyright @exteraGram, 2022-2026
+
+-->
+
+<resources>
+    <string name="ExportDelay">Om veiligheidsredenen kun je over %1$s beginnen met het downloaden van je gegevens. We hebben al je apparaten op de hoogte gesteld van het exportverzoek om er zeker van te zijn dat het geautoriseerd is en je de tijd te geven om te reageren als dat niet het geval is.\n\nKom terug op %2$s en herhaal het verzoek met hetzelfde apparaat.</string>
+    <string name="ExportInvalid">Sorry, je bent een nieuwe gegevensexport gestart, dus deze export is geannuleerd.</string>
+    <string name="ExportSettings">Instellingen exporteren</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ApiBadge">Show Hihigram badge</string>
+    <string name="ApiBadgeDesc">Show a badge next to the name when the badge service confirms the user.</string>
+    <string name="HihigramBadge">Hihigram badge</string>
+</resources>

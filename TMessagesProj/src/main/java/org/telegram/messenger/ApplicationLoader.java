@@ -66,6 +66,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.plugins.PluginsConstants;
 import com.exteragram.messenger.plugins.PluginsController;
+import com.exteragram.messenger.updater.UpdaterUtils;
 
 import static android.os.Build.VERSION.SDK_INT;
 
@@ -475,6 +476,7 @@ public class ApplicationLoader extends Application {
                 cancelPluginPauseEvent();
                 if (++pluginResumedActivities == 1) {
                     PluginsController.getInstance().executeOnAppEvent(PluginsConstants.APP_RESUME);
+                    startPluginAnalyzer();
                 }
             }
 
@@ -500,6 +502,28 @@ public class ApplicationLoader extends Application {
             public void onActivityDestroyed(@NonNull Activity activity) {
             }
         });
+    }
+
+    /**
+     * Same point as exteraGram's APP_RESUME hook: PluginAnalyzer.analyze() starts the
+     * analyzer update check and lazily binds PluginAnalyzerService when analysis is needed.
+     * The analyzer lives only in the plugin flavor, so it is reached reflectively here.
+     * A no-op request is used only to wake it up on app foreground.
+     */
+    private static void startPluginAnalyzer() {
+        if (!ExteraConfig.pluginsEngine) {
+            return;
+        }
+        try {
+            Class<?> analyzer = Class.forName("com.exteragram.messenger.plugins.analyzer.PluginAnalyzer");
+            Class<?> requestClass = Class.forName("com.exteragram.messenger.plugins.analyzer.PluginAnalyzer$Request");
+            Object request = requestClass.getConstructor(String.class, String.class, String.class, boolean.class)
+                    .newInstance("", "plugin_analyzer_startup", null, false);
+            analyzer.getMethod("analyze", requestClass, kotlin.jvm.functions.Function1.class)
+                    .invoke(analyzer.getField("INSTANCE").get(null), request, (kotlin.jvm.functions.Function1<Object, kotlin.Unit>) result -> kotlin.Unit.INSTANCE);
+        } catch (Throwable e) {
+            FileLog.d("Plugin analyzer startup skipped: " + e);
+        }
     }
 
     private static void cancelPluginPauseEvent() {
@@ -867,20 +891,8 @@ public class ApplicationLoader extends Application {
         try {
             String fileName = FileLoader.getAttachFileName(document);
             File f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(document, true);
-            if (exists = f.exists()) {
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-                if (Build.VERSION.SDK_INT >= 24) {
-                    intent.setDataAndType(FileProvider.getUriForFile(activity, ApplicationLoader.getApplicationId() + ".provider", f), "application/vnd.android.package-archive");
-                } else {
-                    intent.setDataAndType(Uri.fromFile(f), "application/vnd.android.package-archive");
-                }
-                try {
-                    activity.startActivityForResult(intent, 500);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
+            if (exists = f != null && f.exists()) {
+                UpdaterUtils.installUpdate(activity, document);
             }
         } catch (Exception e) {
             FileLog.e(e);

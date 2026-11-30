@@ -21,6 +21,7 @@ public class BuildVars {
     public static boolean DEBUG_VERSION = BuildConfig.BUILD_TYPE.equals("debug");
     public static volatile boolean LOGS_ENABLED = false;
     public static boolean DEBUG_PRIVATE_VERSION = false;
+    public static boolean IS_LITE_VERSION = BuildConfig.FLAVOR.contains("lite");
     public static boolean USE_CLOUD_STRINGS = true;
     public static boolean CHECK_UPDATES = true;
     public static boolean NO_SCOPED_STORAGE = Build.VERSION.SDK_INT <= 29;

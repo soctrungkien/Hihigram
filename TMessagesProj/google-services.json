@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "446150425635",
-    "project_id": "project-7331853372972374607",
-    "storage_bucket": "project-7331853372972374607.firebasestorage.app"
+    "project_number": "369442994780",
+    "project_id": "hihigram-c0158",
+    "storage_bucket": "hihigram-c0158.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:446150425635:android:88638546dd888934298596",
+        "mobilesdk_app_id": "1:369442994780:android:c3071eb126642564c50499",
         "android_client_info": {
-          "package_name": "fork.risin42.nagramx"
+          "package_name": "app.hihigram.messenger"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAnHQcCSoIyCasmAbEbUrK5fys1SScP0DQ"
+          "current_key": "AIzaSyAm-oBJhi5TlHt5JvT0roDZ-kpBHxTKWRU"
         }
       ],
       "services": {

@@ -12,6 +12,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.app.Dialog;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
@@ -83,6 +84,15 @@ import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.ui.EditTextAutoFill;
 
 public class TwoStepVerificationActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
+
+    @Override
+    public Dialog showDialog(Dialog dialog) {
+        Dialog shown = super.showDialog(dialog);
+        if (shown != null) {
+            com.exteragram.messenger.security.SensitiveRequestConfirmation.onDialogShown(shown);
+        }
+        return shown;
+    }
 
     private ListAdapter listAdapter;
     private RecyclerListView listView;

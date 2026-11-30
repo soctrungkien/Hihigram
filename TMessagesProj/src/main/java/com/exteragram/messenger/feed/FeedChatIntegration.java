@@ -1,5 +1,8 @@
 package com.exteragram.messenger.feed;
 
+import com.exteragram.messenger.feed.ads.FeedAdController;
+import com.exteragram.messenger.feed.ads.FeedAdInjector;
+
 import androidx.collection.LongSparseArray;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -29,6 +32,7 @@ public class FeedChatIntegration {
     private final int currentAccount;
     private boolean destroyed;
     private final Host host;
+    private final FeedAdInjector adInjector;
     private boolean initialScrollApplied;
     private boolean pagedownShownByScroll;
     private boolean pendingDividerScroll;
@@ -136,6 +140,12 @@ public class FeedChatIntegration {
         this.currentAccount = account;
         this.host = host;
         this.restoreDrawerScrollPosition = restoreDrawerScrollPosition;
+        this.adInjector = new FeedAdInjector(currentAccount, host);
+    }
+
+    public void refreshAds() {
+        adInjector.refresh(unreadDivider);
+        requestPendingInitialPosition();
     }
 
     /**
@@ -173,6 +183,7 @@ public class FeedChatIntegration {
             AndroidUtilities.cancelRunOnUIThread(settleAtNewestRunnable);
             settleAtNewestScheduled = false;
         }
+        adInjector.clear();
     }
 
     private boolean hasMaterializedPostRows() {
@@ -195,12 +206,14 @@ public class FeedChatIntegration {
                 MessageObject anchorRow = drawerPosition != null ? feedController.getMessage(drawerPosition.dialogId, drawerPosition.messageId) : null;
                 if (anchorRow != null && host.getMessages().contains(anchorRow)) {
                     applyUnreadDivider(false);
+                    refreshAds();
                     pendingInitialScrollRestore = new ScrollAnchor(anchorRow, drawerPosition.offsetTop);
                     requestPendingInitialPosition();
                 } else {
                     applyUnreadDivider(scrollInitialUnread || host.getDistanceToNewerPx() > NEAR_NEWEST_THRESHOLD ? scrollInitialUnread : true);
                 }
             }
+            FeedAdController.getInstance(currentAccount).ensureLoaded(this::refreshAds);
         }
     }
 
@@ -341,7 +354,7 @@ public class FeedChatIntegration {
     public void markAllRead() {
         FeedController.getInstance(currentAccount).markAllRead();
         applyUnreadDivider(false);
-        refreshRows();
+        refreshAds();
         host.invalidateVisiblePart();
     }
 
@@ -360,7 +373,7 @@ public class FeedChatIntegration {
                 }
             }
             applyUnreadDivider(false);
-            refreshRows();
+            refreshAds();
             updatePagedownCounter();
         }
     }
@@ -375,6 +388,7 @@ public class FeedChatIntegration {
 
     public void destroy() {
         destroyed = true;
+        adInjector.clear();
         resetMetadataRefresh();
         if (settleAtNewestScheduled) {
             AndroidUtilities.cancelRunOnUIThread(settleAtNewestRunnable);
@@ -395,7 +409,7 @@ public class FeedChatIntegration {
         ScrollAnchor anchor = host.captureScrollAnchor();
         boolean hadPendingPosition = hasPendingInitialPosition();
         applyUnreadDivider(false);
-        refreshRows();
+        refreshAds();
         if (!hadPendingPosition || !hasPendingInitialPosition()) {
             host.restoreScrollAnchor(anchor);
         }
@@ -503,7 +517,7 @@ public class FeedChatIntegration {
         MessageObject divider = unreadDivider;
         if (divider == null || !messages.contains(divider)) {
             applyUnreadDivider(false);
-            refreshRows();
+            refreshAds();
             messages = host.getMessages();
         }
         int index = messages.indexOf(unreadDivider);
@@ -767,7 +781,7 @@ public class FeedChatIntegration {
         }
         host.onFeedListChanged();
         applyUnreadDivider(false);
-        refreshRows();
+        refreshAds();
         onFeedExclusionsChanged();
         if (!hadPendingPosition || !hasPendingInitialPosition()) {
             host.restoreScrollAnchor(anchor);

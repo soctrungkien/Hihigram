@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="SettingsSaved">Đã lưu tệp cài đặt.</string>
+    <string name="PluginAnalyzerUpdateTitle">Cập nhật trình phân tích plugin</string>
+    <string name="PluginAnalyzerUpdateInfo">Đã có phiên bản mới của trình phân tích plugin.</string>
+    <string name="SearchPhotoInfo">Dịch vụ có thể sử dụng hình ảnh theo chính sách quyền riêng tư và điều khoản sử dụng của họ.</string>
+    <string name="PlayerLyrics">Lời bài hát</string>
+</resources>

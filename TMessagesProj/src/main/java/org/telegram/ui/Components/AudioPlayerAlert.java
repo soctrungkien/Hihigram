@@ -129,6 +129,7 @@ import java.util.HashSet;
 import java.util.List;
 
 import com.radolyn.ayugram.controllers.AyuGhostController;
+import com.exteragram.messenger.player.ui.LyricsPanelView;
 import xyz.nextalone.nagram.NaConfig;
 
 public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.NotificationCenterDelegate, DownloadController.FileDownloadProgressListener {
@@ -167,6 +168,8 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private ChooseQualityLayout.QualityIcon optionsIcon;
     private ActionBarMenuSubItem castItem;
     private CastMediaRouteButton castItemButton;
+    private LyricsPanelView lyricsView;
+    private final Theme.ResourcesProvider resourcesProvider;
     private boolean castAvailable;
     private LineProgressView progressView;
     private SeekBarView seekBarView;
@@ -292,6 +295,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     public AudioPlayerAlert(final Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context, true, resourcesProvider);
+        this.resourcesProvider = resourcesProvider;
         doNotOverlayNavigationBar = true;
         fixNavigationBar();
 
@@ -2337,6 +2341,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 lastTime = newTime;
                 timeTextView.setText(AndroidUtilities.formatShortDuration(newTime));
             }
+            if (lyricsView != null && lyricsView.getVisibility() == VISIBLE) {
+                lyricsView.updatePosition(newTime * 1000L);
+            }
             seekBarView.updateTimestamps(messageObject, null);
         }
     }
@@ -2452,6 +2459,9 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
             if (!sameMessageObject) {
                 preloadNeighboringThumbs();
+                if (lyricsView != null && lyricsView.getVisibility() == VISIBLE) {
+                    lyricsView.show(messageObject);
+                }
             }
         }
     }
@@ -3006,8 +3016,27 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             o.dismiss();
             onSubItemClick(7);
         });
+        o.add(R.drawable.formatting_quote, getString(R.string.PlayerLyrics), () -> {
+            o.dismiss();
+            toggleLyrics(messageObject);
+        });
         o.setTranslationY(dp(64));
         o.show();
+    }
+
+    private void toggleLyrics(MessageObject messageObject) {
+        if (lyricsView == null) {
+            lyricsView = new LyricsPanelView(getContext(), resourcesProvider);
+            playerLayout.addView(lyricsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
+        if (lyricsView.getVisibility() == VISIBLE) {
+            lyricsView.setVisibility(GONE);
+        } else {
+            lyricsView.setVisibility(VISIBLE);
+            lyricsView.bringToFront();
+            lyricsView.show(messageObject);
+            lyricsView.updatePosition(messageObject.audioProgressSec * 1000L);
+        }
     }
 
     private ItemOptions buildSaveOptions(ItemOptions o, MessageObject messageObject) {

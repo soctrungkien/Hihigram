@@ -150,6 +150,8 @@ import com.google.android.gms.auth.api.phone.SmsRetriever;
 import com.google.android.gms.auth.api.phone.SmsRetrieverClient;
 import com.google.android.gms.tasks.Task;
 
+import com.exteragram.messenger.utils.ui.FontUtils;
+
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.utils.proxy.ProxySettings;
@@ -262,6 +264,8 @@ public class AndroidUtilities {
     public final static String TYPEFACE_COURIER_NEW_BOLD = "fonts/courier_new_bold.ttf";
     public static final String TYPEFACE_RITALIC = "fonts/ritalic.ttf";
     public static final String TYPEFACE_RCONDENSED_BOLD = "fonts/rcondensedbold.ttf";
+    public static final String TYPEFACE_ROBOTO_ITALIC = "fonts/ritalic.ttf";
+    public static final String TYPEFACE_ROBOTO_CONDENSED_BOLD = "fonts/rcondensedbold.ttf";
     public static final String TYPEFACE_ROBOTO_REGULAR = "fonts/rregular.ttf";
 
     public static Typeface mediumTypeface;
@@ -271,7 +275,10 @@ public class AndroidUtilities {
     public static Typeface bold() {
         if (mediumTypeface == null) {
             if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                mediumTypeface = Typeface.create(null, 500, false);
+                mediumTypeface = FontUtils.getSystemTypeface(TYPEFACE_ROBOTO_MEDIUM);
+                if (mediumTypeface == null) {
+                    mediumTypeface = Typeface.create(null, 500, false);
+                }
             } else {
                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
             }
@@ -2513,10 +2520,11 @@ public class AndroidUtilities {
     public static Typeface getTypeface(String assetPath) {
         return typefaceCache.computeIfAbsent(assetPath, path -> {
             try {
-                if (NekoConfig.typeface.Bool()) {
-                    return TypefaceHelper.createTypeface(path);
+                if (!NekoConfig.typeface.Bool()) {
+                    return FontUtils.getFontFromAssets(path);
                 }
-                return TypefaceHelper.createTypefaceFromAsset(path);
+                var systemTypeface = FontUtils.getSystemTypeface(path);
+                return systemTypeface != null ? systemTypeface : FontUtils.getFontFromAssets(path);
             } catch (Exception e) {
                 FileLog.e("Could not get typeface '" + assetPath + "' because " + e.getMessage());
                 return null;
@@ -4315,6 +4323,10 @@ public class AndroidUtilities {
             if (com.exteragram.messenger.plugins.IntentsController.dispatchFileOpen(
                     place,
                     f, fileName, message, activity, parentFragment)) {
+                return;
+            }
+            if (parentFragment != null && com.exteragram.messenger.pdf.ui.PdfViewerActivity.isPdf(message)
+                    && com.exteragram.messenger.pdf.ui.PdfViewerActivity.open(parentFragment, message)) {
                 return;
             }
             if (parentFragment != null && f.getName().toLowerCase().endsWith("attheme")) {

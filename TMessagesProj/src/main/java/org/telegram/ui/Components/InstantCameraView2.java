@@ -52,6 +52,9 @@ import org.telegram.ui.Components.voip.CellFlickerDrawable;
 import org.telegram.ui.Stories.recorder.FlashViews;
 import org.telegram.utils.recorder.round.RoundVideoSession;
 
+import com.exteragram.messenger.camera.InstantCameraZoomSlider;
+import com.exteragram.messenger.camera.RoundVideoUiHelper;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.util.ArrayList;
@@ -90,6 +93,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     private final int buttonIconSize;
 
     private RoundVideoSession session;
+    private InstantCameraZoomSlider zoomSlider;
     private RoundVideoSession.OutputResolution activeOutputResolution;
     private RoundVideoSession.StateInfo stateInfo;
     private RoundVideoSession.CameraCapabilities capabilities;
@@ -332,6 +336,11 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
     public void destroy(boolean async) {
         setRecordingUiFrameClockActive(false);
         cancelCameraFlipAnimation();
+        if (zoomSlider != null) {
+            zoomSlider.unbindSession();
+            AndroidUtilities.removeFromParent(zoomSlider);
+            zoomSlider = null;
+        }
         if (zoomResetAnimator != null) zoomResetAnimator.cancel();
         if (session != null && isSendFinishing()) {
             // The output is still being produced: the session keeps finishing on its own and
@@ -391,7 +400,7 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
         showInitialPlaceholder();
         upload = new TelegramRoundVideoUpload(currentAccount, secretChat);
         activeOutputResolution = SharedSettings.roundVideoOutputResolution.get();
-        session = new RoundVideoSession.Builder(getContext(), textureView)
+        RoundVideoSession.Builder builder = new RoundVideoSession.Builder(getContext(), textureView)
                 .setOutputDirectory(new File(ApplicationLoader.getFilesDirFixed(), "cache"))
                 .setInitialFacing(pendingCameraFront != null
                         ? (pendingCameraFront ? RoundVideoSession.CameraFacing.FRONT : RoundVideoSession.CameraFacing.BACK)
@@ -403,11 +412,32 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
                 .setCompositionEnabled(SharedSettings.roundVideoComposition.get())
                 .setListener(sessionListener)
                 .setOutputListener(upload)
-                .setScreenFlashController(this::setScreenFlashEnabled)
-                .build();
+                .setScreenFlashController(this::setScreenFlashEnabled);
+        RoundVideoUiHelper.applySessionSettings(builder, pendingCameraFront != null
+                ? pendingCameraFront
+                : SharedSettings.roundVideoLastCamera.get() == RoundVideoSession.CameraFacing.FRONT);
+        session = builder.build();
         MediaController.getInstance().requestRecordAudioFocus(true);
         session.start();
+        setupZoomSlider();
         startAnimation(true, fromPaused);
+    }
+
+    private void setupZoomSlider() {
+        if (zoomSlider != null) {
+            return;
+        }
+        zoomSlider = new InstantCameraZoomSlider(getContext(), resourcesProvider);
+        zoomSlider.setOnCameraZoomChangeListener((zoom, fromSlider) -> {
+            if (session != null && fromSlider) {
+                session.setZoom(Math.max(0f, zoom - 1f));
+            }
+        });
+        addView(zoomSlider, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 12, 96));
+        if (capabilities != null) {
+            zoomSlider.bindSession(session, capabilities);
+        }
     }
 
     @Override
@@ -785,6 +815,9 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
             capabilities = cameraCapabilities;
             if (cameraCapabilities.getActiveFacing() != null) {
                 SharedSettings.roundVideoLastCamera.set(cameraCapabilities.getActiveFacing());
+            }
+            if (zoomSlider != null) {
+                zoomSlider.bindSession(session, capabilities);
             }
             updateButtons();
         }

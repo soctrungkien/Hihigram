@@ -69,6 +69,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
+import com.exteragram.messenger.utils.ui.FontUtils;
+
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.utils.DrawableUtils;
@@ -2377,6 +2379,14 @@ public class RichMessageLayout {
                     p.setColor(getTextColor());
             }
 
+            if (isBold() && !FontUtils.isMediumWeightSupported()) {
+                p.setStrokeWidth(0.65f);
+                p.setStyle(Paint.Style.FILL_AND_STROKE);
+            }
+            if (isItalic() && !FontUtils.isItalicSupported()) {
+                p.setTextSkewX(-0.25f);
+            }
+
             if (hasFlag(flags, TEXT_FLAG_SUPERSCRIPT)) {
                 p.baselineShift -= dp(6.0f);
             } else if (hasFlag(flags, TEXT_FLAG_SUBSCRIPT)) {
@@ -2440,12 +2450,12 @@ public class RichMessageLayout {
             }
             final boolean bold = hasFlag(flags, TEXT_FLAG_BOLD);
             final boolean italic = hasFlag(flags, TEXT_FLAG_ITALIC) || block == TEXT_FLAG_BLOCK_PULLQUOTE;
-            if (bold && italic) {
+            if (bold && italic && FontUtils.isMediumWeightSupported() && FontUtils.isItalicSupported()) {
                 return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
-            } else if (bold) {
+            } else if (bold && FontUtils.isMediumWeightSupported()) {
                 return AndroidUtilities.bold();
-            } else if (italic) {
-                return AndroidUtilities.getTypeface("fonts/ritalic.ttf");
+            } else if (italic && FontUtils.isItalicSupported()) {
+                return AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_RITALIC);
             } else {
                 return AndroidUtilities.regular();
             }

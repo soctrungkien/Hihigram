@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="NagramX" translatable="false">Nagram X</string>
+    <string name="NagramX" translatable="false">Hihigram</string>
     <string name="XChannel">Канал Nagram X</string>
-    <string name="NagramXForkChannel">Канал Nagram XF</string>
+    <string name="NagramXForkChannel">Канал Hihigram</string>
     <string name="JoinOfficialChannelTitle">Приєднатися до офіційного каналу</string>
-    <string name="JoinOfficialChannelMessage">Ласкаво просимо до Nagram X! Бажаєте приєднатися до офіційного каналу @NagramXF, щоб отримувати останні новини та оновлення?</string>
+    <string name="JoinOfficialChannelMessage">Ласкаво просимо до Hihigram! Бажаєте приєднатися до офіційного каналу @Hihi_E_Button, щоб отримувати останні новини та оновлення?</string>
     <string name="EnableSaveDeletedMessages">Зберігати видалені повідомлення</string>
     <string name="OnceVideoMessageNote">Це відеоповідомлення буде збережено після перегляду.</string>
     <string name="OncePhotoMessageNote">Це фото буде збережено після перегляду.</string>
@@ -170,7 +170,7 @@
     <string name="Other">Інше</string>
     <string name="RestartApp">Перезапустити додаток</string>
     <string name="ResetSettings">Скинути налаштування</string>
-    <string name="ResetSettingsAlert">Ви дійсно бажаєте повернути всі N-налаштування до типових?</string>
+    <string name="ResetSettingsAlert">Ви дійсно бажаєте повернути всі Hihigram-налаштування до типових?</string>
     <string name="DontAutoPlayNextVoice">Не відтворювати наступне голосове повідомлення</string>
     <string name="SaveToChatSubfolder">Зберігати вкладення в папки за назвою чату</string>
     <string name="MessageColoredBackground">Кольорове тло повідомлень</string>
@@ -507,7 +507,7 @@
     <string name="PluginsEngine">Механізм плагінів</string>
     <string name="EnablePluginsEngine">Увімкнути механізм плагінів</string>
     <string name="PluginsEmptyTitle">Плагінів ще немає</string>
-    <string name="PluginsEmptyChannelHint">Перевірені плагіни можна знайти в каналі плагінів NagramXF.</string>
+    <string name="PluginsEmptyChannelHint">Перевірені плагіни можна знайти в каналі плагінів Hihigram.</string>
     <string name="PluginsOpenChannel">Відкрити канал плагінів</string>
     <string name="PluginsNotFound">Плагіни не знайдено</string>
     <string name="PluginDelete">Видалити плагін?</string>

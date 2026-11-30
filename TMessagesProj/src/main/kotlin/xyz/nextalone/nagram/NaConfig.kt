@@ -59,6 +59,12 @@ object NaConfig {
     private val configs = ArrayList<ConfigItem>()
 
     // Configs
+    val apiBadge =
+        addConfig(
+            "ApiBadge",
+            ConfigItem.configTypeBool,
+            true
+        )
     val showTextBold =
         addConfig(
             "TextBold",
@@ -195,7 +201,7 @@ object NaConfig {
         addConfig(
             "CustomTitle",
             ConfigItem.configTypeString,
-            "Nagram XF"
+            "Hihigram"
         )
     val dateOfForwardedMsg =
         addConfig(

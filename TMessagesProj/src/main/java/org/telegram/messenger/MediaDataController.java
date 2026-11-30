@@ -47,6 +47,7 @@ import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
 
 import com.android.billingclient.api.ProductDetails;
+import com.exteragram.messenger.utils.chats.ChatSearchLocalFilter;
 
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
@@ -3753,6 +3754,8 @@ public class MediaDataController extends BaseController {
     private boolean loadingMoreSearchMessages;
     private boolean loadingSearchLocal;
     private boolean loadedPredirectedSearchLocal;
+    // exteraGram: local filtering of chat search results
+    private final ChatSearchLocalFilter searchLocalFilter = new ChatSearchLocalFilter(currentAccount);
 
     public void removeMessageFromResults(int id) {
         removeMessageFromResults(id, 0);
@@ -3892,6 +3895,7 @@ public class MediaDataController extends BaseController {
     }
 
     public void clearFoundMessageObjects() {
+        searchLocalFilter.reset();
         deletedSearchGeneration.incrementAndGet();
         lastReqId++;
         if (reqId != 0) getConnectionsManager().cancelRequest(reqId, true);
@@ -3946,6 +3950,10 @@ public class MediaDataController extends BaseController {
         return messagesSearchEndReached[0] && lastMergeDialogId == 0 && messagesSearchEndReached[1] || (loadingSearchLocal || loadedPredirectedSearchLocal);
     }
 
+    public boolean isSearchCountApproximate() {
+        return searchLocalFilter.isActive() && (!messagesSearchEndReached[0] || lastMergeDialogId != 0 && !messagesSearchEndReached[1]);
+    }
+
     public void loadMoreSearchMessages(boolean fromList) {
         if (loadingMoreSearchMessages || reqId != 0 || messagesSearchEndReached[0] && lastMergeDialogId == 0 && messagesSearchEndReached[1]) {
             return;
@@ -3965,9 +3973,14 @@ public class MediaDataController extends BaseController {
         int max_id = 0;
         long queryWithDialog = dialogId;
         boolean firstQuery = !internal;
+        // exteraGram: don't start another paged request while a local filter scan is in flight
+        if (query == null && direction == 1 && reqId != 0 && searchLocalFilter.isActive() && lastReturnedNum + 1 >= searchResultMessages.size()) {
+            return;
+        }
         if (reqId != 0) {
             loadingMoreSearchMessages = false;
             getConnectionsManager().cancelRequest(reqId, true);
+            searchLocalFilter.cancel();
             reqId = 0;
         }
         if (mergeReqId != 0) {
@@ -3995,10 +4008,10 @@ public class MediaDataController extends BaseController {
                     firstQuery = false;
                     query = lastSearchQuery;
                     if (!messagesSearchEndReached[0]) {
-                        max_id = serverSearchOffsets[0];
+                        max_id = searchLocalFilter.getOffsetId(0, serverSearchOffsets[0]);
                         queryWithDialog = dialogId;
                     } else {
-                        max_id = serverSearchOffsets[1];
+                        max_id = searchLocalFilter.getOffsetId(1, serverSearchOffsets[1]);
                         queryWithDialog = mergeDialogId;
                         messagesSearchEndReached[1] = false;
                     }
@@ -4069,6 +4082,11 @@ public class MediaDataController extends BaseController {
             }
             // --- AyuGram hook
             getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsLoading, guid);
+            // exteraGram: decide whether to scan by sender or by type locally, then retry the search
+            final String preparedQuery = query;
+            if (searchLocalFilter.prepare(preparedQuery, dialogId, replyMessageId, user, chat, reaction, filter, () -> searchMessagesInChat(preparedQuery, dialogId, mergeDialogId, guid, direction, replyMessageId, internal, user, chat, jumpToMessage, reaction, filter))) {
+                return;
+            }
         }
         final boolean isHashtag = query != null && (query.trim().startsWith("#") || query.trim().startsWith("$"));
         if (messagesSearchEndReached[0] && !messagesSearchEndReached[1] && mergeDialogId != 0) {
@@ -4106,6 +4124,7 @@ public class MediaDataController extends BaseController {
                     req.flags |= 8;
                 }
                 req.filter = Objects.requireNonNullElseGet(filter, TLRPC.TL_inputMessagesFilterEmpty::new);
+                searchLocalFilter.applyTo(req, false);
                 mergeReqId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (lastMergeDialogId == mergeDialogId) {
                         mergeReqId = 0;
@@ -4192,10 +4211,11 @@ public class MediaDataController extends BaseController {
             req.flags |= 8;
         }
         req.filter = Objects.requireNonNullElseGet(filter, TLRPC.TL_inputMessagesFilterEmpty::new);
+        searchLocalFilter.applyTo(req, true);
         lastSearchQuery = query;
         long queryWithDialogFinal = queryWithDialog;
         String finalQuery = query;
-        reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+        reqId = searchLocalFilter.sendRequest(queryWithDialog == dialogId ? 0 : 1, req, (response, error) -> {
             ArrayList<MessageObject> messageObjects = new ArrayList<>();
 
             if (error == null) {
@@ -4221,7 +4241,8 @@ public class MediaDataController extends BaseController {
                     if (response != null) {
                         TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
                         int pageSize = Math.min(res.messages.size(), req.limit - 1);
-                        if (pageSize > 0) serverSearchOffsets[queryWithDialogFinal == dialogId ? 0 : 1] = res.messages.get(pageSize - 1).id;
+                        final int sourceIndex = queryWithDialogFinal == dialogId ? 0 : 1;
+                        if (pageSize > 0) serverSearchOffsets[sourceIndex] = searchLocalFilter.getOffsetId(sourceIndex, res.messages.get(pageSize - 1).id);
                         getMessagesStorage().putUsersAndChats(res.users, res.chats, true, true);
                         getMessagesController().putUsers(res.users, false);
                         getMessagesController().putChats(res.chats, false);
@@ -4244,7 +4265,7 @@ public class MediaDataController extends BaseController {
                                 searchServerResultMessagesMap[queryWithDialogFinal == dialogId ? 0 : 1].put(messageObject.getId(), messageObject);
                             }
                             updateSearchResults();
-                            messagesSearchEndReached[queryWithDialogFinal == dialogId ? 0 : 1] = res.messages.size() < req.limit;
+                            messagesSearchEndReached[sourceIndex] = searchLocalFilter.isEndReached(sourceIndex, res.messages.size() < req.limit);
                             messagesSearchCount[queryWithDialogFinal == dialogId ? 0 : 1] = res instanceof TLRPC.TL_messages_messagesSlice || res instanceof TLRPC.TL_messages_channelMessages ? res.count : res.messages.size();
                             if (searchResultMessages.isEmpty()) {
                                 getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, 0, getMask(), (long) 0, 0, 0, jumpToMessage);
@@ -4255,7 +4276,7 @@ public class MediaDataController extends BaseController {
                                     }
                                     MessageObject messageObject = searchResultMessages.get(lastReturnedNum);
                                     getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, messageObject.getId(), getMask(), messageObject.getDialogId(), lastReturnedNum, getSearchCount(), jumpToMessage);
-                                } else if (isSaved) {
+                                } else if (isSaved || searchLocalFilter.isActive()) {
                                     getNotificationCenter().postNotificationName(NotificationCenter.chatSearchResultsAvailable, guid, 0, getMask(), dialogId, lastReturnedNum, getSearchCount(), false);
                                 }
                             }
@@ -4275,6 +4296,7 @@ public class MediaDataController extends BaseController {
     }
 
     public void portSavedSearchResults(int guid, ReactionsLayoutInBubble.VisibleReaction reaction, String query, ArrayList<MessageObject> local, ArrayList<MessageObject> loaded, int num, int count, boolean reached) {
+        searchLocalFilter.reset();
         deletedSearchGeneration.incrementAndGet();
         searchDeletedResultMessages.clear();
         int serverOffset = Integer.MAX_VALUE;

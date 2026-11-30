@@ -793,6 +793,8 @@ public class FiltersView extends RecyclerListView implements Theme.Colorable {
         public ReactionsLayoutInBubble.VisibleReaction reaction;
 
         public int iconResFilled;
+        // Ported exteraGram chat search filter UI sets a custom chip icon size.
+        public int iconSize;
         public int titleResId;
         private String title;
         public int filterType;

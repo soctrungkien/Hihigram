@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="CG_AppCrashed">App crashed</string>
+    <string name="CG_AppCrashedDesc">Sorry about that. You can send the crash logs to help diagnose the issue.</string>
+    <string name="CG_CreateQR">Create QR code</string>
+    <string name="CG_QR_Hint">Point your camera at a QR code, or create one from text.</string>
+    <string name="CG_PhotoCopied">Image copied to clipboard</string>
+    <string name="CG_AreYouSureToLogin">Are you sure you want to log in on another device?</string>
+    <string name="CG_WifiConnect">Connect to Wi-Fi</string>
+    <string name="CG_WifiSuccess">Connected to Wi-Fi</string>
+    <string name="CG_WifiFailed">Could not connect to Wi-Fi</string>
+    <string name="CG_WifiDisabled">Wi-Fi is disabled</string>
+</resources>

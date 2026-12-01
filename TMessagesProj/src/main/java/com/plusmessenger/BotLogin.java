@@ -66,7 +66,3 @@ public final class BotLogin {
         FileLog.e(TAG + ": bot login not supported");
     }
 }
-```
-
-Now hook.<|end|><|start|>start to=edit<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="path">
-C:\Users\Admin\Desktop\Hihigram\TMessagesProj\src\main\java\org\telegram\ui\LaunchActivity.java

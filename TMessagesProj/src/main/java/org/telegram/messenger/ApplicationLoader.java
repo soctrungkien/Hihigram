@@ -354,6 +354,20 @@ public class ApplicationLoader extends Application {
         }
 
         super.onCreate();
+        try {
+            uz.unnarsx.cherrygram.chats.AudioEnhance.INSTANCE.recoverSystemSounds(applicationContext);
+            uz.unnarsx.cherrygram.core.helpers.CommandsListener.INSTANCE.register();
+            new uz.unnarsx.cherrygram.core.memory.MemoryMonitor(
+                    this,
+                    uz.unnarsx.cherrygram.core.memory.MemoryMonitor.getCleanupThresholdRatio(),
+                    0.90f,
+                    15000L,
+                    30000L,
+                    null,
+                    (usedBytes, maxBytes) -> FileLog.w("MemoryMonitor OOM warning: " + usedBytes + "/" + maxBytes)
+            ).start();
+        } catch (Throwable ignore) {
+        }
 
         // The widget engine's isolated process has no files, network or accounts: none of the client starts there.
         if (org.telegram.utils.twidget.WidgetEngineService.isEngineProcess()) {

@@ -7275,6 +7275,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        try {
+            uz.unnarsx.cherrygram.core.crashlytics.CrashReportBottomSheet.checkBottomSheet(this);
+        } catch (Throwable ignore) {
+        }
         updateHomeDrawerAvailability();
         if (dialogStoriesCell != null) {
             dialogStoriesCell.onResume();

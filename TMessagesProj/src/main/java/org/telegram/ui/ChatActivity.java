@@ -5894,7 +5894,8 @@ public class ChatActivity extends BaseFragment implements
                         startedTrackingY = (int) e.getY();
                     }
                 } else if (slidingView != null && e != null && e.getAction() == MotionEvent.ACTION_MOVE && e.getPointerId(0) == startedTrackingPointerId) {
-                    int dx = Math.max(AndroidUtilities.dp(-80), Math.min(0, (int) (e.getX() - startedTrackingX)));
+                    int rawDx = NekoConfig.invertReply.Bool() ? (int) (startedTrackingX - e.getX()) : (int) (e.getX() - startedTrackingX);
+                    int dx = Math.max(AndroidUtilities.dp(-80), Math.min(0, rawDx));
                     int dy = Math.abs((int) e.getY() - startedTrackingY);
                     if (getScrollState() == SCROLL_STATE_IDLE && maybeStartTrackingSlidingView && !startedTrackingSlidingView && dx <= -AndroidUtilities.getPixelsInCM(0.4f, true) && Math.abs(dx) / 3 > dy) {
                         MotionEvent event = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
@@ -39660,6 +39661,38 @@ public class ChatActivity extends BaseFragment implements
         entity.offset = 0;
         entity.length = message.length();
         entities.add(entity);
+        // Hihigram: send very long text messages as a text.txt document instead of a normal text message.
+        if (message != null && message.length() > 4096 && editingMessageObject == null) {
+            try {
+                File tempFile = new File(AndroidUtilities.getCacheDir(), "text.txt");
+                try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+                    fos.write(message.getBytes("UTF-8"));
+                }
+                SendMessagesHelper.prepareSendingDocument(
+                        getAccountInstance(),
+                        tempFile.getAbsolutePath(),
+                        tempFile.getAbsolutePath(),
+                        null,
+                        null,
+                        "text/plain",
+                        dialog_id,
+                        replyingMessageObject,
+                        getThreadMessage(),
+                        null,
+                        null,
+                        null,
+                        notify,
+                        scheduleDate,
+                        null,
+                        getMessageChatSendParams(),
+                        false);
+                afterMessageSend();
+                return;
+            } catch (Exception e) {
+                FileLog.e(e);
+                // fallback to sending as a normal text message
+            }
+        }
         SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(message, dialog_id, replyingMessageObject, getThreadMessage(), null, false, entities, null, null, notify, scheduleDate, 0, null, false);
         params.sendMessageChatArguments = getMessageChatSendParams();
         SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
@@ -51281,7 +51314,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (type == -1) {
-            if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && (!noforwardsOrPaidMedia || isEphemeral) && !message.isExpiredStory()) {
+            if ((selectedObject.type == MessageObject.TYPE_TEXT || selectedObject.type == MessageObject.TYPE_ARTICLE || selectedObject.isAnimatedEmoji() || selectedObject.isAnimatedEmojiStickers() || getMessageCaption(selectedObject, selectedObjectGroup) != null) && (!noforwardsOrPaidMedia || NekoConfig.forceCopy.Bool() || isEphemeral) && !message.isExpiredStory()) {
                 allowCopy = true;
                 if (!GroupedIconsView.useGroupedIcons()) {
                     items.add(LocaleController.getString(R.string.Copy));

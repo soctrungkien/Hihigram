@@ -169,6 +169,10 @@ public class PluginsController implements PluginsHooks {
 
         Map<String, ?> getAllPluginSettings(String pluginId);
 
+        default Map<String, String> parsePluginMetadata(String filePath) {
+            return null;
+        }
+
         String getPluginPath(String pluginId);
 
         Object getPluginSetting(String pluginId, String key, Object defaultValue);

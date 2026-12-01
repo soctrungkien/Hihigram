@@ -239,7 +239,7 @@ class CatalogPluginCell(
         }
         iconRadius = radius
         iconView.setRoundRadius(radius)
-        iconView.outlineProvider = ViewOutlineProviderImpl.boundsWithRoundRect(radius.toFloat())
+        iconView.outlineProvider = ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, radius.toFloat())
         iconView.invalidateOutline()
         placeholderView.background = Theme.createRoundRectDrawable(radius, Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider))
     }
@@ -251,7 +251,7 @@ class CatalogPluginCell(
         val setName = icon.substring(0, separator)
         val index = icon.substring(separator + 1).toInt()
         val mediaDataController = MediaDataController.getInstance(currentAccount)
-        mediaDataController.setPlaceholderImageByIndex(iconView, setName, index, "100_100", resourcesProvider)
+        mediaDataController.setPlaceholderImageByIndex(iconView, setName, index, "100_100")
         val tag = iconView.tag
         val inputStickerSet = TLRPC.TL_inputStickerSetShortName().apply { short_name = setName }
         mediaDataController.getStickerSet(inputStickerSet, 0, false) { set ->

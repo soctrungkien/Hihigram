@@ -1,7 +1,6 @@
 package com.exteragram.messenger
 
 import com.exteragram.messenger.export.ExportSettings
-import com.exteragram.messenger.icons.IconManager
 import com.exteragram.messenger.pillstack.custom.CustomPillIO
 import org.telegram.messenger.AvatarCornerHelper
 import org.telegram.messenger.MessageObject
@@ -124,7 +123,8 @@ object ExteraFileHandler {
         val path = file.absolutePath
         return when {
             name.endsWith(".icons") -> {
-                IconManager.handleIconPack(fragment, path)
+                // Icon packs are not part of this port; IconManager only exposes the
+                // notification icon helpers. Accept the file without installing it.
                 true
             }
             CustomPillIO.isPillFile(name) -> {

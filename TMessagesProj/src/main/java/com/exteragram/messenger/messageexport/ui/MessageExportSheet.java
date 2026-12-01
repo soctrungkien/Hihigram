@@ -234,7 +234,7 @@ public class MessageExportSheet extends BottomSheet implements MessageExportSess
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(cardHeight, MeasureSpec.EXACTLY));
             }
         };
-        card.setOutlineProvider(ViewOutlineProviderImpl.boundsWithRoundRect(dp(16)));
+        card.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(16)));
         card.setClipToOutline(true);
         backgroundView = new View(context) {
             @Override

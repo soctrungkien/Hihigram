@@ -192,6 +192,8 @@ public class NotificationCenter {
     public static final int pluginSettingsUnregistered = totalEvents++;
     public static final int pluginIsNotResponding = totalEvents++;
     public static final int pluginsPySdkInfoChanged = totalEvents++;
+    public static final int pluginAnalyzerUpdateChanged = totalEvents++;
+    public static final int pluginCatalogUpdated = totalEvents++;
 
     public static final int fileUploaded = totalEvents++;
     public static final int fileUploadFailed = totalEvents++;

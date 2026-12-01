@@ -441,7 +441,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }*/
             }
 //            processMenuButtonsTouch(ev);
-            boolean passivePreview = inPreviewMode && previewMenu == null;
+            boolean passivePreview = inPreviewMode && previewMenu == null && !tw.nekomimi.nekogram.NekoConfig.scrollableChatPreview.Bool();
             if ((passivePreview || transitionAnimationPreviewMode) && (ev.getActionMasked() == MotionEvent.ACTION_DOWN || ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN)) {
                 return false;
             }

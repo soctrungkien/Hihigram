@@ -15,8 +15,12 @@
 package com.exteragram.messenger.preferences
 
 import android.view.View
-import com.exteragram.messenger.preferences.utils.SettingsRegistry
-import com.exteragram.messenger.utils.text.LocaleUtils
+import com.exteragram.messenger.compat.applyNewSpan
+import com.exteragram.messenger.compat.asExteraExpandableSwitch
+import com.exteragram.messenger.compat.markAsNewFeature
+import com.exteragram.messenger.compat.setLinkAlias
+import com.exteragram.messenger.compat.setSearchable
+import com.exteragram.messenger.compat.toggleBooleanSettingAndRefresh
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.ui.Cells.TextCheckCell2
 import org.telegram.ui.Components.UItem
@@ -101,7 +105,7 @@ class SwitchGroup @JvmOverloads constructor(
     fun fill(items: ArrayList<UItem>) {
         val enabled = count(enabledOnly = true)
         val total = count(enabledOnly = false)
-        val item = UItem.asExteraExpandableSwitch(
+        val item = asExteraExpandableSwitch(
             id, title(), "%d/%d".format(enabled, total)
         ) { view -> onSwitchClick(view) }.apply {
             setChecked(enabled > 0)
@@ -174,8 +178,8 @@ class SwitchGroup @JvmOverloads constructor(
         fun text(): CharSequence {
             val value = text ?: getString(textRes)
             val alias = newFeatureAlias
-            return if (alias != null && SettingsRegistry.markAsNewFeature(alias)) {
-                LocaleUtils.applyNewSpan(value)
+            return if (alias != null && markAsNewFeature(alias)) {
+                value.applyNewSpan()
             } else {
                 value
             }

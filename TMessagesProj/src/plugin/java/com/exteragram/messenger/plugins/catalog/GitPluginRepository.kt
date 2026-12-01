@@ -111,7 +111,7 @@ object GitPluginRepository {
             }
         }.build()
         return try {
-            ExteraHttpClient.client.newCall(request).execute().use { response ->
+            ExteraHttpClient.INSTANCE.getClient().newCall(request).execute().use { response ->
                 when {
                     response.code == 304 -> IndexResult.NotModified
                     !response.isSuccessful -> {
@@ -120,12 +120,12 @@ object GitPluginRepository {
                     }
 
                     else -> {
-                        val body = response.body.source()
-                        if (body.request(MAX_INDEX_SIZE + 1)) {
+                        val source = (response.body ?: return IndexResult.Failed).source()
+                        if (source.request(MAX_INDEX_SIZE + 1)) {
                             FileLog.e("PluginCatalog: index $url is too large")
                             return IndexResult.Failed
                         }
-                        val json = JSONObject(body.buffer.readUtf8())
+                        val json = JSONObject(source.buffer.readUtf8())
                         if (json.optInt("schema", 0) > SCHEMA_VERSION) {
                             IndexResult.Unsupported
                         } else {
@@ -197,13 +197,13 @@ object GitPluginRepository {
             return null
         }
         return try {
-            ExteraHttpClient.client.newCall(Request.Builder().url(fileUrl).build()).execute().use { response ->
+            ExteraHttpClient.INSTANCE.getClient().newCall(Request.Builder().url(fileUrl).build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     throw IOException("HTTP ${response.code}")
                 }
                 val digest = MessageDigest.getInstance("SHA-256")
                 var written = 0L
-                response.body.byteStream().use { input ->
+                (response.body ?: throw IOException("Empty response body")).byteStream().use { input ->
                     temp.outputStream().use { output ->
                         val buffer = ByteArray(BUFFER_SIZE)
                         var read = input.read(buffer)

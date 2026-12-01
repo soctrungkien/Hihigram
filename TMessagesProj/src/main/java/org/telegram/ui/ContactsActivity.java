@@ -170,6 +170,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private final static int search_button = 0;
     private final static int sort_button = 1;
+    private final static int export_vcf_button = 2;
 
     private final static int delete = 100;
 
@@ -287,6 +288,15 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                     performSelectedContactsDelete();
                 } else if (id == sort_button) {
                     toggleSort();
+                } else if (id == export_vcf_button) {
+                    ArrayList<TLRPC.User> users = new ArrayList<>();
+                    for (TLRPC.TL_contact contact : getContactsController().contacts) {
+                        TLRPC.User user = getMessagesController().getUser(contact.user_id);
+                        if (user != null) {
+                            users.add(user);
+                        }
+                    }
+                    uz.unnarsx.cherrygram.helpers.ContactsVcfExporter.export(getContext(), users);
                 }
             }
         });
@@ -348,6 +358,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         if (!createSecretChat && !returnAsResult) {
             sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
             sortItem.setContentDescription(getString(R.string.AccDescrContactSorting));
+            menu.addItem(export_vcf_button, R.drawable.msg_share).setContentDescription("Export Contacts (.vcf)");
         }
 
         listView = new RecyclerListView(context);

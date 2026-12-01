@@ -1,5 +1,6 @@
 package com.exteragram.messenger.utils.text;
 
+import android.content.Context;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
@@ -8,6 +9,7 @@ import android.text.Html;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ImageSpan;
 import android.text.style.URLSpan;
@@ -41,6 +43,36 @@ public final class LocaleUtils {
     }
 
     private LocaleUtils() {
+    }
+
+    /**
+     * Replaces "->" with a small inline arrow drawable. Used by the ported plugin catalog.
+     */
+    public static CharSequence replaceArrows(Context context, CharSequence text, int drawableRes) {
+        if (context == null || TextUtils.isEmpty(text)) {
+            return text;
+        }
+        final String marker = "->";
+        final String source = text.toString();
+        final SpannableStringBuilder result = new SpannableStringBuilder();
+        int start = 0;
+        int index;
+        while ((index = source.indexOf(marker, start)) >= 0) {
+            result.append(text, start, index);
+            Drawable drawable = ContextCompat.getDrawable(context, drawableRes);
+            if (drawable == null) {
+                result.append(marker);
+            } else {
+                int size = AndroidUtilities.dp(12);
+                drawable.setBounds(0, 0, size, size);
+                int spanStart = result.length();
+                result.append("\uFFFD");
+                result.setSpan(new ImageSpan(drawable, ImageSpan.ALIGN_BASELINE), spanStart, result.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            start = index + marker.length();
+        }
+        result.append(text, start, text.length());
+        return result;
     }
 
     public static CharSequence formatWithUsernames(CharSequence text) {

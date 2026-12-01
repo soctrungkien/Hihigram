@@ -23,6 +23,12 @@ import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import com.exteragram.messenger.compat.createBottomFade
+import com.exteragram.messenger.compat.exportStateChangedNotificationId
+import com.exteragram.messenger.compat.setDismissOnMoveOutside
+import com.exteragram.messenger.compat.showListDialog
+import com.exteragram.messenger.compat.toggleBooleanSettingAndRefresh
+import com.exteragram.messenger.compat.uButton
 import com.exteragram.messenger.export.ExportController
 import com.exteragram.messenger.export.ExportSettings
 import com.exteragram.messenger.export.ExportState
@@ -35,7 +41,6 @@ import com.exteragram.messenger.exportSizeLimit
 import com.exteragram.messenger.exportTypes
 import com.exteragram.messenger.preferences.BasePreferencesActivity
 import com.exteragram.messenger.preferences.SwitchGroup
-import com.exteragram.messenger.utils.ui.UIUtil
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
 import org.telegram.messenger.LocaleController
@@ -50,7 +55,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import androidx.core.text.HtmlCompat
 import org.telegram.messenger.FileLog
-import org.simplifiles.SimpliFiles
+import simplifiles.SimpliFiles
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ActionBar.BaseFragment
@@ -181,7 +186,8 @@ class ExportActivity @JvmOverloads constructor(
         }
     )
 
-    override fun needHideTitle(): Boolean = true
+    // Hihigram keeps the classic action bar on preference screens; there is no
+    // needHideTitle hook (and no glass header) to opt out of here.
 
     override fun createView(context: Context): View {
         val view = super.createView(context)
@@ -191,7 +197,7 @@ class ExportActivity @JvmOverloads constructor(
         }
         this.button = button
         buttonContainer = FrameLayout(context).apply {
-            background = UIUtil.createBottomFade(getThemedColor(Theme.key_windowBackgroundGray))
+            background = createBottomFade(getThemedColor(Theme.key_windowBackgroundGray))
             addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48f, Gravity.BOTTOM, 16f, 12f, 16f, 12f))
         }
         (view as FrameLayout).addView(buttonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM))
@@ -207,7 +213,7 @@ class ExportActivity @JvmOverloads constructor(
     }
 
     override fun onFragmentCreate(): Boolean {
-        observers = notificationCenter.createObserversGroup(this).add(NotificationCenter.exportStateChanged)
+        observers = notificationCenter.createObserversGroup(this).add(exportStateChangedNotificationId)
         wasRunning = controller.isRunning
         if (cachedFolder == ExportFiles.baseFolder(settings.outputFolder).absolutePath) {
             exports = cachedExports
@@ -225,7 +231,7 @@ class ExportActivity @JvmOverloads constructor(
     }
 
     override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
-        if (id == NotificationCenter.exportStateChanged) {
+        if (id == exportStateChangedNotificationId) {
             val running = controller.isRunning
             if (wasRunning != running) {
                 wasRunning = running
@@ -247,13 +253,13 @@ class ExportActivity @JvmOverloads constructor(
         } else {
             items.add(UItem.asTopView(getTitle(), getString(if (peer != null) R.string.ExportIntroChat else R.string.ExportIntro), "RestrictedEmoji", "\uD83D\uDCC1"))
         }
-        items.add(UItem.asShadow())
+        items.add(UItem.asShadow(null as CharSequence?))
 
         if (peer != null) {
             items.add(UItem.asHeader(getString(R.string.ExportSectionPeriod)))
             items.add(uButton(ExportItem.DATE_FROM, getString(R.string.ExportDateFrom), value = dateText(settings.singlePeerFrom, true), searchable = false))
             items.add(uButton(ExportItem.DATE_TILL, getString(R.string.ExportDateTill), value = dateText(settings.singlePeerTill, false), searchable = false))
-            items.add(UItem.asShadow())
+            items.add(UItem.asShadow(null as CharSequence?))
         }
 
         val showMedia = showMedia()
@@ -303,7 +309,7 @@ class ExportActivity @JvmOverloads constructor(
                     )))
                 }
             }
-            items.add(UItem.asShadow())
+            items.add(UItem.asShadow(null as CharSequence?))
         }
 
         updateButton(true)
@@ -420,7 +426,8 @@ class ExportActivity @JvmOverloads constructor(
             showExportOptions(export, view)
             return true
         }
-        return super.onLongClick(item, view, position, x, y)
+        // UniversalFragment declares onLongClick abstract; the base has no implementation.
+        return false
     }
 
     private fun openExport(export: ExportEntry) {

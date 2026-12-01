@@ -6484,6 +6484,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             messageEditText.setLocalePreferredLineHeightForMinimumUsed(false);
         }
+        if (NekoConfig.undoRedo.Bool()) {
+            new tw.nekomimi.nekogram.utils.UndoRedoHelper(messageEditText);
+        }
         messageEditText.setDelegate(new EditTextCaption.EditTextCaptionDelegate() {
             @Override
             public void onSpansChanged() {
@@ -8948,6 +8951,39 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
         boolean supportsNewEntities = supportsSendingNewEntities();
         int maxLength = accountInstance.getMessagesController().getMaxMessageLength();
+        if (text.length() != 0 && text.length() > 4096 && parentFragment != null && parentFragment.editingMessageObject == null && !delegate.hasForwardingMessages()) {
+            try {
+                File tempFile = new File(AndroidUtilities.getCacheDir(), "text.txt");
+                try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+                    fos.write(text.toString().getBytes("UTF-8"));
+                }
+                SendMessagesHelper.prepareSendingDocument(
+                        getAccountInstance(),
+                        tempFile.getAbsolutePath(),
+                        tempFile.getAbsolutePath(),
+                        null,
+                        null,
+                        "text/plain",
+                        dialog_id,
+                        replyingMessageObject,
+                        getThreadMessage(),
+                        null,
+                        null,
+                        null,
+                        notify,
+                        scheduleDate,
+                        null,
+                        parentFragment != null ? parentFragment.getMessageChatSendParams() : null,
+                        false);
+                if (delegate != null) {
+                    delegate.onMessageSend(text, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                }
+                return true;
+            } catch (Exception e) {
+                FileLog.e(e);
+                // fallback to normal sending
+            }
+        }
         if (text.length() != 0) {
             if (delegate != null && parentFragment != null && (scheduleDate != 0) == parentFragment.isInScheduleMode()) {
                 delegate.prepareMessageSending();

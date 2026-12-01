@@ -22,7 +22,7 @@ import com.exteragram.messenger.plugins.updates.SignedArtifact
 import com.exteragram.messenger.plugins.updates.sha256Hex
 import org.json.JSONArray
 import org.json.JSONObject
-import org.telegram.messenger.BuildConfig
+import org.telegram.messenger.BuildVars
 import org.telegram.messenger.FileLog
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -47,8 +47,8 @@ internal class AnalyzerUpdate private constructor(
     private val entryNames = libraryHashes.keys.map(::libraryPath) + TEXTS
 
     fun isCompatible(): Boolean =
-        enabled && processAbi in libraryHashes && (channel == "stable" || BuildConfig.FLAVOR_minApi == "beta") &&
-            BuildConfig.EXTERA_ANALYZER_APP_VERSION_CODE in minAppVersion..maxAppVersion
+        enabled && processAbi in libraryHashes && (channel == "stable" || BuildVars.FLAVOR_minApi == "beta") &&
+            BuildVars.EXTERA_ANALYZER_APP_VERSION_CODE in minAppVersion..maxAppVersion
 
     fun archive(context: Context): File = File(directory(context), "$id.zip")
 
@@ -121,7 +121,7 @@ internal class AnalyzerUpdate private constructor(
         }
 
         val enabled: Boolean
-            get() = !BuildConfig.IS_PM_BUILD && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && processAbi != null
+            get() = !BuildVars.IS_PM_BUILD && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && processAbi != null
 
         fun parse(payload: String, signature: String): AnalyzerUpdate? {
             if (!enabled || payload.length > 360 || !SIGNATURE.matches(signature)) return null

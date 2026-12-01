@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.exteragram.messenger.TabIconsMode
 import com.exteragram.messenger.badges.BadgesController
+import com.exteragram.messenger.compat.*
 import com.exteragram.messenger.plugins.Plugin
 import com.exteragram.messenger.plugins.PluginsController
 import com.exteragram.messenger.plugins.catalog.CatalogPlugin
@@ -84,9 +85,9 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
     private var sortOrder = PluginCatalogController.sortOrder
     private var refreshing = false
 
-    override val pinnedHeaderHeight = TABS_HEIGHT + TABS_PADDING * 2
-    override val pinnedHeaderMargin = 4f
-    override val pinnedHeaderGap = 0f
+    private val pinnedHeaderHeight = TABS_HEIGHT + TABS_PADDING * 2
+    private val pinnedHeaderMargin = 4f
+    private val pinnedHeaderGap = 0f
 
     init {
         setPinnedHeaderVisible(false, false)
@@ -250,7 +251,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         else -> source
     }
 
-    override fun createPinnedHeader(context: Context, glassFactory: BlurredBackgroundDrawableViewFactory): View =
+    internal fun createPinnedHeader(context: Context, glassFactory: BlurredBackgroundDrawableViewFactory): View =
         FilterTabsView(context, resourceProvider).apply {
             val background = glassFactory.create(this, BlurredBackgroundProviderImpl.topPanel(resourceProvider))
             background.setRadius(AndroidUtilities.dp(18f).toFloat())
@@ -565,11 +566,16 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
                 ).show()
                 return@downloadPlugin
             }
-            if (messageObject != null) {
-                PluginsController.getInstance().showInstallDialog(this, messageObject, file.absolutePath)
-            } else {
-                PluginsController.getInstance().showInstallDialog(this, file.absolutePath)
-            }
+            // Hihigram's controller takes the downloaded file path plus the trust flag
+            // that upstream derives from the channel message (Git-index files stay untrusted).
+            val trusted = messageObject?.let { message ->
+                when {
+                    message.isForwarded -> message.forwardedFromId?.let { BadgesController.isTrusted(-it) } ?: false
+                    message.isFromChannel && !message.isFromChat -> BadgesController.isTrusted(-message.dialogId)
+                    else -> false
+                }
+            } ?: false
+            PluginsController.getInstance().showInstallDialog(this, file.absolutePath, trusted)
         }
     }
 

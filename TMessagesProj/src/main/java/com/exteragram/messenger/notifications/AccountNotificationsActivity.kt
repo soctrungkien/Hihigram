@@ -15,6 +15,7 @@
 package com.exteragram.messenger.notifications
 
 import android.view.View
+import com.exteragram.messenger.compat.toggleBooleanSettingAndRefresh
 import com.exteragram.messenger.preferences.BasePreferencesActivity
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.BotWebViewVibrationEffect
@@ -61,4 +62,7 @@ class AccountNotificationsActivity : BasePreferencesActivity() {
         }
         toggleBooleanSettingAndRefresh(item) { enabled -> AccountNotifications.setEnabled(account, enabled) }
     }
+
+    // UniversalFragment declares onLongClick abstract; this screen has no long-press action.
+    override fun onLongClick(item: UItem, view: View, position: Int, x: Float, y: Float): Boolean = false
 }

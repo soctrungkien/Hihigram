@@ -76,6 +76,12 @@ public class NekoConfig {
 
     // Configs
     public static ConfigItem unreadBadgeOnBackButton = addConfig("unreadBadgeOnBackButton", configTypeBool, false);
+    public static ConfigItem forceCopy = addConfig("ForceCopy", configTypeBool, false);
+    public static ConfigItem invertReply = addConfig("InvertReply", configTypeBool, false);
+    public static ConfigItem undoRedo = addConfig("UndoRedo", configTypeBool, false);
+    public static ConfigItem scrollableChatPreview = addConfig("ScrollableChatPreview", configTypeBool, false);
+    public static ConfigItem livePhotoMode = addConfig("LivePhotoMode", configTypeInt, 0);
+    public static ConfigItem audioEnhance = addConfig("AudioEnhance", configTypeBool, false);
     public static ConfigItem useCustomEmoji = addConfig("useCustomEmoji", configTypeBool, false);
     public static ConfigItem repeatConfirm = addConfig("repeatConfirm", configTypeBool, true);
     public static ConfigItem showSeconds = addConfig("showSeconds", configTypeBool, false);

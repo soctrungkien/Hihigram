@@ -53,8 +53,10 @@ For the functionality obtained through reverse engineering in this section, the 
 ## Acknowledgments
 
 - [Nagram XF](https://github.com/Keeperorowner/NagramXF)
+- [Nagram](https://github.com/nextalone/nagram)
 - [NagramX](https://github.com/risin42/NagramX)
 - [AyuGram](https://github.com/AyuGram/AyuGram4A)
 - [Cherrygram](https://github.com/arsLan4k1390/Cherrygram)
 - [exteraGram](https://github.com/exteraSquad/exteraGram)
 - [OctoGram](https://github.com/OctoGramApp/OctoGram)
+- [Plus Messenger](https://github.com/rafalense/Plus-Messenger)

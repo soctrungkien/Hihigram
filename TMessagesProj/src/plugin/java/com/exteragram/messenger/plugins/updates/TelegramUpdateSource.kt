@@ -30,7 +30,7 @@ internal object TelegramUpdateSource {
         query: String,
         callback: (TLRPC.messages_Messages?, TLRPC.TL_error?) -> Unit,
     ) {
-        RemoteUtils.searchMessages(account, 50, query, TLRPC.TL_inputMessagesFilterDocument(), { result, error ->
+        RemoteUtils.searchMessages(50, query, TLRPC.TL_inputMessagesFilterDocument(), { result, error ->
             AndroidUtilities.runOnUIThread { callback(result, error) }
         }, 3000)
     }
@@ -41,7 +41,7 @@ internal object TelegramUpdateSource {
         fun start(account: Int, message: TLRPC.Message, document: TLRPC.Document, callback: (File?) -> Unit) {
             if (listener != null) return
             val loader = FileLoader.getInstance(account)
-            val file = loader.getPathToAttachForAccount(document)
+            val file = loader.getPathToAttach(document, null, null, false, true)
             if (file.isFile) {
                 callback(file)
                 return
@@ -72,7 +72,7 @@ internal object TelegramUpdateSource {
                 }
 
                 override fun onFailedDownload(fileName: String, canceled: Boolean) = finish(null)
-                override fun onSuccessDownload(fileName: String) = finish(loader.getPathToAttachForAccount(document))
+                override fun onSuccessDownload(fileName: String) = finish(loader.getPathToAttach(document, null, null, false, true))
                 override fun onProgressDownload(fileName: String, downloadSize: Long, totalSize: Long) {
                     if (listener === this) resetStallTimer()
                 }

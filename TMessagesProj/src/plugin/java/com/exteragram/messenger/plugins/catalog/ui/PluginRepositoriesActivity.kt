@@ -21,6 +21,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import com.exteragram.messenger.PLACEHOLDERS
+import com.exteragram.messenger.compat.*
 import com.exteragram.messenger.plugins.catalog.GitPluginRepository
 import com.exteragram.messenger.plugins.catalog.PluginCatalogController
 import com.exteragram.messenger.plugins.catalog.PluginRepositoryLinks
@@ -57,8 +58,6 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
         get() = PluginCatalogController.getInstance(currentAccount)
 
     override fun getTitle(): String = getString(R.string.PluginCatalog)
-
-    override fun needHideTitle(): Boolean = true
 
     override fun onFragmentCreate(): Boolean {
         notificationCenter.addObserver(this, NotificationCenter.pluginCatalogUpdated)

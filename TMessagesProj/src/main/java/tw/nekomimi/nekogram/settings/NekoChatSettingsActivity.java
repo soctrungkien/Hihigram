@@ -177,6 +177,12 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     }}, null));
     ArrayList<ConfigCellCheckBox> premiumElementsRows = ((ConfigCellTextCheck2) premiumElementsToggleRow).getCheckBox();
     private final AbstractConfigCell unreadBadgeOnBackButton = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unreadBadgeOnBackButton));
+    private final AbstractConfigCell forceCopyRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.forceCopy, null, "Forced Copy"));
+    private final AbstractConfigCell invertReplyRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.invertReply, null, "Invert Reply"));
+    private final AbstractConfigCell undoRedoRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.undoRedo, null, "Undo / Redo"));
+    private final AbstractConfigCell scrollableChatPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.scrollableChatPreview, null, "Scrollable Chat Preview"));
+    private final AbstractConfigCell livePhotoModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.livePhotoMode, new String[]{"Auto", "Google", "Oppo", "Vivo", "Legacy"}, null));
+    private final AbstractConfigCell audioEnhanceRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.audioEnhance, null, "Audio Enhance"));
     private final AbstractConfigCell sendCommentAfterForwardRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.sendCommentAfterForward));
     private final AbstractConfigCell useChatAttachMediaMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.useChatAttachMediaMenu, getString(R.string.UseChatAttachEnterMenuNotice)));
     private final AbstractConfigCell iOSMessageInputFieldRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.iOSMessageInputField, getString(R.string.iOSMessageInputFieldNotice)));

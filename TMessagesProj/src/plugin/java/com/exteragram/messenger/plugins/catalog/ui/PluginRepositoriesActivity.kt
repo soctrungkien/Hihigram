@@ -113,7 +113,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
             .sortedByDescending { it.pluginsCount }
 
         items.add(UItem.asTopView(getTitle(), getString(R.string.PluginCatalogInfo), PLACEHOLDERS, HEADER_EMOJI))
-        items.add(UItem.asShadow())
+        items.add(UItem.asShadow(null))
 
         if (folderRepositories.isNotEmpty() || !loaded || controller.isResolvingFolder()) {
             items.add(UItem.asHeader(getString(R.string.PluginCatalogVerified)))
@@ -124,7 +124,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
             } else {
                 folderRepositories.forEach { items.add(CatalogRepositoryCell.Factory.of(it, getSubtitle(it))) }
             }
-            items.add(UItem.asShadow())
+            items.add(UItem.asShadow(null))
         }
 
         items.add(UItem.asHeader(getString(R.string.PluginCatalogYourRepositories)))

@@ -13,7 +13,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import org.telegram.messenger.MediaController
-import uz.unnarsx.cherrygram.core.configs.CherrygramCoreConfig
 
 class SleepHelper : BroadcastReceiver() {
 
@@ -21,7 +20,6 @@ class SleepHelper : BroadcastReceiver() {
         if (!MediaController.getInstance().isMessagePaused) {
             MediaController.getInstance().pauseMessage(MediaController.getInstance().playingMessageObject)
         }
-        CherrygramCoreConfig.sleepTimer = false
     }
 
 }

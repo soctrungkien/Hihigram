@@ -77,8 +77,8 @@ pwd = pwd ?: System.getenv('ALIAS_PASS')
 
 def nativeTarget = System.getenv('NATIVE_TARGET') ?: ''
 // Plugin package is arm-only: shadowhook doesn't support x86.
-def pluginAbis = ['armeabi-v7a', 'arm64-v8a']
-def normalAbis = ['armeabi-v7a', 'arm64-v8a', 'x86_64']
+def pluginAbis = ['arm64-v8a']
+def normalAbis = ['arm64-v8a']
 // Java runtime classes come from src/plugin/java/com/chaquo (see README there).
 def chaquopyTargetVersion = '3.11.10-1'
 def chaquopyPluginVersion = '16.1.0'

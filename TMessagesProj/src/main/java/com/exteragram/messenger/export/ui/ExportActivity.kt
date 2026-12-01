@@ -354,7 +354,7 @@ class ExportActivity @JvmOverloads constructor(
             publishStorageInfo(folder, free, found)
             if (found.any { it.bytes < 0 }) {
                 val sized = found.map { export ->
-                    if (export.bytes >= 0) export else export.copy(bytes = SimpliFiles.directory(File(export.path)).walkFiles().sumOf { it.size })
+                    if (export.bytes >= 0) export else export.copy(bytes = SimpliFiles.directory(File(export.path)).walkFiles().sumOf { it.length() })
                 }
                 sizes.edit().apply {
                     sized.forEach { putString(it.path, "${it.time}:${it.bytes}") }

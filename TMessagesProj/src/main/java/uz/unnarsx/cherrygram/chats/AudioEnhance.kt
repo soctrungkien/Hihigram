@@ -234,22 +234,10 @@ object AudioEnhance {
         restoreSystemSounds(context)
     }
 
-    fun getAudioSource(): Int = when (CherrygramDebugConfig.audioSource) {
-        CherrygramDebugConfig.AUDIO_SOURCE_CAMCORDER -> MediaRecorder.AudioSource.CAMCORDER
-        CherrygramDebugConfig.AUDIO_SOURCE_MIC -> MediaRecorder.AudioSource.MIC
-        CherrygramDebugConfig.AUDIO_SOURCE_REMOTE_SUBMIX -> MediaRecorder.AudioSource.REMOTE_SUBMIX
-        CherrygramDebugConfig.AUDIO_SOURCE_UNPROCESSED -> MediaRecorder.AudioSource.UNPROCESSED // Api 24
-        CherrygramDebugConfig.AUDIO_SOURCE_VOICE_CALL -> MediaRecorder.AudioSource.VOICE_CALL
-        CherrygramDebugConfig.AUDIO_SOURCE_VOICE_COMMUNICATION -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
-        CherrygramDebugConfig.AUDIO_SOURCE_VOICE_DOWNLINK -> MediaRecorder.AudioSource.VOICE_DOWNLINK
-        CherrygramDebugConfig.AUDIO_SOURCE_VOICE_PERFORMANCE -> MediaRecorder.AudioSource.VOICE_PERFORMANCE // Api 29
-        CherrygramDebugConfig.AUDIO_SOURCE_VOICE_RECOGNITION -> MediaRecorder.AudioSource.VOICE_RECOGNITION
-        CherrygramDebugConfig.AUDIO_SOURCE_VOICE_UPLINK -> MediaRecorder.AudioSource.VOICE_UPLINK
-        else -> MediaRecorder.AudioSource.DEFAULT
-    }
+    fun getAudioSource(): Int = if (NekoConfig.audioEnhance.Bool()) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.DEFAULT
 
-    private fun useStereoMode(): Boolean = CherrygramChatsConfig.recordInStereo
-    private fun useMultiMic(): Boolean = CherrygramChatsConfig.recordMultiMic
+    private fun useStereoMode(): Boolean = NekoConfig.audioEnhance.Bool()
+    private fun useMultiMic(): Boolean = NekoConfig.audioEnhance.Bool()
 
     @JvmStatic
     fun outputChannels(recorder: AudioRecord): Int =

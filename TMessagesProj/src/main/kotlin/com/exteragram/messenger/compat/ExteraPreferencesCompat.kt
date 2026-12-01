@@ -22,7 +22,7 @@ import androidx.core.graphics.ColorUtils
 import com.exteragram.messenger.preferences.BasePreferencesActivity
 import com.exteragram.messenger.utils.ui.PopupUtils
 import org.telegram.messenger.AndroidUtilities
-import org.telegram.messenger.BulletinFactory
+import org.telegram.ui.Components.BulletinFactory
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R

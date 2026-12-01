@@ -300,9 +300,9 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
             view.removeTabs()
             categories.forEachIndexed { index, category ->
                 if (category == null) {
-                    view.addTab(index, 0, getString(R.string.FilterAllChatsShort), R.drawable.filter_plugins)
+                    view.addTab(index, 0, getString(R.string.FilterAllChatsShort), null, null, false, true, false)
                 } else {
-                    view.addTab(index, category.ordinal + 1, getString(category.titleRes), category.iconRes)
+                    view.addTab(index, category.ordinal + 1, getString(category.titleRes), null, null, false, false, false)
                 }
             }
             view.selectTabWithStableId(selectedCategory?.let { it.ordinal + 1 } ?: 0)
@@ -420,7 +420,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
             if (!searching && (!loaded || controller.isSyncing(repositoryId))) {
                 items.add(UItem.asHeader(getString(R.string.PluginCatalogAllPlugins)))
                 addSkeletons(items, MAX_SKELETONS)
-                items.add(UItem.asShadow())
+                items.add(UItem.asShadow(null))
             } else {
                 items.add(UItem.asFullscreenCustom(getEmptyView(), AndroidUtilities.dp(if (searching) 148f else 74f), true).setTransparent(true))
             }
@@ -432,13 +432,13 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         if (updates.isNotEmpty()) {
             items.add(UItem.asHeader(getString(R.string.PluginCatalogUpdates)))
             updates.forEach { items.add(createItem(it, CatalogPluginCell.STATE_UPDATE, detailsAvailable)) }
-            items.add(UItem.asShadow())
+            items.add(UItem.asShadow(null))
         }
         val installed = if (searching) emptyList() else visible.filter { states[it] == CatalogPluginCell.STATE_INSTALLED }
         if (installed.isNotEmpty()) {
             items.add(UItem.asHeader(getString(R.string.PluginCatalogInstalled)))
             installed.forEach { items.add(createItem(it, CatalogPluginCell.STATE_INSTALLED, detailsAvailable)) }
-            items.add(UItem.asShadow())
+            items.add(UItem.asShadow(null))
         }
         val others = visible.filter { it !in updates && it !in installed }
         if (others.isEmpty() && skeletons == 0) {
@@ -452,7 +452,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         if (!detailsAvailable && others.any { it.isPending }) {
             items.add(UItem.asShadow(getString(R.string.PluginCatalogEngineUnavailable)))
         } else {
-            items.add(UItem.asShadow())
+            items.add(UItem.asShadow(null))
         }
     }
 

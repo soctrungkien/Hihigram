@@ -171,9 +171,6 @@ fun markAsNewFeature(alias: String): Boolean = markedNewFeatures.add(alias)
 /** Upstream `LocaleUtils.applyNewSpan` maps to Telegram's TextCell helper here. */
 fun CharSequence.applyNewSpan(): CharSequence = TextCell.applyNewSpan(this)
 
-/** Hihigram's UItem has no shadow-only helper with a no-arg signature. */
-fun UItem.Companion.asShadow(): UItem = UItem.asShadow("" as CharSequence)
-
 /** Hihigram has no pinned-header mechanism in BasePreferencesActivity; keep the fluent API. */
 fun BasePreferencesActivity.setPinnedHeaderVisible(visible: Boolean, animated: Boolean = false) {
     // no-op: pinned tabs are not available in this fork's preferences base.

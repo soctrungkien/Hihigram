@@ -842,6 +842,10 @@ public class ReactionsLayoutInBubble {
         AvatarsDrawable avatarsDrawable;
         ArrayList<TLObject> users;
 
+        public AvatarsDrawable getAvatarsDrawable() {
+            return avatarsDrawable;
+        }
+
         private final int currentAccount;
         private final View parentView;
         private final Theme.ResourcesProvider resourcesProvider;

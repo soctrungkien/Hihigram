@@ -36,6 +36,12 @@ import java.util.function.BooleanSupplier;
  */
 public abstract class WidePosts {
 
+    public static void allowInPreview(MessageObject message) {
+    }
+
+    public static void setProfileHidden(MessageObject message, boolean hidden) {
+    }
+
     /** Visual grid the grouped layouts are normalized to. */
     private static final int GROUP_GRID = 1000;
     /** Horizontal space reserved for the embedded author avatar. */

@@ -6630,6 +6630,10 @@ public class Theme {
         return currentTheme.isDark();
     }
 
+    public static boolean isCurrentThemeMonet() {
+        return false;
+    }
+
     public static ThemeInfo getActiveTheme() {
         return currentTheme;
     }

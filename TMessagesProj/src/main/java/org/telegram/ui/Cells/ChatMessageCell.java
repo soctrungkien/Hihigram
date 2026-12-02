@@ -1414,7 +1414,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     boolean useTranscribeButton;
     public TranscribeButton transcribeButton;
+    public SpoilerEffect replyNameSpoiler;
     private ChatMessageAudio audio;
+
+    public boolean isTranscribeIconReady() {
+        return transcribeButton != null;
+    }
 
     StaticLayout durationLayout;
     private double lastTime;

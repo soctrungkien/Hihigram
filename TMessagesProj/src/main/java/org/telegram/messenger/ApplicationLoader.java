@@ -364,7 +364,7 @@ public class ApplicationLoader extends Application {
                     15000L,
                     30000L,
                     null,
-                    (usedBytes, maxBytes) -> FileLog.w("MemoryMonitor OOM warning: " + usedBytes + "/" + maxBytes)
+                    activity -> FileLog.w("MemoryMonitor OOM warning: " + activity)
             ).start();
         } catch (Throwable ignore) {
         }

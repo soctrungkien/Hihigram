@@ -430,7 +430,7 @@ public class QRCodeSheet extends BottomSheetWithRecyclerListView {
                 }
             }));
         } catch (Exception e) {
-            FileLog.e(() -> "Failed to pass qr code auth", e);
+            FileLog.e("Failed to pass qr code auth", e);
             AndroidUtilities.runOnUIThread(() -> AlertsCreator.showSimpleAlert(
                     getBaseFragment(),
                     getString(R.string.AuthAnotherClient),

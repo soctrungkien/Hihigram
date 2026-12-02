@@ -21,6 +21,21 @@ import org.telegram.ui.Components.voip.CellFlickerDrawable;
 
 public class LineProgressView extends View {
 
+    public static final int TYPE_FLAT = 0;
+    public static final int TYPE_WAVE = 1;
+
+    public void setTrackThickness(int thickness) {
+    }
+
+    public void setTrackStopIndicatorSize(int size) {
+    }
+
+    public void setIndicatorTrackGapSize(int size) {
+    }
+
+    public void setProgressType(int type) {
+    }
+
     private long lastUpdateTime;
     private float currentProgress;
     private float animationProgressStart;

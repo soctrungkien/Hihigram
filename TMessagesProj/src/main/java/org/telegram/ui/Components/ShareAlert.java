@@ -392,6 +392,26 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         this(context, fragment, messages, text, text2, channel, copyLink, copyLink2, fullScreen, forCall, false, null, null);
     }
 
+    public ShareAlert(final Context context, ChatActivity fragment, ArrayList<MessageObject> messages, final String text, final String text2, final String thirdText, boolean channel, final String copyLink, final String copyLink2, boolean fullScreen, boolean forCall, boolean includeStory, Integer video_timestamp, Theme.ResourcesProvider theme) {
+        this(context, fragment, messages, text, text2, channel, copyLink, copyLink2, fullScreen, forCall, includeStory, video_timestamp, theme);
+    }
+
+    protected boolean sendFileWithCaption() {
+        return false;
+    }
+
+    protected boolean sendFileAsPhoto() {
+        return false;
+    }
+
+    protected boolean sendFileCommentSeparately() {
+        return false;
+    }
+
+    protected boolean sendFileAsHighQualityPhoto() {
+        return false;
+    }
+
     public ShareAlert(final Context context, ChatActivity fragment, ArrayList<MessageObject> messages, final String text, final String text2, boolean channel, final String copyLink, final String copyLink2, boolean fullScreen, boolean forCall, boolean includeStory, Integer video_timestamp, Theme.ResourcesProvider theme) {
         super(context, true, theme);
         AndroidUtilities.enableEdgeToEdge(getWindow());

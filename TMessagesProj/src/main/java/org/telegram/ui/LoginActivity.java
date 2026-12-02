@@ -1757,7 +1757,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             req.api_hash = BuildVars.APP_HASH;
             req.bot_auth_token = token;
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                needHideProgress();
+                needHideProgress(false);
                 if (error == null && response instanceof TLRPC.TL_auth_authorization) {
                     onAuthSuccess((TLRPC.TL_auth_authorization) response);
                 } else {

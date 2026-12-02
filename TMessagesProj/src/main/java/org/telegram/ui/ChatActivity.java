@@ -22090,6 +22090,14 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    public boolean isMessagePinned(int messageId) {
+        return pinnedMessageObjects.containsKey(messageId);
+    }
+
+    public boolean isTopicsPanelOpen() {
+        return false;
+    }
+
     private int getPinnedMessagesCount() {
         return Math.max(loadedPinnedMessagesCount, totalPinnedMessagesCount);
     }
@@ -40607,7 +40615,7 @@ public class ChatActivity extends BaseFragment implements
         getConnectionsManager().sendRequest(req, null);
     }
 
-    private void didPressMessageUrl(CharacterStyle url, boolean longPress, MessageObject messageObject, ChatMessageCell cell) {
+    public void didPressMessageUrl(CharacterStyle url, boolean longPress, MessageObject messageObject, ChatMessageCell cell) {
         if (url == null || getParentActivity() == null) {
             return;
         }

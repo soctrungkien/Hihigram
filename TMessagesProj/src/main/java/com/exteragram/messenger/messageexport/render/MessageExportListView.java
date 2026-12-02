@@ -1197,9 +1197,8 @@ public final class MessageExportListView extends RecyclerListView {
                     super.drawOutboundsContent(canvas);
                 }
 
-                @Override
                 protected int getAnimatedEmojiCacheType() {
-                    return interactive ? super.getAnimatedEmojiCacheType() : AnimatedEmojiDrawable.CACHE_TYPE_NOANIMATE_FOLDER;
+                    return AnimatedEmojiDrawable.CACHE_TYPE_NOANIMATE_FOLDER;
                 }
 
                 @Override
@@ -1229,7 +1228,6 @@ public final class MessageExportListView extends RecyclerListView {
                     return false;
                 }
 
-                @Override
                 protected int getBotButtonsParentWidth() {
                     return MessageExportListView.this.getMeasuredWidth();
                 }

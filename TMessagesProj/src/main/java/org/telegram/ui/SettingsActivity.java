@@ -1446,6 +1446,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 paint.setShader(gradient);
             }
 
+            public void setColor(int topColor, int bottomColor, boolean monet) {
+                setColor(topColor, bottomColor);
+            }
+
             private boolean border;
             public void setDrawBorder(boolean drawBorder) {
                 this.border = drawBorder;

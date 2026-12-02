@@ -38,7 +38,7 @@ public final class BadgesController {
     }
 
     public BadgeDTO getBadge() {
-        return getBadge(UserConfig.getInstance(UserConfig.selectedAccount).currentUser);
+        return getBadge(UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser());
     }
 
     public static boolean isTrusted(long dialogId) {

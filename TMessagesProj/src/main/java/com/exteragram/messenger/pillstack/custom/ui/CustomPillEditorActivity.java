@@ -115,12 +115,17 @@ public class CustomPillEditorActivity extends BasePreferencesActivity {
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
         builder.setTitle(title);
-        builder.setSingleChoiceItems(items, selected, (dialog, which) -> {
+        DialogInterface.OnClickListener onClick = (dialog, which) -> {
             if (callback != null) {
                 callback.run(which);
             }
             dialog.dismiss();
-        });
+        };
+        if (icons != null) {
+            builder.setItems(items, icons, onClick);
+        } else {
+            builder.setItems(items, onClick);
+        }
         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
         showDialog(builder.create());
     }
@@ -244,7 +249,7 @@ public class CustomPillEditorActivity extends BasePreferencesActivity {
         Bulletin.addDelegate(this, new Bulletin.Delegate() {
             @Override
             public int getTopOffset(int tag) {
-                return AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + getPinnedHeaderOffset();
+                return AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + (int) getPinnedHeaderOffset();
             }
 
             @Override

@@ -289,7 +289,7 @@ public abstract class FeedMessageUtils {
         target.translatedSummaryLanguage = source.translatedSummaryLanguage;
     }
 
-    private static TLRPC.TL_message copyMessage(TLRPC.Message source) {
+    public static TLRPC.TL_message copyMessage(TLRPC.Message source) {
         TLRPC.TL_message copy = new TLRPC.TL_message();
         copy.id = source.id;
         copy.from_id = source.from_id;

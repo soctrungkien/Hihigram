@@ -7,7 +7,7 @@
  * Copyright github.com/arsLan4k1390, 2022-2026.
  */
 
-package uz.unnarsx.cherrygram.core.firebase.crashlytics;
+package uz.unnarsx.cherrygram.core.crashlytics;
 
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -28,6 +28,7 @@ import org.telegram.ui.Components.StickerImageView;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 
 import uz.unnarsx.cherrygram.core.firebase.FirebaseAnalyticsHelper;
+import uz.unnarsx.cherrygram.core.firebase.crashlytics.Crashlytics;
 import uz.unnarsx.cherrygram.helpers.ui.OnceBottomSheetHelper;
 
 public class CrashReportBottomSheet extends OnceBottomSheetHelper {

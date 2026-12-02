@@ -473,6 +473,21 @@ public class Camera2Session {
         }
     }
 
+    public int getRecordingFrameRate() {
+        return 30;
+    }
+
+    @SuppressWarnings("unchecked")
+    public Range<Integer>[] getAvailableFpsRanges() {
+        try {
+            CameraCharacteristics characteristics = cameraManager.getCameraCharacteristics(cameraId);
+            Range<Integer>[] ranges = characteristics.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
+            return ranges != null ? ranges : new Range[0];
+        } catch (Exception e) {
+            return new Range[0];
+        }
+    }
+
     private boolean recordingVideo;
     public void setRecordingVideo(boolean recording) {
         if (recordingVideo != recording) {

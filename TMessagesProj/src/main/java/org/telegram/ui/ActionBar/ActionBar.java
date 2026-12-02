@@ -14,6 +14,8 @@ import static org.telegram.messenger.AndroidUtilities.find;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.getString;
 
+import org.telegram.messenger.Utilities;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -2726,6 +2728,25 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public void setGlassShadowAlpha(float alpha) {
         glassShadowAlpha = alpha;
         invalidate();
+    }
+
+    public void setForceDisableCenterTitle(boolean force) {
+        invalidate();
+    }
+
+    public void setGlassPadding(int padding) {
+        invalidate();
+    }
+
+    public void setGlassTitleTextSize(int textSize) {
+        invalidate();
+    }
+
+    public void setGlassSearchMorph(boolean enabled) {
+        invalidate();
+    }
+
+    public void setMenuOverlayProvider(Utilities.Callback0Return<SimpleActionBarMenuOverlay> provider) {
     }
 
     public void setGlassCenterAlpha(int alpha) {

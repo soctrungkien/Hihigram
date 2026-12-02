@@ -61,6 +61,13 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
         this(context, true, resourcesProvider);
     }
 
+    public ButtonWithCounterView(Context context, boolean filled, boolean neutral, Theme.ResourcesProvider resourcesProvider) {
+        this(context, filled, resourcesProvider);
+        if (neutral) {
+            setNeutral();
+        }
+    }
+
     public void setUseWrapContent(boolean useWrapContent) {
         this.useWrapContent = useWrapContent;
     }
@@ -79,6 +86,10 @@ public class ButtonWithCounterView extends FrameLayout implements Loadable, Them
         }
         updateColors();
         return this;
+    }
+
+    public ButtonWithCounterView setNeutral(boolean value) {
+        return value ? setNeutral() : this;
     }
 
     public void setRoundRadius(int radiusDp) {

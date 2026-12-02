@@ -108,7 +108,7 @@ public final class ApiBadgeController {
                 cache.put(userId, has);
                 AndroidUtilities.runOnUIThread(() -> {
                     for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-                        if (UserConfig.getInstance(account).isClientActivated) {
+                        if (UserConfig.getInstance(account).isClientActivated()) {
                             NotificationCenter.getInstance(account).postNotificationName(
                                     NotificationCenter.updateInterfaces,
                                     MessagesController.UPDATE_MASK_EMOJI_STATUS);

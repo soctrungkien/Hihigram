@@ -2715,6 +2715,18 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private int customHeaderAlpha = 255;
+    private boolean drawGlassMiddlePill = true;
+    private float glassShadowAlpha = 1f;
+
+    public void setDrawGlassMiddlePill(boolean enabled) {
+        drawGlassMiddlePill = enabled;
+        invalidate();
+    }
+
+    public void setGlassShadowAlpha(float alpha) {
+        glassShadowAlpha = alpha;
+        invalidate();
+    }
 
     public void setGlassCenterAlpha(int alpha) {
         if (customHeaderAlpha != alpha) {

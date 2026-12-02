@@ -628,6 +628,10 @@ public class ItemOptions {
     }
 
     public boolean dismissWithButtons = true;
+    public ItemOptions setDismissOnMoveOutside(boolean enabled) {
+        return this;
+    }
+
     public ItemOptions setDismissWithButtons(boolean enable) {
         this.dismissWithButtons = enable;
         return this;

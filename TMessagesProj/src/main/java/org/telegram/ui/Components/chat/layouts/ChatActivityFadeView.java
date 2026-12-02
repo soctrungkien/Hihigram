@@ -76,6 +76,30 @@ public class ChatActivityFadeView extends View implements Theme.Colorable {
         checkBounds();
     }
 
+    private View topFadeAnchor;
+    private int topFadeColor;
+
+    public void setTopFadeAnchor(View anchor) {
+        topFadeAnchor = anchor;
+    }
+
+    public View getTopFadeAnchor() {
+        return topFadeAnchor;
+    }
+
+    public void setTopFadeColor(int color) {
+        topFadeColor = color;
+        invalidate();
+    }
+
+    public int getTopFadeColor() {
+        return topFadeColor;
+    }
+
+    public int getFadeZoneTop() {
+        return fadeZoneTop;
+    }
+
     public void setFadeZoneTop(int height) {
         if (fadeZoneTop != height) {
             fadeZoneTop = height;

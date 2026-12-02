@@ -7,6 +7,9 @@ import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object NetworkLoggingInterceptor {
 
@@ -75,5 +78,40 @@ object NetworkLoggingInterceptor {
             )
         }
         HttpResult(statusCode, respHeaders.toString(), respBody, errorMsg)
+    }
+
+    @JvmStatic
+    fun formatTimestamp(timestamp: Long): String {
+        return try {
+            SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
+        } catch (e: Exception) {
+            timestamp.toString()
+        }
+    }
+
+    @JvmStatic
+    fun formatResponseTime(responseTime: Long): String {
+        return if (responseTime >= 1000) java.lang.String.format(Locale.US, "%.2f s", responseTime / 1000f) else "$responseTime ms"
+    }
+
+    @JvmStatic
+    fun getMethodColor(method: String): Int {
+        return when (method.uppercase(Locale.ROOT)) {
+            "POST", "PUT", "PATCH" -> 0xFF4CAF50.toInt()
+            "DELETE" -> 0xFFF44336.toInt()
+            "HEAD", "OPTIONS" -> 0xFF9C27B0.toInt()
+            else -> 0xFF2196F3.toInt()
+        }
+    }
+
+    @JvmStatic
+    fun getStatusCodeColor(statusCode: Int): Int {
+        return when {
+            statusCode in 200..299 -> 0xFF4CAF50.toInt()
+            statusCode in 300..399 -> 0xFF2196F3.toInt()
+            statusCode in 400..499 -> 0xFFFF9800.toInt()
+            statusCode >= 500 -> 0xFFF44336.toInt()
+            else -> 0xFF9E9E9E.toInt()
+        }
     }
 }

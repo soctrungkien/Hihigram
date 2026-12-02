@@ -2358,6 +2358,14 @@ public class RichMessageLayout {
             this.metricsOnly = metricsOnly;
         }
 
+        private boolean isBold() {
+            return hasFlag(flags, TEXT_FLAG_BOLD);
+        }
+
+        private boolean isItalic() {
+            return hasFlag(flags, TEXT_FLAG_ITALIC);
+        }
+
         public void applyStyle(TextPaint p) {
             final Typeface typeface = getTypeface();
             if (typeface != null) {

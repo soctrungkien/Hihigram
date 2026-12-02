@@ -89,6 +89,10 @@ public abstract class UniversalFragment extends BaseFragment {
     protected abstract void onClick(UItem item, View view, int position, float x, float y);
     protected abstract boolean onLongClick(UItem item, View view, int position, float x, float y);
 
+    protected float getPinnedHeaderOffset() {
+        return 0f;
+    }
+
     private int savedScrollPosition = -1;
     private int savedScrollOffset;
 

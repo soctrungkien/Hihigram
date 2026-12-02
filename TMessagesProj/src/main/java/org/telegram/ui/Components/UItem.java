@@ -440,6 +440,10 @@ public class UItem extends AdapterWithDiffUtils.Item {
         return item;
     }
 
+    public static UItem asSlideView(int id, String[] choices, int chosen, Utilities.Callback<Integer> whenChose) {
+        return asSlideView(choices, chosen, whenChose).setId(id);
+    }
+
     public static UItem asIntSlideView(
         int style,
         int min, int value, int max,

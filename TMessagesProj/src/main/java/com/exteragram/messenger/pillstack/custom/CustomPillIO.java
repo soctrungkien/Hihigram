@@ -172,7 +172,7 @@ public final class CustomPillIO {
             FileLog.e(e);
             return;
         }
-        fragment.showDialog(new ShareAlert(fragment.getParentActivity(), null, null, file.getAbsolutePath(), null, null, false, null, null, false, false, false, null, null) {
+        fragment.showDialog(new ShareAlert(fragment.getParentActivity(), null, file.getAbsolutePath(), false, null, false) {
             @Override
             protected void onSend(LongSparseArray<TLRPC.Dialog> dids, int count, TLRPC.TL_forumTopic topic, boolean showToast) {
                 if (showToast) {

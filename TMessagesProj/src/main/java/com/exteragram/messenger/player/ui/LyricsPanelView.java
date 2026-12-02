@@ -155,7 +155,7 @@ public class LyricsPanelView extends FrameLayout {
             if (line == null || line.isBlank()) {
                 continue;
             }
-            lineStarts.add(line.time);
+            lineStarts.add((int) line.time);
             int start = builder.length();
             builder.append(line.text).append('\n');
             builder.setSpan(new ForegroundColorSpan(dim(color)), start, builder.length(),

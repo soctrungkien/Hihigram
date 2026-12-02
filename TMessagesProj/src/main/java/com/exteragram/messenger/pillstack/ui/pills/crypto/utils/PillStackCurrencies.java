@@ -17,6 +17,8 @@ import java.util.Map;
 
 public abstract class PillStackCurrencies {
 
+    public static final String TARGET_AUTO = "AUTO";
+
     public static final String[] TARGET_CURRENCIES;
 
     private static final HashSet<String> AMBIGUOUS_SYMBOLS = new HashSet<>(Arrays.asList("$", "kr", "Fr", "₩"));
@@ -90,6 +92,20 @@ public abstract class PillStackCurrencies {
         CurrencyInfo info = CURRENCIES.get(normalized);
         if (info == null) return normalized;
         return LocaleController.getString(info.nameResId) + " — " + normalized;
+    }
+
+    public static String resolveTargetCurrency(int account, String target) {
+        if (target != null && !TARGET_AUTO.equalsIgnoreCase(target)) {
+            return target;
+        }
+        try {
+            String country = Locale.getDefault().getCountry();
+            if (country != null && !country.isEmpty()) {
+                return Currency.getInstance(new Locale("", country)).getCurrencyCode();
+            }
+        } catch (Exception ignored) {
+        }
+        return "USD";
     }
 
     public static String[] getTargetCurrencies(String excludeCode) {

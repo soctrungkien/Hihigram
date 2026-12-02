@@ -11,6 +11,8 @@ import java.util.Iterator;
 
 public abstract class PillStackConfig {
 
+    public static final String CONFIG_NAME = "pillstackconfig";
+
     public enum PillType {
         WEATHER(1),
         TON(2),
@@ -128,6 +130,22 @@ public abstract class PillStackConfig {
             sanitizePills();
             configLoaded = true;
         }
+    }
+
+    public static SharedPreferences.Editor getEditor() {
+        if (!configLoaded) {
+            loadConfig();
+        }
+        return editor;
+    }
+
+    public static void setConfigLoaded(boolean loaded) {
+        configLoaded = loaded;
+    }
+
+    public static void reloadConfig() {
+        setConfigLoaded(false);
+        loadConfig();
     }
 
     public static void sanitizePills() {

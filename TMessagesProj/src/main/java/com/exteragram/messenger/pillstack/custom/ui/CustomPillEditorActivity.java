@@ -60,6 +60,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.LocaleController;
@@ -94,6 +95,35 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class CustomPillEditorActivity extends BasePreferencesActivity {
+
+    @Override
+    protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        return false;
+    }
+
+    private void showListDialog(UItem item, String[] items, String title, int selected, Utilities.Callback<Integer> callback) {
+        showListDialog(item, (CharSequence[]) items, title, selected, callback);
+    }
+
+    private void showListDialog(UItem item, CharSequence[] items, String title, int selected, Utilities.Callback<Integer> callback) {
+        showListDialog(item, items, null, title, selected, callback);
+    }
+
+    private void showListDialog(UItem item, CharSequence[] items, int[] icons, String title, int selected, Utilities.Callback<Integer> callback) {
+        if (getParentActivity() == null || items == null) {
+            return;
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(title);
+        builder.setSingleChoiceItems(items, selected, (dialog, which) -> {
+            if (callback != null) {
+                callback.run(which);
+            }
+            dialog.dismiss();
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
 
     private static final int MENU_DONE = 1;
 
@@ -238,7 +268,6 @@ public class CustomPillEditorActivity extends BasePreferencesActivity {
         }
     }
 
-    @Override
     protected View createPinnedHeader(@NonNull Context context, @NonNull BlurredBackgroundDrawableViewFactory glassFactory) {
         FragmentSearchField searchField = new FragmentSearchField(context, getResourceProvider());
         searchField.setPadding(dp(4), dp(4), dp(4), dp(4));

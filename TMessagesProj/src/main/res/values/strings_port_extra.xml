@@ -5,4 +5,31 @@
     <string name="PluginAnalyzerUpdateInfo">A new version of the plugin analyzer is available.</string>
     <string name="SearchPhotoInfo">Services can use images following their privacy policies and terms of use.</string>
     <string name="PlayerLyrics">Lyrics</string>
+
+    <!-- Passkey QR -->
+    <string name="CreatePassQR">Create passkey QR</string>
+    <string name="PassQR">Passkey QR</string>
+    <string name="InvalidPassQr">Invalid passkey QR</string>
+    <string name="PassQRNewPassword">New password</string>
+    <string name="PassQRPasswordWarning">This password encrypts your passkey QR and cannot be recovered.</string>
+    <string name="ConfirmNewPassword">Confirm password</string>
+    <string name="PassQRPasswordTooShort">Password must be at least 4 characters</string>
+    <string name="PassQREncryption">Encryption</string>
+
+    <!-- Network log -->
+    <string name="NetworkLog">Network log</string>
+    <string name="SearchLogs">Search logs</string>
+    <string name="NoNetworkLogs">No network logs</string>
+    <string name="ClearNetworkLogs">Clear network logs</string>
+    <string name="ClearNetworkLogsConfirm">Are you sure you want to clear all network logs?</string>
+    <string name="RequestParams">Request parameters</string>
+    <string name="RequestHeaders">Request headers</string>
+    <string name="RequestBody">Request body</string>
+    <string name="ResponseHeaders">Response headers</string>
+    <string name="ResponseBody">Response body</string>
+    <string name="Error">Error</string>
+    <string name="Method">Method</string>
+    <string name="StatusCode">Status code</string>
+    <string name="ResponseTime">Response time</string>
+    <string name="Timestamp">Timestamp</string>
 </resources>

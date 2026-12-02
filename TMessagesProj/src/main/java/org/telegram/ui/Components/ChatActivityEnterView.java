@@ -8958,7 +8958,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     fos.write(text.toString().getBytes("UTF-8"));
                 }
                 SendMessagesHelper.prepareSendingDocument(
-                        getAccountInstance(),
+                        accountInstance,
                         tempFile.getAbsolutePath(),
                         tempFile.getAbsolutePath(),
                         null,

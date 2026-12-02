@@ -2341,7 +2341,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                 lastTime = newTime;
                 timeTextView.setText(AndroidUtilities.formatShortDuration(newTime));
             }
-            if (lyricsView != null && lyricsView.getVisibility() == VISIBLE) {
+            if (lyricsView != null && lyricsView.getVisibility() == View.VISIBLE) {
                 lyricsView.updatePosition(newTime * 1000L);
             }
             seekBarView.updateTimestamps(messageObject, null);
@@ -2459,7 +2459,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
             if (!sameMessageObject) {
                 preloadNeighboringThumbs();
-                if (lyricsView != null && lyricsView.getVisibility() == VISIBLE) {
+                if (lyricsView != null && lyricsView.getVisibility() == View.VISIBLE) {
                     lyricsView.show(messageObject);
                 }
             }
@@ -3029,10 +3029,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             lyricsView = new LyricsPanelView(getContext(), resourcesProvider);
             playerLayout.addView(lyricsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
-        if (lyricsView.getVisibility() == VISIBLE) {
-            lyricsView.setVisibility(GONE);
+        if (lyricsView.getVisibility() == View.VISIBLE) {
+            lyricsView.setVisibility(View.GONE);
         } else {
-            lyricsView.setVisibility(VISIBLE);
+            lyricsView.setVisibility(View.VISIBLE);
             lyricsView.bringToFront();
             lyricsView.show(messageObject);
             lyricsView.updatePosition(messageObject.audioProgressSec * 1000L);

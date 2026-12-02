@@ -5,4 +5,31 @@
     <string name="PluginAnalyzerUpdateInfo">Đã có phiên bản mới của trình phân tích plugin.</string>
     <string name="SearchPhotoInfo">Dịch vụ có thể sử dụng hình ảnh theo chính sách quyền riêng tư và điều khoản sử dụng của họ.</string>
     <string name="PlayerLyrics">Lời bài hát</string>
+
+    <!-- Passkey QR -->
+    <string name="CreatePassQR">Tạo mã QR khóa truy cập</string>
+    <string name="PassQR">Mã QR khóa truy cập</string>
+    <string name="InvalidPassQr">Mã QR khóa truy cập không hợp lệ</string>
+    <string name="PassQRNewPassword">Mật khẩu mới</string>
+    <string name="PassQRPasswordWarning">Mật khẩu này dùng để mã hóa mã QR và không thể khôi phục.</string>
+    <string name="ConfirmNewPassword">Xác nhận mật khẩu</string>
+    <string name="PassQRPasswordTooShort">Mật khẩu phải có ít nhất 4 ký tự</string>
+    <string name="PassQREncryption">Mã hóa</string>
+
+    <!-- Network log -->
+    <string name="NetworkLog">Nhật ký mạng</string>
+    <string name="SearchLogs">Tìm kiếm nhật ký</string>
+    <string name="NoNetworkLogs">Không có nhật ký mạng</string>
+    <string name="ClearNetworkLogs">Xóa nhật ký mạng</string>
+    <string name="ClearNetworkLogsConfirm">Bạn có chắc muốn xóa tất cả nhật ký mạng không?</string>
+    <string name="RequestParams">Tham số yêu cầu</string>
+    <string name="RequestHeaders">Tiêu đề yêu cầu</string>
+    <string name="RequestBody">Nội dung yêu cầu</string>
+    <string name="ResponseHeaders">Tiêu đề phản hồi</string>
+    <string name="ResponseBody">Nội dung phản hồi</string>
+    <string name="Error">Lỗi</string>
+    <string name="Method">Phương thức</string>
+    <string name="StatusCode">Mã trạng thái</string>
+    <string name="ResponseTime">Thời gian phản hồi</string>
+    <string name="Timestamp">Thời điểm</string>
 </resources>

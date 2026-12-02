@@ -29,6 +29,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 public abstract class RemoteUtils {
+    public static final String ROUND_VIDEO_RESOLUTION = "round_video_resolution";
+    public static final String ROUND_VIDEO_BITRATE = "round_video_bitrate";
+    public static final String ROUND_AUDIO_BITRATE = "round_audio_bitrate";
+
     private static final long CONFIG_REFRESH_INTERVAL = 10 * 60 * 1000L;
     // Our own fork channel (the same one the app updates ship from; see
     // tw.nekomimi.nekogram.helpers.remote.BaseRemoteHelper.CHANNEL_METADATA_ID/NAME).

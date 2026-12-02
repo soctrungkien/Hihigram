@@ -17,6 +17,7 @@ import android.widget.FrameLayout;
 import org.telegram.messenger.LocaleController;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LoadingDrawable;
 
 public abstract class BasePill extends FrameLayout {
@@ -33,6 +34,14 @@ public abstract class BasePill extends FrameLayout {
         onUpdateData(false);
         scheduleNextUpdate();
     };
+
+    protected void addUpdatedAt(ItemOptions options) {
+    }
+
+    protected long getLastUpdatedAt() {
+        Long time = globalLastUpdateTimes.get(getPillId());
+        return time != null ? time : 0L;
+    }
 
     public abstract int getPillId();
 

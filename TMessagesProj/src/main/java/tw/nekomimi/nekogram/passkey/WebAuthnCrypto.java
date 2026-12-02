@@ -150,8 +150,8 @@ public class WebAuthnCrypto {
             baos.write((int) value);
         } else if (value <= 0xFFFF) {
             baos.write(mt | 25);
-            baos.write((value >> 8) & 0xFF);
-            baos.write(value & 0xFF);
+            baos.write((int) ((value >> 8) & 0xFF));
+            baos.write((int) (value & 0xFF));
         } else if (value <= 0xFFFFFFFFL) {
             baos.write(mt | 26);
             baos.write((int) ((value >> 24) & 0xFF));
@@ -177,8 +177,8 @@ public class WebAuthnCrypto {
             baos.write((int) n);
         } else if (n <= 0xFFFF) {
             baos.write(mt | 25);
-            baos.write((n >> 8) & 0xFF);
-            baos.write(n & 0xFF);
+            baos.write((int) ((n >> 8) & 0xFF));
+            baos.write((int) (n & 0xFF));
         } else {
             baos.write(mt | 26);
             baos.write((int) ((n >> 24) & 0xFF));

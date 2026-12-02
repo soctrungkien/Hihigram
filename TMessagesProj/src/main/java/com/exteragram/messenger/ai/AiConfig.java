@@ -20,6 +20,8 @@ import tw.nekomimi.nekogram.config.ConfigItem;
 
 public abstract class AiConfig {
 
+    public static final String CONFIG_NAME = "aichatconfig";
+
     public static final Service DEFAULT_SERVICE = new Service(
             "https://chenhai.shop/v1",
             "kimi-k2.6",
@@ -78,6 +80,19 @@ public abstract class AiConfig {
             temperature = temperatureConfig.Int();
 
             configLoaded = true;
+        }
+    }
+
+    public static SharedPreferences.Editor getEditor() {
+        if (!configLoaded) {
+            loadConfig();
+        }
+        return editor;
+    }
+
+    public static void ensureConfigMigrated() {
+        if (!configLoaded) {
+            loadConfig();
         }
     }
 

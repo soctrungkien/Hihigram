@@ -102,6 +102,9 @@ import xyz.nextalone.nagram.NaConfig;
 
 @SuppressWarnings("JavaReflectionMemberAccess")
 public class RecyclerListView extends RecyclerView implements IBlur3Capture {
+
+    public void setSegmentedSectionsEnabled(boolean enabled) {
+    }
     public final static int SECTIONS_TYPE_SIMPLE = 0,
             SECTIONS_TYPE_STICKY_HEADERS = 1,
             SECTIONS_TYPE_DATE = 2,

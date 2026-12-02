@@ -174,6 +174,10 @@ public class CameraScanActivity extends BaseFragment {
             return false;
         }
 
+        default boolean validateQr(String text) {
+            return true;
+        }
+
         default String getSubtitleText() {
             return null;
         }

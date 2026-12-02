@@ -818,7 +818,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
         moreButtonView.addSubItem(2, R.drawable.msg_permissions, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
         moreButtonView.addSubItem(3, R.drawable.msg_retry, getString(R.string.TestBackend));
-        moreButtonView.addSubItem(5, R.drawable.msg_bots, "Bot Login");
+        moreButtonView.addSubItem(5, R.drawable.msg_bots, getString(R.string.BotLogin));
         moreButtonView.setDelegate(id -> {
             if (id == 0) {
                 presentFragment(new ProxyListActivity());
@@ -1732,7 +1732,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             return;
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-        builder.setTitle("Bot Login");
+        builder.setTitle(getString(R.string.BotLogin));
         final EditTextBoldCursor editText = new EditTextBoldCursor(getParentActivity());
         editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         editText.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
@@ -1747,7 +1747,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialog, which) -> {
             String token = editText.getText() != null ? editText.getText().toString().trim() : "";
             if (TextUtils.isEmpty(token) || !token.contains(":")) {
-                needShowAlert(LocaleController.getString(R.string.AppName), "Invalid bot token");
+                needShowAlert(LocaleController.getString(R.string.AppName), getString(R.string.InvalidBotToken));
                 return;
             }
             needShowProgress(0);
@@ -1761,7 +1761,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 if (error == null && response instanceof TLRPC.TL_auth_authorization) {
                     onAuthSuccess((TLRPC.TL_auth_authorization) response);
                 } else {
-                    needShowAlert(LocaleController.getString(R.string.AppName), error != null ? error.text : "Bot login failed");
+                    needShowAlert(LocaleController.getString(R.string.AppName), error != null ? error.text : getString(R.string.BotLoginFailed));
                 }
             }), ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagFailOnServerErrors);
         });

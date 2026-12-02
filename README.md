@@ -2,6 +2,8 @@
 
 A fork of [Nagram XF](https://github.com/Keeperorowner/NagramXF), which itself is based on [Nagram X](https://github.com/risin42/NagramX). Hihigram keeps the feature set of its upstream (including most features from exteraGram and AyuGram) under its own branding and build pipeline.
 
+It also supports logging in as a bot: on the login screen, open the three-dot menu and choose **Bot Login**, then paste the token from [@BotFather](https://t.me/BotFather).
+
 ## Download
 
 * [GitHub Releases](https://github.com/soctrungkien/Hihigram/releases)

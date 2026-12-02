@@ -640,8 +640,9 @@ dependencies {
     implementation 'org.unifiedpush.android:connector:3.3.2'
     // add for save deleted messages
     implementation 'androidx.room:room-runtime:2.8.4'
-    annotationProcessor 'androidx.room:room-compiler:2.8.4'
-    // Ported exteraGram catalog uses Kotlin Room entities/DAOs.
+    // Ported exteraGram catalog uses Kotlin Room entities/DAOs; KSP also
+    // generates implementations for the Java @Database classes, so do not
+    // add annotationProcessor here (it would generate the same classes twice).
     ksp 'androidx.room:room-compiler:2.8.4'
     // add for keep formatting in translations
     implementation 'org.apache.commons:commons-text:1.15.0'

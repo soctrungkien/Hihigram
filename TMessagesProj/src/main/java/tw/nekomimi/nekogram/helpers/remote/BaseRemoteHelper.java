@@ -19,8 +19,8 @@ import org.telegram.tgnet.TLRPC;
 import java.util.ArrayList;
 
 public abstract class BaseRemoteHelper {
-    public static final long CHANNEL_METADATA_ID = 4322524974L;
-    public static final String CHANNEL_METADATA_NAME = "nagram_fork_remote_metadata";
+    public static final long CHANNEL_METADATA_ID = 5824701028L;
+    public static final String CHANNEL_METADATA_NAME = "hihigramupdate";
 
     protected static final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("nekoremoteconfig", Activity.MODE_PRIVATE);
 

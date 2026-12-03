@@ -59,6 +59,11 @@ public class NekoConfig {
     public static final int ID_TYPE_API = 1;
     public static final int ID_TYPE_BOT_API = 2;
 
+    // Speed boost levels, shared by download and upload
+    public static final int BOOST_NONE = 0;
+    public static final int BOOST_AVERAGE = 1;
+    public static final int BOOST_EXTREME = 2;
+
     private static SharedPreferences preferences;
 
     public static SharedPreferences getPreferences() {
@@ -180,6 +185,8 @@ public class NekoConfig {
     public static ConfigItem customAudioBitrate = addConfig("customAudioBitrate", configTypeInt, 32);
     public static ConfigItem enhancedFileLoader = addConfig("enhancedFileLoader", configTypeBool, false);
     public static ConfigItem uploadBoost = addConfig("uploadBoost", configTypeBool, false);
+    public static ConfigItem downloadSpeedBoost = addConfig("downloadSpeedBoost", configTypeInt, BOOST_NONE);
+    public static ConfigItem uploadSpeedBoost = addConfig("uploadSpeedBoost", configTypeInt, BOOST_NONE);
     public static ConfigItem useOpenFreeMap = addConfig("useOpenFreeMap", configTypeBool, true);
 
     public static ConfigItem localPremium = addConfig("localPremium", configTypeBool, false);
@@ -339,11 +346,32 @@ public class NekoConfig {
             }
             if (!configLoaded)
                 getPreferences().registerOnSharedPreferenceChangeListener(CloudSettingsHelper.listener);
+            migrateSpeedBoost();
             for (int a = 1; a <= 5; a++) {
                 datacenterInfos.add(new DatacenterInfo(a));
             }
             configLoaded = true;
         }
+    }
+
+    /**
+     * The old builds only had two boolean switches (enhancedFileLoader / uploadBoost).
+     * Carry them over once so nobody loses their speed boost after updating.
+     */
+    private static void migrateSpeedBoost() {
+        SharedPreferences p = getPreferences();
+        if (p.getBoolean("speedBoostMigratedV1", false)) {
+            return;
+        }
+        SharedPreferences.Editor editor = p.edit();
+        if (p.getBoolean("enhancedFileLoader", false) && downloadSpeedBoost.Int() == BOOST_NONE) {
+            downloadSpeedBoost.setConfigInt(BOOST_AVERAGE);
+        }
+        if (p.getBoolean("uploadBoost", false) && uploadSpeedBoost.Int() == BOOST_NONE) {
+            uploadSpeedBoost.setConfigInt(BOOST_AVERAGE);
+        }
+        editor.putBoolean("speedBoostMigratedV1", true);
+        editor.apply();
     }
 
     public static class DatacenterInfo {

@@ -42,11 +42,13 @@ public class FileUploadOperation {
     private int operationGuid;
     private static final int minUploadChunkSize = 128;
     private static final int minUploadChunkSizeBoost = 512;
+    private static final int minUploadChunkSizeExtreme = 1024;
     private static final int minUploadChunkSizeBig = 512;
     private static final int minUploadChunkSlowNetworkSize = 32;
     private static final int initialRequestsCount = 8;
     private static final int initialRequestsSlowNetworkCount = 1;
     private static final int maxUploadingKBytes = 1024 * 8;
+    private static final int maxUploadingExtremeKBytes = 1024 * 16;
     private static final int maxUploadingSlowNetworkKBytes = 32;
 
     private int maxRequestsCount;
@@ -350,7 +352,12 @@ public class FileUploadOperation {
                 if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
                     maxUploadParts = MessagesController.getInstance(currentAccount).uploadMaxFilePartsPremium;
                 }
-                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : NekoConfig.uploadBoost.Bool() ? minUploadChunkSizeBoost : isBigFile ? minUploadChunkSizeBig : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
+                final int uploadBoostLevel = NekoConfig.uploadSpeedBoost.Int();
+                final int minChunkSize = slowNetwork ? minUploadChunkSlowNetworkSize
+                        : uploadBoostLevel == NekoConfig.BOOST_EXTREME ? minUploadChunkSizeExtreme
+                        : (uploadBoostLevel == NekoConfig.BOOST_AVERAGE || NekoConfig.uploadBoost.Bool()) ? minUploadChunkSizeBoost
+                        : isBigFile ? minUploadChunkSizeBig : minUploadChunkSize;
+                uploadChunkSize = (int) Math.max(minChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
                     int chunkSize = 64;
                     while (uploadChunkSize > chunkSize) {
@@ -358,7 +365,9 @@ public class FileUploadOperation {
                     }
                     uploadChunkSize = chunkSize;
                 }
-                maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
+                final int maxUploadingLimit = slowNetwork ? maxUploadingSlowNetworkKBytes
+                        : uploadBoostLevel == NekoConfig.BOOST_EXTREME ? maxUploadingExtremeKBytes : maxUploadingKBytes;
+                maxRequestsCount = Math.max(1, maxUploadingLimit / uploadChunkSize);
                 // TDLib uploads premium files over 8 sessions.
                 uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
 

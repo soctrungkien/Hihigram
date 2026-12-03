@@ -1196,6 +1196,40 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private Drawable verifiedBackground;
     private Drawable verifiedCheck;
 
+    private Drawable apiBadgeDrawable;
+
+    /**
+     * Hihigram: draws the badge confirmed by the badge service next to the chat title.
+     * The main slot carries the premium / emoji status icon and the secondary slot the
+     * scam / verified mark, so the badge takes whichever of them is still free.
+     */
+    public void setApiBadge(Drawable badge) {
+        if (titleTextView == null) {
+            return;
+        }
+        if (apiBadgeDrawable != null) {
+            if (titleTextView.getRightDrawable() == apiBadgeDrawable) {
+                titleTextView.setRightDrawable(null);
+                rightDrawableContentDescription = null;
+            }
+            if (titleTextView.getRightDrawable2() == apiBadgeDrawable) {
+                titleTextView.setRightDrawable2(null);
+                rightDrawable2ContentDescription = null;
+            }
+        }
+        apiBadgeDrawable = badge;
+        if (badge != null) {
+            if (titleTextView.getRightDrawable() == null) {
+                titleTextView.setRightDrawable(badge);
+                rightDrawableContentDescription = getString(R.string.HihigramBadge);
+            } else if (titleTextView.getRightDrawable2() == null) {
+                titleTextView.setRightDrawable2(badge);
+                rightDrawable2ContentDescription = getString(R.string.HihigramBadge);
+            }
+        }
+        checkActionBar(false);
+    }
+
 
     public void setSubtitle(CharSequence value) {
         if (lastSubtitle == null) {

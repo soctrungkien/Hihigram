@@ -65,6 +65,7 @@ import tw.nekomimi.nekogram.config.CellGroup;
 import tw.nekomimi.nekogram.config.ConfigItem;
 import tw.nekomimi.nekogram.config.cell.AbstractConfigCell;
 import tw.nekomimi.nekogram.config.cell.ConfigCellCheckBox;
+import com.exteragram.messenger.badges.ApiBadgeController;
 import tw.nekomimi.nekogram.config.cell.ConfigCellCustom;
 import tw.nekomimi.nekogram.config.cell.ConfigCellDivider;
 import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
@@ -203,7 +204,14 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         add(new ConfigCellCheckBox(NaConfig.INSTANCE.getDisableTrendingGiftsPremiumGroup(), null, getString(R.string.DisableTrendingGiftsPremium), 0, true));
     }}, null));
     private final AbstractConfigCell disableZalgoSymbolsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getZalgoFilter(), getString(R.string.ZalgoFilterNotice)));
-    private final AbstractConfigCell apiBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getApiBadge(), getString(R.string.ApiBadgeDesc)));
+    private final AbstractConfigCell apiBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getApiBadge(), getString(R.string.ApiBadgeDesc)) {
+        @Override
+        public void onClick(TextCheckCell cell) {
+            super.onClick(cell);
+            // Hihigram: drop the cached answers so the badge appears / disappears right away.
+            ApiBadgeController.INSTANCE.onSettingChanged();
+        }
+    });
     private final AbstractConfigCell leftButtonActionRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getLeftBottomButton(), new String[]{
             getString(R.string.NoQuoteForward),
             getString(R.string.Reply),

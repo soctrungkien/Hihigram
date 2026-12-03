@@ -40,8 +40,12 @@ import androidx.core.content.IntentCompat;
 import com.exteragram.messenger.badges.BadgesController;
 import com.exteragram.messenger.icons.IconManager;
 import com.exteragram.messenger.utils.AppUtils;
-import com.exteragram.messenger.utils.network.RemoteUtils;
 
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.telegram.messenger.BuildConfig;
+import org.telegram.messenger.MessagesController;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
@@ -74,32 +78,206 @@ public class UpdaterUtils {
     @SuppressLint("StaticFieldLeak")
     private static AlertDialog dialog;
 
+    // ID и @username канала с метаданными обновлений.
+    // ВАЖНО: должны совпадать с tw.nekomimi.nekogram.helpers.remote.BaseRemoteHelper
+    // (CHANNEL_METADATA_ID / CHANNEL_METADATA_NAME).
+    private static final long UPDATE_CHANNEL_ID = 5824701028L;
+    private static final String UPDATE_CHANNEL_USERNAME = "hihigramupdate";
+
+    private static final String TAG_RELEASE = "#updateRelease";
+    private static final String TAG_BETA = "#updateBeta";
+
     public static void getAppUpdate(Utilities.Callback2<TLRPC.TL_help_appUpdate, TLRPC.TL_error> callback) {
-        RemoteUtils.getMessages((res, err) -> {
+        requestUpdateMessages((res, err) -> {
             if (err != null || res == null) {
                 callback.run(null, err);
                 return;
             }
+            TLRPC.TL_help_appUpdate update = null;
+            try {
+                update = parseUpdateResponse(res);
+            } catch (Throwable t) {
+                FileLog.e(t);
+            }
+            // Записи об обновлении нет — это НЕ ошибка, просто обновляться некуда.
+            // Раньше здесь отдавалась ошибка "NO_UPDATE_METADATA", из-за чего
+            // "Проверить обновления" всегда показывал диалог с ошибкой, хотя
+            // в канале всё есть: сообщения там в JSON (#updateRelease/#updateBeta),
+            // а парсер ждал старый формат key=value от exteraGram/Cherrygram.
+            callback.run(update, null);
+        });
+    }
 
-            TLRPC.TL_help_appUpdate update = parseUpdateResponse(res);
+    private static void requestUpdateMessages(Utilities.Callback2<TLRPC.messages_Messages, TLRPC.TL_error> callback) {
+        final int accountNum = UserConfig.selectedAccount;
+        final MessagesController messagesController = MessagesController.getInstance(accountNum);
+        final ConnectionsManager connectionsManager = ConnectionsManager.getInstance(accountNum);
 
-            if (update.id > 0) {
-                callback.run(update, null);
+        final TLRPC.TL_messages_getHistory request = new TLRPC.TL_messages_getHistory();
+        request.peer = messagesController.getInputPeer(-UPDATE_CHANNEL_ID);
+        request.offset_id = 0;
+        request.limit = 20;
+
+        final Runnable send = () -> connectionsManager.sendRequest(request, (response, error) -> {
+            if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+                callback.run(null, error);
             } else {
-                var error = new TLRPC.TL_error();
-                error.text = "NO_UPDATE_METADATA";
-                callback.run(update, error);
+                callback.run((TLRPC.messages_Messages) response, null);
+            }
+        });
+
+        if (request.peer != null && request.peer.access_hash != 0) {
+            AndroidUtilities.runOnUIThread(send);
+            return;
+        }
+
+        final TLRPC.TL_contacts_resolveUsername resolve = new TLRPC.TL_contacts_resolveUsername();
+        resolve.username = UPDATE_CHANNEL_USERNAME;
+        connectionsManager.sendRequest(resolve, (response, error) -> {
+            if (error == null && response instanceof TLRPC.TL_contacts_resolvedPeer) {
+                final TLRPC.TL_contacts_resolvedPeer resolved = (TLRPC.TL_contacts_resolvedPeer) response;
+                messagesController.putUsers(resolved.users, false);
+                messagesController.putChats(resolved.chats, false);
+                if (resolved.chats != null && !resolved.chats.isEmpty()) {
+                    final TLRPC.TL_inputPeerChannel inputPeer = new TLRPC.TL_inputPeerChannel();
+                    inputPeer.channel_id = resolved.chats.get(0).id;
+                    inputPeer.access_hash = resolved.chats.get(0).access_hash;
+                    request.peer = inputPeer;
+                    AndroidUtilities.runOnUIThread(send);
+                    return;
+                }
+            }
+            if (error != null) {
+                callback.run(null, error);
+            } else {
+                final TLRPC.TL_error channelError = new TLRPC.TL_error();
+                channelError.code = 400;
+                channelError.text = "CHANNEL_RESOLVE_FAILED";
+                callback.run(null, channelError);
             }
         });
     }
 
     private static TLRPC.TL_help_appUpdate parseUpdateResponse(TLRPC.messages_Messages res) {
-        TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
+        final TLRPC.TL_help_appUpdate update = parseJsonUpdate(res);
+        if (update != null) {
+            return update;
+        }
+        return parseLegacyUpdate(res);
+    }
 
+    private static TLRPC.TL_help_appUpdate parseJsonUpdate(TLRPC.messages_Messages res) {
+        final String[] tags = BuildVars.isBetaApp()
+                ? new String[]{TAG_BETA, TAG_RELEASE}
+                : new String[]{TAG_RELEASE, TAG_BETA};
+
+        for (String tag : tags) {
+            for (TLRPC.Message msg : res.messages) {
+                if (!(msg instanceof TLRPC.TL_message) || msg.message == null || !msg.message.startsWith(tag)) {
+                    continue;
+                }
+                try {
+                    final JSONObject json = new JSONObject(msg.message.substring(tag.length()).trim());
+                    final int remoteCode = json.optInt("version_code", 0);
+                    final long remoteTimestamp = json.optLong("build_timestamp", 0L);
+                    // Не предлагаем "обновление", которое не новее установленного.
+                    final boolean newer = remoteCode > BuildConfig.VERSION_CODE
+                            || (remoteCode == BuildConfig.VERSION_CODE && remoteTimestamp > BuildConfig.BUILD_TIMESTAMP);
+                    if (!newer) {
+                        return null;
+                    }
+
+                    final TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
+                    update.id = msg.id;
+                    update.can_not_skip = json.optBoolean("can_not_skip", false);
+                    update.version = json.optString("version", null);
+                    final String url = json.optString("url", "");
+                    if (!TextUtils.isEmpty(url)) {
+                        update.url = url;
+                        update.flags |= 4;
+                    }
+
+                    final int textId = json.optInt("message", 0);
+                    final int stickerId = json.optInt("sticker", 0);
+                    final int documentId = getPreferredDocumentId(json.optJSONObject("document"));
+
+                    for (TLRPC.Message item : res.messages) {
+                        if (!(item instanceof TLRPC.TL_message) || item.media == null) {
+                            continue;
+                        }
+                        final TLRPC.Document document = item.media.getDocument();
+                        if (document == null) {
+                            continue;
+                        }
+                        if (item.id == stickerId && update.sticker == null) {
+                            if (MessageObject.isStickerDocument(document) || MessageObject.isAnimatedStickerDocument(document, true)) {
+                                update.sticker = document;
+                                update.flags |= 8;
+                            }
+                        } else if (item.id == documentId && update.document == null && isApk(document)) {
+                            update.document = document;
+                            update.flags |= 2;
+                        }
+                    }
+
+                    if (textId > 0) {
+                        for (TLRPC.Message item : res.messages) {
+                            if (item instanceof TLRPC.TL_message && item.id == textId) {
+                                update.text = item.message;
+                                update.entities = item.entities;
+                                break;
+                            }
+                        }
+                    }
+                    if (update.text == null) {
+                        update.text = "";
+                    }
+                    return update;
+                } catch (JSONException e) {
+                    FileLog.e(e);
+                }
+            }
+        }
+        return null;
+    }
+
+    private static int getPreferredDocumentId(JSONObject documents) {
+        if (documents == null) {
+            return 0;
+        }
+        for (String abi : Build.SUPPORTED_ABIS) {
+            final int id = documents.optInt(abi, 0);
+            if (id > 0) {
+                return id;
+            }
+        }
+        return documents.optInt("universal", 0);
+    }
+
+    private static boolean isApk(TLRPC.Document document) {
+        if (document == null || document.attributes == null) {
+            return false;
+        }
+        boolean hasFileName = false;
+        for (TLRPC.DocumentAttribute attribute : document.attributes) {
+            if (attribute instanceof TLRPC.TL_documentAttributeFilename && attribute.file_name != null) {
+                hasFileName = true;
+                if (attribute.file_name.endsWith(".apk")) {
+                    return true;
+                }
+            }
+        }
+        // У документа нет имени файла — считаем, что это тот самый apk из метаданных.
+        return !hasFileName;
+    }
+
+    private static TLRPC.TL_help_appUpdate parseLegacyUpdate(TLRPC.messages_Messages res) {
+        TLRPC.TL_help_appUpdate update = new TLRPC.TL_help_appUpdate();
         int documentId = -1, stickerId = -1, textId = -1;
+        boolean found = false;
 
         for (TLRPC.Message msg : res.messages) {
-            if (!(msg instanceof TLRPC.TL_message)) {
+            if (!(msg instanceof TLRPC.TL_message) || msg.message == null) {
                 continue;
             }
             if (msg.message.startsWith("update_test") && BadgesController.INSTANCE.isDeveloper()
@@ -119,19 +297,27 @@ public class UpdaterUtils {
                         String key = keyValue[0].trim();
                         String value = keyValue[1].trim();
 
-                        switch (key) {
-                            case "can_not_skip" ->
-                                    update.can_not_skip = Boolean.parseBoolean(value);
-                            case "version" -> update.version = value;
-                            case "document" -> documentId = Integer.parseInt(value);
-                            case "sticker" -> stickerId = Integer.parseInt(value);
-                            case "text" -> textId = Integer.parseInt(value);
+                        try {
+                            switch (key) {
+                                case "can_not_skip" -> update.can_not_skip = Boolean.parseBoolean(value);
+                                case "version" -> update.version = value;
+                                case "document" -> documentId = Integer.parseInt(value);
+                                case "sticker" -> stickerId = Integer.parseInt(value);
+                                case "text" -> textId = Integer.parseInt(value);
+                            }
+                        } catch (NumberFormatException e) {
+                            FileLog.e(e);
                         }
                     }
                 }
                 update.id = msg.id;
+                found = true;
                 break;
             }
+        }
+
+        if (!found) {
+            return null;
         }
 
         for (TLRPC.Message msg : res.messages) {
@@ -143,18 +329,25 @@ public class UpdaterUtils {
                 update.text = msg.message;
                 continue;
             }
-            if (msg.media != null) {
-                TLRPC.Document document = msg.media.getDocument();
-                if (msg.id == documentId && !document.attributes.isEmpty() && document.attributes.get(0).file_name.endsWith(".apk")) {
-                    update.document = document;
-                    update.flags |= 2;
-                    continue;
-                }
-                if (msg.id == stickerId && MessageObject.isStickerDocument(document)) {
-                    update.sticker = document;
-                    update.flags |= 8;
-                }
+            if (msg.media == null) {
+                continue;
             }
+            TLRPC.Document document = msg.media.getDocument();
+            if (document == null) {
+                continue;
+            }
+            if (msg.id == documentId && isApk(document)) {
+                update.document = document;
+                update.flags |= 2;
+                continue;
+            }
+            if (msg.id == stickerId && MessageObject.isStickerDocument(document)) {
+                update.sticker = document;
+                update.flags |= 8;
+            }
+        }
+        if (update.text == null) {
+            update.text = "";
         }
         return update;
     }

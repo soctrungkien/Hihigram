@@ -91,8 +91,16 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
     // Connections
     private final AbstractConfigCell headerConnection = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Connection)));
-    private final AbstractConfigCell boostUploadRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.uploadBoost));
-    private final AbstractConfigCell enhancedFileLoaderRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.enhancedFileLoader));
+    private final AbstractConfigCell downloadSpeedBoostRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.downloadSpeedBoost, new String[]{
+            getString(R.string.DownloadSpeedBoostNone),
+            getString(R.string.DownloadSpeedBoostAverage),
+            getString(R.string.DownloadSpeedBoostExtreme)
+    }, null));
+    private final AbstractConfigCell uploadSpeedBoostRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.uploadSpeedBoost, new String[]{
+            getString(R.string.UploadSpeedBoostNone),
+            getString(R.string.UploadSpeedBoostAverage),
+            getString(R.string.UploadSpeedBoostExtreme)
+    }, null));
     private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
 
     // Media

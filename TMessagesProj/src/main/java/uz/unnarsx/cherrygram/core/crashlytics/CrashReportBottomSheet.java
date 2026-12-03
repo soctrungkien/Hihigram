@@ -90,6 +90,17 @@ public class CrashReportBottomSheet extends OnceBottomSheetHelper {
     }
 
     public static void checkBottomSheet(BaseFragment fragment) {
+        // Лист "App crashed" показываем ТОЛЬКО если в прошлом запуске действительно
+        // было падение (флаг пишется из uncaught-exception хендлера).
+        // Раньше этот метод вызывался из DialogsActivity.onResume без каких-либо
+        // проверок, и пользователь видел "App crashed / Sorry about that. You can
+        // send the crash logs..." на каждом старте, хотя приложение не падало.
+        if (fragment == null || fragment.getParentActivity() == null) {
+            return;
+        }
+        if (!Crashlytics.hasCrashLogs()) {
+            return;
+        }
         try {
             CrashReportBottomSheet dialog = new CrashReportBottomSheet(fragment);
             dialog.setCancelable(false);

@@ -144,6 +144,7 @@ import androidx.viewpager.widget.ViewPager;
 
 import com.google.zxing.common.detector.MathUtils;
 
+import com.exteragram.messenger.badges.ApiBadgeController;
 import com.exteragram.messenger.plugins.PluginsConstants;
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.hooks.MenuItemRecord;
@@ -22072,6 +22073,10 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? currentUser.emoji_status : null, animated);
             }
+        }
+        if (chatMode == MODE_DEFAULT) {
+            avatarContainer.setApiBadge(ApiBadgeController.INSTANCE.getBadgeDrawable(
+                    currentUser != null ? currentUser.id : (currentChat != null ? -currentChat.id : 0)));
         }
         setParentActivityTitle(avatarContainer.getTitleTextView().getText());
         updateTitleIcons();

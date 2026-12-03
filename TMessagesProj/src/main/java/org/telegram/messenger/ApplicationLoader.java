@@ -67,6 +67,7 @@ import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.plugins.PluginsConstants;
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.updater.UpdaterUtils;
+import uz.unnarsx.cherrygram.core.firebase.crashlytics.Crashlytics;
 
 import static android.os.Build.VERSION.SDK_INT;
 
@@ -126,8 +127,18 @@ public class ApplicationLoader extends Application {
         final Thread.UncaughtExceptionHandler existingMainHandler = Thread.currentThread().getUncaughtExceptionHandler();
         Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> {
             Log.e("nekox", "from " + thread.toString(), error);
+            Crashlytics.markCrash(error);
             if (existingMainHandler != null) {
                 existingMainHandler.uncaughtException(thread, error);
+            }
+        });
+        // Фоновые потоки тоже могут уронить процесс — отмечаем падение и там,
+        // иначе экран "App crashed" не покажется после реального краша не в UI.
+        final Thread.UncaughtExceptionHandler existingDefaultHandler = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            Crashlytics.markCrash(error);
+            if (existingDefaultHandler != null) {
+                existingDefaultHandler.uncaughtException(thread, error);
             }
         });
     }

@@ -13,6 +13,8 @@
 
 package com.exteragram.messenger.badges;
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 
@@ -27,6 +29,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.io.IOException;
@@ -52,9 +55,13 @@ public final class ApiBadgeController {
     public static final ApiBadgeController INSTANCE = new ApiBadgeController();
 
     private static final String ENDPOINT = "https://project-33dtd.vercel.app/api/tg-badge?check=";
+    private static final String PREFS_NAME = "hihigram_api_badge";
+    private static final String PREFS_KEY_PREFIX = "badge_";
 
     private final ConcurrentHashMap<Long, Boolean> cache = new ConcurrentHashMap<>();
     private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
+    /** Ids already answered by the service during this process, so the UI does not re-request on every bind. */
+    private final Set<Long> fetched = ConcurrentHashMap.newKeySet();
 
     private ApiBadgeController() {
     }
@@ -67,14 +74,46 @@ public final class ApiBadgeController {
         }
     }
 
+    private static SharedPreferences prefs() {
+        Context context = ApplicationLoader.applicationContext;
+        if (context == null) {
+            return null;
+        }
+        try {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        } catch (Throwable e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
     /** Returns the cached badge state. Never performs network work on the caller thread. */
     public boolean hasBadge(long userId) {
-        return isEnabled() && userId > 0 && Boolean.TRUE.equals(cache.get(userId));
+        if (!isEnabled() || userId <= 0) {
+            return false;
+        }
+        Boolean cached = cache.get(userId);
+        if (cached != null) {
+            return cached;
+        }
+        SharedPreferences p = prefs();
+        if (p != null) {
+            try {
+                if (p.contains(PREFS_KEY_PREFIX + userId)) {
+                    boolean has = p.getBoolean(PREFS_KEY_PREFIX + userId, false);
+                    cache.put(userId, has);
+                    return has;
+                }
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
+        return false;
     }
 
     /** Starts an asynchronous check if this user has not been checked yet. */
     public void check(long userId) {
-        if (!isEnabled() || userId <= 0 || cache.containsKey(userId) || !inFlight.add(userId)) {
+        if (!isEnabled() || userId <= 0 || fetched.contains(userId) || !inFlight.add(userId)) {
             return;
         }
         Request request = new Request.Builder()
@@ -106,22 +145,61 @@ public final class ApiBadgeController {
                     response.close();
                 }
                 cache.put(userId, has);
-                AndroidUtilities.runOnUIThread(() -> {
-                    for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-                        if (UserConfig.getInstance(account).isClientActivated()) {
-                            NotificationCenter.getInstance(account).postNotificationName(
-                                    NotificationCenter.updateInterfaces,
-                                    MessagesController.UPDATE_MASK_EMOJI_STATUS);
-                        }
+                fetched.add(userId);
+                SharedPreferences p = prefs();
+                if (p != null) {
+                    try {
+                        p.edit().putBoolean(PREFS_KEY_PREFIX + userId, has).apply();
+                    } catch (Throwable e) {
+                        FileLog.e(e);
                     }
-                });
+                }
+                refreshUi();
             }
         });
+    }
+
+    private static void refreshUi() {
+        AndroidUtilities.runOnUIThread(() -> {
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                if (UserConfig.getInstance(account).isClientActivated()) {
+                    NotificationCenter.getInstance(account).postNotificationName(
+                            NotificationCenter.updateInterfaces,
+                            MessagesController.UPDATE_MASK_EMOJI_STATUS);
+                }
+            }
+        });
+    }
+
+    /** Called when the badge setting is toggled: drop cached answers and refresh every visible title. */
+    public void onSettingChanged() {
+        clearCache();
+        if (isEnabled()) {
+            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                if (UserConfig.getInstance(account).isClientActivated()) {
+                    TLRPC.User self = UserConfig.getInstance(account).getCurrentUser();
+                    if (self != null) {
+                        check(self.id);
+                    }
+                }
+            }
+        }
+        refreshUi();
     }
 
     /** Invalidates cached state, e.g. when the setting is toggled. */
     public void clearCache() {
         cache.clear();
+        fetched.clear();
+        inFlight.clear();
+        SharedPreferences p = prefs();
+        if (p != null) {
+            try {
+                p.edit().clear().apply();
+            } catch (Throwable e) {
+                FileLog.e(e);
+            }
+        }
     }
 
     /**

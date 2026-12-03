@@ -12290,6 +12290,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }, resourcesProvider);
                 } : null);
                 Drawable leftIcon = currentEncryptedChat != null ? getLockIconDrawable() : null;
+                Drawable apiBadgeDrawable = ApiBadgeController.INSTANCE.getBadgeDrawable(userId);
                 boolean rightIconIsPremium = false, rightIconIsStatus = false;
                 nameTextView.setRightDrawableOutside(false);
                 if (user.scam || user.fake) {
@@ -12321,9 +12322,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(null, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
                 } else {
-                    Drawable apiBadgeDrawable = ApiBadgeController.INSTANCE.getBadgeDrawable(userId);
                     nameTextView.setRightDrawable(apiBadgeDrawable);
                     nameTextViewRightDrawableContentDescription = apiBadgeDrawable != null ? LocaleController.getString(R.string.HihigramBadge) : null;
+                }
+                if (rightIconIsStatus || rightIconIsPremium) {
+                    // Hihigram: premium users keep the star / emoji status in the main slot,
+                    // the badge goes to the second slot when it is free.
+                    if (apiBadgeDrawable != null && nameTextView.getRightDrawable2() == null) {
+                        nameTextView.setRightDrawable2(apiBadgeDrawable);
+                        nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.HihigramBadge);
+                    }
                 }
                 if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramAutoReadTitle">Đọc hết khi mở</string>
+    <string name="HihigramAutoReadAbout">Chỉ đánh dấu phần lịch sử chưa đọc còn lại là đã đọc khi bạn mở cuộc trò chuyện được hỗ trợ. Các cuộc trò chuyện chưa mở không bị ảnh hưởng.</string>
+    <string name="HihigramAutoReadDefaultHeader">Hành vi mặc định</string>
+    <string name="HihigramAutoReadDefault">Đọc hết ở các cuộc trò chuyện theo mặc định</string>
+    <string name="HihigramAutoReadDefaultAbout">Mặc định tắt. Công tắc này chỉ áp dụng cho chế độ Theo mặc định; quy tắc Đọc hết vẫn có thể bật riêng cho một cuộc trò chuyện khi công tắc tắt. Tắt thao tác đọc hết bổ sung này không làm tắt việc đánh dấu các tin nhắn đang hiển thị là đã đọc như bình thường.</string>
+    <string name="HihigramAutoReadRulesHeader">Quy tắc riêng cho từng cuộc trò chuyện</string>
+    <string name="HihigramAutoReadChooseChat">Chọn cuộc trò chuyện</string>
+    <string name="HihigramAutoReadNoOverrides">Chưa có quy tắc riêng. Mọi cuộc trò chuyện đều theo mặc định ở trên. Khi chọn cuộc trò chuyện mới, trình chỉnh sửa sẽ chọn sẵn Theo mặc định; không có gì thay đổi cho đến khi bạn lưu.</string>
+    <string name="HihigramAutoReadRulesAbout">Chạm vào cuộc trò chuyện để sửa quy tắc. Chọn Theo mặc định hoặc Xóa quy tắc để bỏ quy tắc riêng. Các quy tắc được lưu riêng cho từng tài khoản và người dùng đăng nhập.</string>
+    <string name="HihigramAutoReadInherit">Theo mặc định</string>
+    <string name="HihigramAutoReadNever">Không đọc hết</string>
+    <string name="HihigramAutoReadReadAll">Đọc hết khi mở</string>
+    <string name="HihigramAutoReadInheritOn">Mặc định đang bật: đọc phần lịch sử chưa đọc còn lại khi mở cuộc trò chuyện này.</string>
+    <string name="HihigramAutoReadInheritOff">Mặc định đang tắt: không thực hiện thao tác đọc hết lịch sử bổ sung.</string>
+    <string name="HihigramAutoReadNeverAbout">Chỉ tắt thao tác đọc hết bổ sung này. Các tin nhắn đang hiển thị vẫn có thể được đánh dấu là đã đọc như bình thường.</string>
+    <string name="HihigramAutoReadReadAllAbout">Bật riêng cho cuộc trò chuyện này kể cả khi mặc định tắt. Cài đặt riêng tư vẫn được ưu tiên.</string>
+    <string name="HihigramAutoReadEditorAbout">Áp dụng vào lần mở cuộc trò chuyện này tiếp theo, không phải khi đang sửa quy tắc. Việc đọc các tin nhắn đang hiển thị như bình thường không thay đổi.</string>
+    <string name="HihigramAutoReadRemoveRule">Xóa quy tắc</string>
+    <string name="HihigramAutoReadReset">Đặt lại mọi quy tắc riêng</string>
+    <string name="HihigramAutoReadResetConfirm">Xóa mọi quy tắc riêng cho tài khoản đang đăng nhập này? Mọi cuộc trò chuyện sẽ theo mặc định hiện tại. Công tắc mặc định và cài đặt riêng tư của Ayu sẽ không thay đổi.</string>
+    <string name="HihigramAutoReadPrivacy">Chế độ ẩn và việc chặn báo đã đọc, kể cả chặn riêng từng cuộc trò chuyện trong Ayu, luôn được ưu tiên hơn thao tác đọc bổ sung này. Chỉ áp dụng khi một cuộc trò chuyện đám mây đã mở hoàn toàn ở tiền cảnh. Bỏ qua trò chuyện bí mật, chủ đề, diễn đàn, cộng đồng, bản xem trước và màn hình tin nhắn đã lên lịch. Không gửi tin nhắn nào.</string>
+    <string name="HihigramAutoReadUnsupported">Hãy chọn cuộc trò chuyện đám mây thông thường mà bạn đã tham gia. Không hỗ trợ trò chuyện bí mật, chủ đề, diễn đàn, cộng đồng hoặc cuộc trò chuyện không khả dụng. Bạn vẫn có thể xóa quy tắc hiện có hoặc chọn Theo mặc định hay Không đọc hết.</string>
+    <string name="HihigramAutoReadAccountChanged">Tài khoản hoặc người dùng đăng nhập đã thay đổi. Hãy mở lại trang này từ tài khoản đang hoạt động để sửa quy tắc. Không áp dụng thay đổi nào cho tài khoản khác.</string>
+    <string name="HihigramAutoReadUnknownChat">Cuộc trò chuyện %1$d</string>
+</resources>

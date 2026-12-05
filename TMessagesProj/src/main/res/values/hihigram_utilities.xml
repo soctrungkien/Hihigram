@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramPinnedChannelsTitle">Pinned search channels</string>
+    <string name="HihigramPinnedChannelsEnabled">Show pinned channels in search</string>
+    <string name="HihigramPinnedChannelsInfo">Keep channel shortcuts in the empty search screen for this account. Disabling this option hides shortcuts without deleting them.</string>
+    <string name="HihigramPinnedChannelsAdd">Add a channel</string>
+    <string name="HihigramPinnedChannelsLimit">You can pin up to %1$d channels. Remove a shortcut before adding another.</string>
+    <string name="HihigramPinnedChannelsChannelOnly">Choose a broadcast channel you have already joined. Groups, topics and users cannot be added here.</string>
+    <string name="HihigramPinnedChannelId">Channel %1$d</string>
+    <string name="HihigramPinnedChannelsRemove">Remove shortcut</string>
+    <string name="HihigramPinnedChannelsRemoveMessage">Remove this channel from pinned search shortcuts? You will not leave the channel or change its notification settings.</string>
+    <string name="HihigramPinnedChannelsTapToRemove">Tap to remove this shortcut</string>
+    <string name="HihigramPinnedChannelsEmpty">No pinned channels yet.</string>
+    <string name="HihigramPinnedChannelsFooter">Shortcuts are stored locally, separately from recent search history. Clearing recent searches does not remove them. Adding a shortcut never joins a channel or sends a message.</string>
+    <string name="HihigramPinnedChannelsManage">Manage</string>
+    <string name="HihigramPinnedChannelsOpen">Tap to open · long-press to remove shortcut</string>
+
+    <string name="HihigramSecurityTitle">Security overview</string>
+    <string name="HihigramSecurityInfo">Local checks for this installation only. This is not an account security audit or a guarantee of safety. Tap an item to review its settings.</string>
+    <string name="HihigramSecurityUnknown">Could not determine on this device</string>
+    <string name="HihigramSecurityAppPasscode">App passcode lock</string>
+    <string name="HihigramSecurityPasscodeOn">A global app passcode is configured. Tap to review it after authentication.</string>
+    <string name="HihigramSecurityPasscodeOff">No global app passcode is configured. Tap to set one up.</string>
+    <string name="HihigramSecurityDeviceLock">Device screen lock</string>
+    <string name="HihigramSecurityDeviceLockSet">A secure device screen lock is configured</string>
+    <string name="HihigramSecurityDeviceLockNotSet">No secure device screen lock is configured</string>
+    <string name="HihigramSecurityBiometrics">Strong biometric authentication</string>
+    <string name="HihigramSecurityBiometricReady">Available and enrolled on this device. This does not mean app biometric unlock is enabled.</string>
+    <string name="HihigramSecurityBiometricNotEnrolled">No strong biometric is enrolled</string>
+    <string name="HihigramSecurityBiometricNoHardware">No compatible strong-biometric hardware detected</string>
+    <string name="HihigramSecurityBiometricUnavailable">Biometric hardware is temporarily unavailable</string>
+    <string name="HihigramSecurityNotificationsAllowed">Android allows app notifications. Individual chats or notification channels may still be muted.</string>
+    <string name="HihigramSecurityNotificationsBlocked">App notifications are blocked or notification permission has not been granted</string>
+    <string name="HihigramSecurityPermissions">App permissions</string>
+    <string name="HihigramSecurityPermissionsDetail">Open Android app settings to review permissions. Permission states are not audited here.</string>
+    <string name="HihigramSecurityRemoteInfo">Two-step verification and active sessions have not been checked on this screen. Open the official account screens below to load their current status from Telegram.</string>
+    <string name="HihigramSecurityOpenTwoStep">Open Telegram two-step verification settings</string>
+    <string name="HihigramSecurityOpenSessions">Open Telegram active sessions and review connected devices</string>
+    <string name="HihigramSecurityFooter">Device lock and biometric rows open Android security settings. The overview refreshes when you return. It never changes security settings automatically.</string>
+    <string name="HihigramSecuritySettingsUnavailable">Android settings could not be opened. Open your device Settings app to review security and app permissions.</string>
+
+    <string name="HihigramScamWarningTitle">Telegram safety warning</string>
+    <string name="HihigramScamWarningScam">Telegram has marked this account or channel as SCAM.</string>
+    <string name="HihigramScamWarningFake">Telegram has marked this account or channel as FAKE.</string>
+    <string name="HihigramScamWarningBoth">Telegram has marked this account or channel as SCAM and FAKE.</string>
+    <string name="HihigramScamWarningAdvice">Be cautious with requests for money, login codes or personal information. This notice uses Telegram flags already available on your device; no third-party warning service was contacted. The absence of a warning does not prove an account is safe.</string>
+
+    <string name="HihigramAppearanceTitle">Appearance presets</string>
+    <string name="HihigramAppearanceInfo">Apply an existing built-in theme, or use the app\'s wallpaper and icon controls. No external theme pack or artwork is downloaded by this screen.</string>
+    <string name="HihigramThemeBlue">Classic blue</string>
+    <string name="HihigramThemeDay">Day</string>
+    <string name="HihigramThemeArctic">Arctic blue</string>
+    <string name="HihigramThemeDarkBlue">Dark blue</string>
+    <string name="HihigramThemeNight">Night</string>
+    <string name="HihigramAppearanceCurrent">Current theme · tap to reapply</string>
+    <string name="HihigramAppearanceApply">Tap to apply this built-in theme</string>
+    <string name="HihigramAppearanceThemeInfo">Selecting a theme applies it app-wide using its saved accent and turns off automatic night switching, just like the main theme selector. Wallpapers and app icons are managed separately below.</string>
+    <string name="HihigramAppearanceWallpaperDetail">Choose a wallpaper using the existing background picker</string>
+    <string name="HihigramAppearanceIconDetail">Open the existing app icon selector</string>
+    <string name="HihigramAppearanceAll">All appearance settings</string>
+    <string name="HihigramAppearanceAllDetail">Themes, colors, text size, chat layout and more</string>
+    <string name="HihigramAppearanceFooter">These are shortcuts to existing app features, not copied third-party skins or a new icon collection.</string>
+</resources>

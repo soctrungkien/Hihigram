@@ -5941,7 +5941,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean shouldHideHomeSearchField() {
-        return NaConfig.INSTANCE.getHideHomeSearchField().Bool()
+        return (NaConfig.INSTANCE.getHideHomeSearchField().Bool() || NaConfig.INSTANCE.getDisablePullDownSearch().Bool())
                 && initialDialogsType == DIALOGS_TYPE_DEFAULT
                 && !onlySelect
                 && folderId == 0
@@ -14118,7 +14118,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
             final String proxyAddress = preferences.getString("proxy_ip", "");
             final boolean proxyEnabled = preferences.getBoolean("proxy_enabled", false);
-            final boolean proxyVisible = !SharedConfig.proxyList.isEmpty();
+            final boolean proxyVisible = !NaConfig.INSTANCE.getHideProxyIcon().Bool() && !SharedConfig.proxyList.isEmpty();
 
             if (proxyVisible) {
                 io.addGap();

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramPinnedChannelsTitle">Kênh ghim trong tìm kiếm</string>
+    <string name="HihigramPinnedChannelsEnabled">Hiện kênh ghim trong tìm kiếm</string>
+    <string name="HihigramPinnedChannelsInfo">Giữ lối tắt đến kênh trên màn hình tìm kiếm trống của tài khoản này. Tắt tùy chọn chỉ ẩn lối tắt mà không xóa chúng.</string>
+    <string name="HihigramPinnedChannelsAdd">Thêm kênh</string>
+    <string name="HihigramPinnedChannelsLimit">Bạn có thể ghim tối đa %1$d kênh. Hãy xóa một lối tắt trước khi thêm kênh khác.</string>
+    <string name="HihigramPinnedChannelsChannelOnly">Chọn một kênh phát tin bạn đã tham gia. Không thể thêm nhóm, chủ đề hay người dùng tại đây.</string>
+    <string name="HihigramPinnedChannelId">Kênh %1$d</string>
+    <string name="HihigramPinnedChannelsRemove">Xóa lối tắt</string>
+    <string name="HihigramPinnedChannelsRemoveMessage">Xóa kênh này khỏi các lối tắt tìm kiếm đã ghim? Bạn sẽ không rời kênh và cài đặt thông báo của kênh không thay đổi.</string>
+    <string name="HihigramPinnedChannelsTapToRemove">Chạm để xóa lối tắt này</string>
+    <string name="HihigramPinnedChannelsEmpty">Chưa có kênh nào được ghim.</string>
+    <string name="HihigramPinnedChannelsFooter">Lối tắt được lưu trên thiết bị, tách biệt với lịch sử tìm kiếm gần đây. Xóa lịch sử không xóa lối tắt. Thêm lối tắt không tự tham gia kênh hay gửi tin nhắn.</string>
+    <string name="HihigramPinnedChannelsManage">Quản lý</string>
+    <string name="HihigramPinnedChannelsOpen">Chạm để mở · nhấn giữ để xóa lối tắt</string>
+
+    <string name="HihigramSecurityTitle">Tổng quan bảo mật</string>
+    <string name="HihigramSecurityInfo">Chỉ kiểm tra cục bộ cho bản cài đặt này. Đây không phải kiểm toán bảo mật tài khoản hay cam kết an toàn. Chạm vào một mục để xem cài đặt.</string>
+    <string name="HihigramSecurityUnknown">Không thể xác định trên thiết bị này</string>
+    <string name="HihigramSecurityAppPasscode">Khóa ứng dụng bằng mật mã</string>
+    <string name="HihigramSecurityPasscodeOn">Đã thiết lập mật mã chung cho ứng dụng. Chạm để xem sau khi xác thực.</string>
+    <string name="HihigramSecurityPasscodeOff">Chưa thiết lập mật mã chung cho ứng dụng. Chạm để thiết lập.</string>
+    <string name="HihigramSecurityDeviceLock">Khóa màn hình thiết bị</string>
+    <string name="HihigramSecurityDeviceLockSet">Đã thiết lập khóa màn hình bảo mật cho thiết bị</string>
+    <string name="HihigramSecurityDeviceLockNotSet">Chưa thiết lập khóa màn hình bảo mật cho thiết bị</string>
+    <string name="HihigramSecurityBiometrics">Xác thực sinh trắc học mạnh</string>
+    <string name="HihigramSecurityBiometricReady">Khả dụng và đã đăng ký trên thiết bị. Điều này không có nghĩa là mở khóa ứng dụng bằng sinh trắc học đã bật.</string>
+    <string name="HihigramSecurityBiometricNotEnrolled">Chưa đăng ký sinh trắc học mạnh</string>
+    <string name="HihigramSecurityBiometricNoHardware">Không phát hiện phần cứng tương thích với sinh trắc học mạnh</string>
+    <string name="HihigramSecurityBiometricUnavailable">Phần cứng sinh trắc học tạm thời không khả dụng</string>
+    <string name="HihigramSecurityNotificationsAllowed">Android cho phép ứng dụng gửi thông báo. Từng cuộc trò chuyện hoặc kênh thông báo vẫn có thể bị tắt tiếng.</string>
+    <string name="HihigramSecurityNotificationsBlocked">Thông báo ứng dụng bị chặn hoặc chưa được cấp quyền thông báo</string>
+    <string name="HihigramSecurityPermissions">Quyền ứng dụng</string>
+    <string name="HihigramSecurityPermissionsDetail">Mở cài đặt ứng dụng của Android để xem các quyền. Trạng thái từng quyền không được kiểm tra tại đây.</string>
+    <string name="HihigramSecurityRemoteInfo">Màn hình này chưa kiểm tra xác minh hai bước hay phiên hoạt động. Mở các màn hình tài khoản chính thức bên dưới để tải trạng thái hiện tại từ Telegram.</string>
+    <string name="HihigramSecurityOpenTwoStep">Mở cài đặt xác minh hai bước của Telegram</string>
+    <string name="HihigramSecurityOpenSessions">Mở các phiên hoạt động của Telegram và xem thiết bị đã kết nối</string>
+    <string name="HihigramSecurityFooter">Các mục khóa thiết bị và sinh trắc học mở cài đặt bảo mật Android. Tổng quan sẽ cập nhật khi bạn quay lại và không tự thay đổi cài đặt bảo mật.</string>
+    <string name="HihigramSecuritySettingsUnavailable">Không thể mở cài đặt Android. Hãy mở ứng dụng Cài đặt của thiết bị để xem bảo mật và quyền ứng dụng.</string>
+
+    <string name="HihigramScamWarningTitle">Cảnh báo an toàn từ Telegram</string>
+    <string name="HihigramScamWarningScam">Telegram đã đánh dấu tài khoản hoặc kênh này là LỪA ĐẢO.</string>
+    <string name="HihigramScamWarningFake">Telegram đã đánh dấu tài khoản hoặc kênh này là GIẢ MẠO.</string>
+    <string name="HihigramScamWarningBoth">Telegram đã đánh dấu tài khoản hoặc kênh này là LỪA ĐẢO và GIẢ MẠO.</string>
+    <string name="HihigramScamWarningAdvice">Hãy thận trọng với yêu cầu chuyển tiền, mã đăng nhập hoặc thông tin cá nhân. Thông báo này dùng dấu hiệu Telegram đã có trên thiết bị; không liên hệ dịch vụ cảnh báo bên thứ ba. Không có cảnh báo không đồng nghĩa với tài khoản an toàn.</string>
+
+    <string name="HihigramAppearanceTitle">Giao diện có sẵn</string>
+    <string name="HihigramAppearanceInfo">Áp dụng chủ đề tích hợp, hoặc dùng các công cụ hình nền và biểu tượng của ứng dụng. Màn hình này không tải gói chủ đề hay hình ảnh bên ngoài.</string>
+    <string name="HihigramThemeBlue">Xanh cổ điển</string>
+    <string name="HihigramThemeDay">Ban ngày</string>
+    <string name="HihigramThemeArctic">Xanh Bắc Cực</string>
+    <string name="HihigramThemeDarkBlue">Xanh đậm</string>
+    <string name="HihigramThemeNight">Ban đêm</string>
+    <string name="HihigramAppearanceCurrent">Chủ đề hiện tại · chạm để áp dụng lại</string>
+    <string name="HihigramAppearanceApply">Chạm để áp dụng chủ đề tích hợp này</string>
+    <string name="HihigramAppearanceThemeInfo">Chọn chủ đề sẽ áp dụng cho toàn ứng dụng với màu nhấn đã lưu và tắt tự chuyển sang chế độ đêm, giống trình chọn chủ đề chính. Hình nền và biểu tượng được quản lý riêng bên dưới.</string>
+    <string name="HihigramAppearanceWallpaperDetail">Chọn hình nền bằng trình chọn nền hiện có</string>
+    <string name="HihigramAppearanceIconDetail">Mở trình chọn biểu tượng ứng dụng hiện có</string>
+    <string name="HihigramAppearanceAll">Tất cả cài đặt giao diện</string>
+    <string name="HihigramAppearanceAllDetail">Chủ đề, màu sắc, cỡ chữ, bố cục trò chuyện và hơn thế nữa</string>
+    <string name="HihigramAppearanceFooter">Đây là lối tắt đến tính năng sẵn có, không phải giao diện sao chép từ bên thứ ba hay bộ biểu tượng mới.</string>
+</resources>

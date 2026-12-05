@@ -17,6 +17,11 @@ import java.io.ObjectInputStream
 
 
 object NaConfig {
+    // How a non-premium user sends a locked custom emoji. Only one mode is active.
+    const val CUSTOM_EMOJI_SEND_OFF = 0
+    const val CUSTOM_EMOJI_SEND_STICKER = 1
+    const val CUSTOM_EMOJI_SEND_HIHIGRAM_TAG = 2
+
     @Volatile
     private var initialized = false
 
@@ -1707,12 +1712,42 @@ object NaConfig {
             ConfigItem.configTypeInt,
             1 // 0: off; 1: release; 2: beta
         )
+    @Deprecated("Kept only for migration; use customEmojiSendMode instead.")
     val sendLockedCustomEmojiAsSticker =
         addConfig(
             "SendLockedCustomEmojiAsSticker",
             ConfigItem.configTypeBool,
             false
         )
+    val customEmojiSendMode =
+        addConfig(
+            "CustomEmojiSendMode",
+            ConfigItem.configTypeInt,
+            CUSTOM_EMOJI_SEND_OFF
+        )
+
+    // --- Hihigram Extras (inspired by Mango Client) ---
+    val autoRead = addConfig("HihigramAutoRead", ConfigItem.configTypeBool, false)
+    val confirmSend = addConfig("HihigramConfirmSend", ConfigItem.configTypeBool, false)
+    val confirmVoice = addConfig("HihigramConfirmVoice", ConfigItem.configTypeBool, false)
+    val confirmBotCommand = addConfig("HihigramConfirmBotCommand", ConfigItem.configTypeBool, false)
+    val disableDoubleTapReaction = addConfig("HihigramDisableDoubleTapReaction", ConfigItem.configTypeBool, false)
+    val hideReactionList = addConfig("HihigramHideReactionList", ConfigItem.configTypeBool, false)
+    val hideReactionNotifications = addConfig("HihigramHideReactionNotifications", ConfigItem.configTypeBool, false)
+    val collapseKeyboardAfterSend = addConfig("HihigramCollapseKeyboardAfterSend", ConfigItem.configTypeBool, false)
+    val hideStickerTime = addConfig("HihigramHideStickerTime", ConfigItem.configTypeBool, false)
+    val hideProxyIcon = addConfig("HihigramHideProxyIcon", ConfigItem.configTypeBool, false)
+    val disablePullDownSearch = addConfig("HihigramDisablePullDownSearch", ConfigItem.configTypeBool, false)
+    val collapseMessageMenu = addConfig("HihigramCollapseMessageMenu", ConfigItem.configTypeBool, false)
+    val showOnlineBadge = addConfig("HihigramShowOnlineBadge", ConfigItem.configTypeBool, true)
+    val keywordReminders = addConfig("HihigramKeywordReminders", ConfigItem.configTypeBool, false)
+    val notificationRules = addConfig("HihigramNotificationRules", ConfigItem.configTypeBool, false)
+    val downloadSpeedHud = addConfig("HihigramDownloadSpeedHud", ConfigItem.configTypeBool, false)
+    val largeFileGuard = addConfig("HihigramLargeFileGuard", ConfigItem.configTypeBool, false)
+    val largeFileGuardThresholdMb = addConfig("HihigramLargeFileGuardThresholdMb", ConfigItem.configTypeInt, 100)
+    val skipLinksWhenTranslating = addConfig("HihigramSkipLinksWhenTranslating", ConfigItem.configTypeBool, false)
+    val pinnedSearchChannels = addConfig("HihigramPinnedSearchChannels", ConfigItem.configTypeBool, false)
+    val scamWarning = addConfig("HihigramScamWarning", ConfigItem.configTypeBool, false)
     val premiumItemEmojiStatus =
         addConfig(
             "PremiumItemEmojiStatus",
@@ -1976,6 +2011,15 @@ object NaConfig {
     private fun fixConfig() {
         if (ApplicationLoader.applicationContext == null) {
             return
+        }
+        // Old builds had a single "send locked emoji as sticker" switch.
+        if (!getPreferences().contains(customEmojiSendMode.key) &&
+            getPreferences().getBoolean("SendLockedCustomEmojiAsSticker", false)
+        ) {
+            customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_STICKER)
+        }
+        if (customEmojiSendMode.Int() !in CUSTOM_EMOJI_SEND_OFF..CUSTOM_EMOJI_SEND_HIHIGRAM_TAG) {
+            customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_OFF)
         }
         if (!getPreferences().contains(disableTrendingFlags.key) && getPreferences().contains("DisableTrending")) {
             val legacy = getPreferences().getBoolean("DisableTrending", true)

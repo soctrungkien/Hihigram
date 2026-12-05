@@ -1,0 +1,29 @@
+package org.telegram.ui;
+
+import android.app.Activity;
+import android.view.View;
+import org.telegram.messenger.SharedConfig;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.BottomSheetTabsOverlay;
+import org.telegram.ui.ActionBar.DrawerLayoutContainer;
+import org.telegram.ui.ActionBar.INavigationLayout;
+import org.telegram.ui.Components.PasscodeView;
+import org.telegram.ui.Components.PasscodeViewDialog;
+import org.telegram.ui.Stories.recorder.StoryRecorder;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Test host only. The runner inserts both complete production declarations unchanged. */
+public class LaunchActivity extends Activity {
+    public INavigationLayout actionBarLayout;
+    public INavigationLayout layersActionBarLayout;
+    public INavigationLayout rightActionBarLayout;
+    public final List<INavigationLayout> sheetFragmentsStack = new ArrayList<>();
+    public PasscodeViewDialog passcodeDialog;
+    public BottomSheetTabsOverlay bottomSheetTabsOverlay;
+    public DrawerLayoutContainer drawerLayoutContainer;
+    public final List<PasscodeView> overlayPasscodeViews = new ArrayList<>();
+
+@@PRODUCTION_METHODS@@
+}

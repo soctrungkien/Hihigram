@@ -753,7 +753,7 @@ public class StickerSetCell extends FrameLayout implements Theme.Colorable {
             cell.premiumButtonView.setOnClickListener(item.clickCallback2);
             if (set != null && set.set != null && set.set.emojis) {
                 boolean installed = MediaDataController.getInstance(adapter.currentAccount).isStickerPackInstalled(set.set.id);
-                boolean canInstallPremiumEmojiPacks = NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker().Bool();
+                boolean canInstallPremiumEmojiPacks = NaConfig.INSTANCE.getCustomEmojiSendMode().Int() != NaConfig.CUSTOM_EMOJI_SEND_OFF;
                 boolean unlock = !UserConfig.getInstance(adapter.currentAccount).isPremium() && !canInstallPremiumEmojiPacks;
                 if (unlock) {
                     boolean premium = false;

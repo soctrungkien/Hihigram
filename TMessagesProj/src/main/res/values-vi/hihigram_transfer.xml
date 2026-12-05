@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramTransferMeasuring">Đang đo…</string>
+    <string name="HihigramTransferUnsupported">Không khả dụng trên thiết bị này</string>
+    <string name="HihigramTransferHudLine">↓ %1$s · Đang tải: %2$d</string>
+    <string name="HihigramTransferEta">Còn khoảng %1$s</string>
+    <string name="HihigramTransferHudAccessibility">Các tệp đang tải gần đây. %1$s. Tốc độ đo theo số byte của tệp đã tải, không phải toàn bộ lưu lượng mạng.</string>
+
+    <string name="HihigramTransferMonitorTitle">Theo dõi hiệu năng ứng dụng</string>
+    <string name="HihigramTransferMonitorScope" formatted="false">Chỉ cập nhật mỗi giây khi màn hình này đang mở. CPU và bộ nhớ là của tiến trình ứng dụng này, không phải toàn bộ thiết bị. CPU được đo từ thời gian CPU của tiến trình: 100% tương ứng với một lõi chạy hết công suất và có thể vượt 100% khi dùng nhiều lõi.</string>
+    <string name="HihigramTransferAppCpu" formatted="false">CPU tiến trình ứng dụng · 100% = một lõi</string>
+    <string name="HihigramTransferJavaHeap">Bộ nhớ heap Java</string>
+    <string name="HihigramTransferJavaValues">Đang dùng %1$s · Đã cấp %2$s · Giới hạn %3$s</string>
+    <string name="HihigramTransferNativeHeap">Heap native · đã cấp phát</string>
+    <string name="HihigramTransferPss">RAM tiến trình · tổng PSS</string>
+    <string name="HihigramTransferMemoryExplanation">PSS là bộ nhớ thường trú theo tỷ lệ, bao gồm phần bộ nhớ dùng chung của tiến trình; được đo mỗi 5 giây. Heap Java, bộ nhớ native và PSS có phần trùng nhau nên không được cộng lại. KiB = 1.024 B; MiB = 1.048.576 B.</string>
+    <string name="HihigramTransferAppRx">Mạng ứng dụng · RX / nhận</string>
+    <string name="HihigramTransferAppTx">Mạng ứng dụng · TX / gửi</string>
+    <string name="HihigramTransferNetworkExplanation">Tốc độ mạng dùng bộ đếm TrafficStats của Android theo UID ứng dụng, gồm các dịch vụ và tiến trình khác dùng chung UID. Đây không phải tốc độ toàn thiết bị. B/s là byte mỗi giây, không phải bit. Bộ đếm không được hỗ trợ sẽ hiện không khả dụng; lần đo đầu tiên dùng làm mốc.</string>
+
+    <string name="HihigramTransferLargeTitle">Tải tệp dung lượng lớn?</string>
+    <string name="HihigramTransferLargeMessage">Tệp này có dung lượng %1$s, vượt ngưỡng %2$s của bạn. Tải ngay? Các tệp khác vẫn tiếp tục tải bình thường.</string>
+    <string name="HihigramTransferDownloadNow">Tải xuống</string>
+    <string name="HihigramTransferThresholdTitle">Ngưỡng xác nhận tải tệp lớn</string>
+    <string name="HihigramTransferThresholdValue">%1$d MB</string>
+    <string name="HihigramTransferThresholdSelected">%1$s · Đã chọn</string>
+    <string name="HihigramTransferThresholdInfo">Xác nhận khi bạn chủ động tải tệp vượt dung lượng này. 1 MB = 1.000.000 byte. Không làm gián đoạn tải tự động và phát trực tuyến.</string>
+</resources>

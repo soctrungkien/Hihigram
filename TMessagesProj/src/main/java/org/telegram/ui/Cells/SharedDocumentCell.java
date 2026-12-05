@@ -43,6 +43,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
@@ -60,6 +61,9 @@ import org.telegram.ui.FilteredSearchView;
 import java.io.File;
 import java.util.Date;
 import java.util.Locale;
+
+import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
 
 public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, DownloadController.FileDownloadProgressListener {
 
@@ -597,6 +601,40 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
 
     public MessageObject getMessage() {
         return message;
+    }
+
+    /** Explicit row download only; binding and progress observers must never call this method. */
+    public void downloadDocument(BaseFragment fragment, int account, TLRPC.Document document, int priority, int cacheType) {
+        final MessageObject messageObject = message;
+        if (messageObject == null || document == null) {
+            return;
+        }
+        Runnable action = () -> {
+            messageObject.putInDownloadsStore = true;
+            FileLoader.getInstance(account).loadFile(document, messageObject, priority, cacheType);
+            updateFileExistIcon(true);
+        };
+        if (!NaConfig.INSTANCE.getLargeFileGuard().Bool()) {
+            action.run();
+            return;
+        }
+        if (messageObject.currentAccount != account || messageObject.getDocument() != document) {
+            return;
+        }
+        final int boundAccount = currentAccount;
+        final int messageId = messageObject.getId();
+        final long dialogId = messageObject.getDialogId();
+        final long documentId = document.id;
+        final int documentDc = document.dc_id;
+        LargeDownloadGuard.runManualDownload(fragment, account, document, messageObject, cacheType, () -> {
+            if (!isAttachedToWindow() || message != messageObject || currentAccount != boundAccount
+                    || messageObject.currentAccount != account || messageObject.getId() != messageId
+                    || messageObject.getDialogId() != dialogId || messageObject.getDocument() != document
+                    || document.id != documentId || document.dc_id != documentDc || loaded || loading) {
+                return;
+            }
+            action.run();
+        });
     }
 
     public boolean isLoaded() {

@@ -2739,7 +2739,7 @@ public class TranslateController extends BaseController {
         while (reply != null && texts.size() < maxMessages) {
             final String text = reply.messageOwner != null ? reply.messageOwner.message : null;
             if (!TextUtils.isEmpty(text) && !MessageHelper.shouldSkipTranslation(text)) {
-                texts.add(text.trim());
+                texts.add(Translator.redactTranslationContext(text, reply.messageOwner.entities).trim());
             }
             reply = reply.replyMessageObject;
         }

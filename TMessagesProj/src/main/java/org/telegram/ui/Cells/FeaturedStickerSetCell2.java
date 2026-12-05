@@ -306,7 +306,7 @@ public class FeaturedStickerSetCell2 extends FrameLayout implements Notification
         addButton.setVisibility(VISIBLE);
         this.forceInstalled = forceInstalled;
         isInstalled = forceInstalled || MediaDataController.getInstance(currentAccount).isStickerPackInstalled(set.set.id);
-        boolean canInstallPremiumEmojiPacks = NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker().Bool();
+        boolean canInstallPremiumEmojiPacks = NaConfig.INSTANCE.getCustomEmojiSendMode().Int() != NaConfig.CUSTOM_EMOJI_SEND_OFF;
         isLocked = !UserConfig.getInstance(currentAccount).isPremium()
             && MessageObject.isPremiumEmojiPack(set)
             && (set.set == null || !set.set.emojis || !canInstallPremiumEmojiPacks);

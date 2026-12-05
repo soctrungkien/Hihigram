@@ -62,11 +62,16 @@ public class ConfigCellSelectBox extends AbstractConfigCell implements WithBindC
         return true;
     }
 
+    public boolean isValidSelection(int index) {
+        return selectList == null || index >= 0 && index < selectList.length;
+    }
+
     public void onBindViewHolder(RecyclerView.ViewHolder holder) {
         TextSettingsCell cell = (TextSettingsCell) holder.itemView;
         String valueText = "";
-        if (selectList != null && bindConfig.Int() < selectList.length) {
-            valueText = selectList[bindConfig.Int()];
+        int index = bindConfig.Int();
+        if (selectList != null && isValidSelection(index)) {
+            valueText = selectList[index];
         }
         cell.setTextAndValue(title, valueText, false, cellGroup.needSetDivider(this), true);
     }
@@ -88,9 +93,12 @@ public class ConfigCellSelectBox extends AbstractConfigCell implements WithBindC
 
         if (cellGroup.thisFragment instanceof BaseNekoXSettingsActivity activity) {
             int current = bindConfig.Int();
-            activity.showSingleChoiceDialog(context, title, selectList, current, activity.getResourceProvider(), new BaseNekoXSettingsActivity.RunnableInt() {
+            activity.showSingleChoiceDialog(context, title, selectList, isValidSelection(current) ? current : -1, activity.getResourceProvider(), new BaseNekoXSettingsActivity.RunnableInt() {
                 @Override
                 public void run(int index) {
+                    if (!isValidSelection(index)) {
+                        return;
+                    }
                     bindConfig.setConfigInt(index);
                     if (cellGroup.listAdapter != null)
                         cellGroup.listAdapter.notifyItemChanged(cellGroup.rows.indexOf(ConfigCellSelectBox.this));

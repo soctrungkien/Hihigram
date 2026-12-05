@@ -896,6 +896,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     private boolean isOnline() {
+        if (!NaConfig.INSTANCE.getShowOnlineBadge().Bool()) {
+            return false;
+        }
         if (isForumCell()) {
             return false;
         }
@@ -5352,7 +5355,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 canvas.restore();
                 canvas.restore();
             }
-            if (user != null && !MessagesController.isSupportUser(user) && !user.bot) {
+            if (user != null && !MessagesController.isSupportUser(user) && !user.bot && NaConfig.INSTANCE.getShowOnlineBadge().Bool()) {
                 boolean isOnline = isOnline();
                 wasDrawnOnline = isOnline;
                 int onlineColor = Theme.getColor(Theme.key_chats_onlineCircle, resourcesProvider);

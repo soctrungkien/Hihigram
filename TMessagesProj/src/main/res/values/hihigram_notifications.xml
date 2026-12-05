@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramRulesTitle">Notification rules</string>
+    <string name="HihigramRulesEnabled">Enable rules for this account</string>
+    <string name="HihigramRulesAbout">Filter incoming message notifications locally on this device. Existing chat mutes and Android notification permissions still apply. Login codes, security alerts, secret chats and scheduled messages are not filtered.</string>
+    <string name="HihigramRulesDefaultHeader">Account default</string>
+    <string name="HihigramRulesDefault">Default rule</string>
+    <string name="HihigramRulesKeywordsAbout">Keyword rules use the list below even when keyword alert labels are off. Mentions use Telegram\'s mention flag, including pinned-message mentions. Empty keyword lists match nothing. These rules do not mark messages as read.</string>
+    <string name="HihigramRulesChatOverrides">Per-chat rules</string>
+    <string name="HihigramRulesAddChat">Add a chat rule</string>
+    <string name="HihigramRulesNoOverrides">No chat overrides. All chats use the account default. Rules affect messages processed after a change; existing notifications are not recalled.</string>
+    <string name="HihigramRulesInheritAbout">Tap a chat to change its rule. Choose Inherit to remove its override and use the account default. Existing notifications are not recalled when you change a rule.</string>
+    <string name="HihigramRulesLimit">You can set rules for up to %1$d chats. Remove an override with Inherit before adding another.</string>
+    <string name="HihigramRulesUnknownChat">Chat %1$d</string>
+    <string name="HihigramRulesUnsupportedChat">Rules are for incoming messages in regular chats. Secret chats, Saved Messages and Telegram login/security service chats are not filtered.</string>
+    <string name="HihigramRuleInherit">Inherit</string>
+    <string name="HihigramRuleAll">All messages</string>
+    <string name="HihigramRuleMentions">Mentions only</string>
+    <string name="HihigramRuleKeywords">Keywords only</string>
+    <string name="HihigramRuleMentionsOrKeywords">Mentions or keywords</string>
+
+    <string name="HihigramKeywordsTitle">Keyword alerts</string>
+    <string name="HihigramKeywordsEnabled">Label keyword alerts for this account</string>
+    <string name="HihigramKeywordsAbout">Add a Keyword match label to eligible new message notifications. This uses the normal Telegram notification, not a separate reminder or an extra sound. It cannot override a muted chat, a notification rule or Android notification permissions.</string>
+    <string name="HihigramKeywordsEditor">Keywords and phrases</string>
+    <string name="HihigramKeywordsHint">One keyword or phrase per line</string>
+    <string name="HihigramKeywordsCount">%1$d phrases</string>
+    <string name="HihigramKeywordsLimits">Up to %1$d unique phrases, %2$d characters per phrase and %3$d input characters in total. Matching ignores case, trims and collapses whitespace, and uses literal substrings in message text or captions. Duplicate lines are removed when you save. Push previews without actual text cannot match.</string>
+    <string name="HihigramKeywordsInvalid">Use at most %1$d unique phrases with up to %2$d characters each, one phrase per line.</string>
+    <string name="HihigramKeywordsPrivacy">Stored only on this device, separately for each account and owner. Only recent incoming messages can receive a new label, never restored unread history, edits, your own or scheduled messages. Labels are hidden with notification content and on spoilers or secret media. No messages are sent and no alarms are scheduled.</string>
+    <string name="HihigramKeywordsUnsaved">Save changes to keyword alerts before leaving?</string>
+    <string name="HihigramKeywordNotification">Keyword match · %1$s</string>
+</resources>

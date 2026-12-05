@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramAutoReadTitle">Read all on open</string>
+    <string name="HihigramAutoReadAbout">Mark the remaining unread history as read only when you open an eligible chat. Unopened chats are not affected.</string>
+    <string name="HihigramAutoReadDefaultHeader">Default behavior</string>
+    <string name="HihigramAutoReadDefault">Read all in chats that inherit</string>
+    <string name="HihigramAutoReadDefaultAbout">Off by default. This switch applies only to Inherit chats; a Read all override can still opt a chat in while it is off. Disabling this extra full-history read never disables normal reading of visible messages.</string>
+    <string name="HihigramAutoReadRulesHeader">Per-chat overrides</string>
+    <string name="HihigramAutoReadChooseChat">Choose a chat</string>
+    <string name="HihigramAutoReadNoOverrides">No overrides. All chats inherit the default above. Choosing a chat opens an editor with Inherit selected; nothing changes until you save.</string>
+    <string name="HihigramAutoReadRulesAbout">Tap a chat to edit its rule. Inherit or Remove rule clears the override. Rules are stored separately for each account and signed-in user.</string>
+    <string name="HihigramAutoReadInherit">Inherit</string>
+    <string name="HihigramAutoReadNever">Never read all</string>
+    <string name="HihigramAutoReadReadAll">Read all on open</string>
+    <string name="HihigramAutoReadInheritOn">The default is on: read the remaining unread history when this chat opens.</string>
+    <string name="HihigramAutoReadInheritOff">The default is off: do not perform an extra full-history read.</string>
+    <string name="HihigramAutoReadNeverAbout">Disable only this extra full-history read. Visible messages can still be marked read normally.</string>
+    <string name="HihigramAutoReadReadAllAbout">Opt this chat in even when the default is off. Privacy settings still take priority.</string>
+    <string name="HihigramAutoReadEditorAbout">Applies the next time you open this chat, not while editing this rule. Normal reading of visible messages is unchanged.</string>
+    <string name="HihigramAutoReadRemoveRule">Remove rule</string>
+    <string name="HihigramAutoReadReset">Reset all overrides</string>
+    <string name="HihigramAutoReadResetConfirm">Remove every override for this signed-in account? All chats will inherit the current default. The default switch and Ayu privacy settings will not change.</string>
+    <string name="HihigramAutoReadPrivacy">Ghost mode and blocked read receipts, including per-chat Ayu blocks, always take priority over this extra read. Only a fully open foreground cloud chat is eligible. Secret chats, topics, forums, communities, previews and scheduled views are skipped. No messages are sent.</string>
+    <string name="HihigramAutoReadUnsupported">Choose a normal cloud chat that you have joined. Secret chats, topics, forums, communities and unavailable chats are not supported. Existing rules can still be removed or set to Inherit or Never read all.</string>
+    <string name="HihigramAutoReadAccountChanged">The account or signed-in user changed. Reopen this page from the active account to edit its rules. No changes were applied to another account.</string>
+    <string name="HihigramAutoReadUnknownChat">Chat %1$d</string>
+</resources>

@@ -14,8 +14,13 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.hihigram.HihigramNotificationRules;
+import org.telegram.ui.HihigramKeywordRemindersActivity;
+import org.telegram.ui.HihigramNotificationRulesActivity;
+import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.ActionBarLayout;
@@ -23,6 +28,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextSettingsCell;
+import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UndoView;
@@ -40,6 +46,8 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
+import xyz.nextalone.nagram.transfer.PerformanceMonitorActivity;
 
 @SuppressWarnings("unused")
 public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity {
@@ -84,7 +92,11 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     getString(R.string.BackAnimationSpring),
             }, null));
     private final AbstractConfigCell springAnimationCrossfadeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSpringAnimationCrossfade()));
-    private final AbstractConfigCell sendLockedCustomEmojiAsStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker(), getString(R.string.SendLockedCustomEmojiAsStickerInfo)));
+    private final AbstractConfigCell customEmojiSendModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getCustomEmojiSendMode(), new String[]{
+            getString(R.string.CustomEmojiSendModeOff),
+            getString(R.string.CustomEmojiSendModeSticker),
+            getString(R.string.CustomEmojiSendModeHihigramTag)
+    }, null));
     private final AbstractConfigCell unlimitedPinnedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedPinnedDialogs, getString(R.string.UnlimitedPinnedDialogsAbout)));
     private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, getString(R.string.UnlimitedFavoredStickersAbout)));
     private final AbstractConfigCell dividerGeneral = cellGroup.appendCell(new ConfigCellDivider());
@@ -142,6 +154,36 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell enablePanguOnSendingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnSending(), getString(R.string.PanguInfo)));
     private final AbstractConfigCell dividerPangu = cellGroup.appendCell(new ConfigCellDivider());
 
+    // Feature inspiration only: Mango source and artwork are not imported.
+    private final AbstractConfigCell headerHihigramExtras = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramExtras)));
+    private final AbstractConfigCell extrasAboutRow = cellGroup.appendCell(new ConfigCellCustom("HihigramExtrasAbout", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell autoReadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoRead(), getString(R.string.HihigramAutoReadDefaultAbout)));
+    private final AbstractConfigCell autoReadRulesRow = cellGroup.appendCell(new ConfigCellCustom("HihigramAutoReadRulesHeader", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
+    private final AbstractConfigCell confirmSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmSend()));
+    private final AbstractConfigCell confirmVoiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmVoice(), getString(R.string.HihigramConfirmVoiceAbout)));
+    private final AbstractConfigCell confirmBotCommandRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmBotCommand()));
+    private final AbstractConfigCell disableDoubleTapReactionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableDoubleTapReaction()));
+    private final AbstractConfigCell hideReactionListRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactionList(), getString(R.string.HihigramHideReactionListAbout)));
+    private final AbstractConfigCell hideReactionNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactionNotifications()));
+    private final AbstractConfigCell collapseKeyboardAfterSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseKeyboardAfterSend()));
+    private final AbstractConfigCell hideStickerTimeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideStickerTime()));
+    private final AbstractConfigCell hideProxyIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideProxyIcon()));
+    private final AbstractConfigCell disablePullDownSearchRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisablePullDownSearch(), getString(R.string.HihigramDisablePullDownSearchAbout)));
+    private final AbstractConfigCell collapseMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseMessageMenu(), getString(R.string.HihigramCompactMessageMenuAbout)));
+    private final AbstractConfigCell showOnlineBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowOnlineBadge(), getString(R.string.HihigramOnlineBadgeAbout)));
+    private final AbstractConfigCell keywordRemindersRow = cellGroup.appendCell(new ConfigCellCustom("HihigramKeywordReminders", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
+    private final AbstractConfigCell notificationRulesRow = cellGroup.appendCell(new ConfigCellCustom("HihigramNotificationRules", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
+    private final AbstractConfigCell downloadSpeedHudRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDownloadSpeedHud()));
+    private final AbstractConfigCell performanceMonitorRow = cellGroup.appendCell(new ConfigCellCustom("HihigramPerformanceMonitor", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
+    private final AbstractConfigCell largeFileGuardRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getLargeFileGuard(), getString(R.string.HihigramTransferThresholdInfo)));
+    private final AbstractConfigCell largeFileGuardThresholdRow = cellGroup.appendCell(new ConfigCellCustom("HihigramLargeFileGuardThresholdMb", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell skipLinksWhenTranslatingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSkipLinksWhenTranslating()));
+    private final AbstractConfigCell pinnedSearchChannelsRow = cellGroup.appendCell(new ConfigCellCustom("HihigramPinnedSearchChannels", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
+    private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellCustom("HihigramSecurityCheck", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
+    private final AbstractConfigCell scamWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScamWarning()));
+    private final AbstractConfigCell appearanceRow = cellGroup.appendCell(new ConfigCellCustom("HihigramAppearanceTitle", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
+    private final AbstractConfigCell dividerHihigramExtras = cellGroup.appendCell(new ConfigCellDivider());
+
     public NekoExperimentalSettingsActivity() {
         if (NaConfig.INSTANCE.getBackAnimationStyle().Int() != ActionBarLayout.BACK_ANIMATION_SPRING) {
             cellGroup.rows.remove(springAnimationCrossfadeRow);
@@ -193,6 +235,10 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NaConfig.INSTANCE.getHideStoriesFromHeader().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
+            } else if (key.equals(NaConfig.INSTANCE.getDisablePullDownSearch().getKey())) {
+                getNotificationCenter().postNotificationName(NotificationCenter.updateSearchSettings);
+            } else if (key.equals(NaConfig.INSTANCE.getShowOnlineBadge().getKey())) {
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
             }
         };
 
@@ -228,6 +274,24 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     AndroidUtilities.runOnUIThread(() -> AlertsCreator.processError(currentAccount, error, this, req));
                 }
             }));
+        } else if (position == cellGroup.rows.indexOf(autoReadRulesRow)) {
+            presentFragment(new HihigramAutoReadActivity(currentAccount));
+        } else if (position == cellGroup.rows.indexOf(keywordRemindersRow)) {
+            presentFragment(new HihigramKeywordRemindersActivity(currentAccount));
+        } else if (position == cellGroup.rows.indexOf(notificationRulesRow)) {
+            presentFragment(new HihigramNotificationRulesActivity(currentAccount));
+        } else if (position == cellGroup.rows.indexOf(performanceMonitorRow)) {
+            PerformanceMonitorActivity monitor = new PerformanceMonitorActivity();
+            monitor.setCurrentAccount(currentAccount);
+            presentFragment(monitor);
+        } else if (position == cellGroup.rows.indexOf(pinnedSearchChannelsRow)) {
+            presentFragment(new HihigramPinnedChannelsActivity(currentAccount));
+        } else if (position == cellGroup.rows.indexOf(securityCheckRow)) {
+            presentFragment(new HihigramSecurityActivity(currentAccount));
+        } else if (position == cellGroup.rows.indexOf(appearanceRow)) {
+            presentFragment(new HihigramAppearanceActivity(currentAccount));
+        } else if (position == cellGroup.rows.indexOf(largeFileGuardThresholdRow)) {
+            LargeDownloadGuard.showThresholdPicker(this, () -> listAdapter.notifyItemChanged(position));
         } else if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
             final int[] bitrates = {32, 64, 128, 192, 256, 320};
             String[] bitrateNames = new String[]{
@@ -327,6 +391,31 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     textCheckCell.setTextAndValueAndCheck(getString(R.string.SensitiveDisableFiltering), getString(R.string.SensitiveAbout), sensitiveEnabled, true, true);
                     textCheckCell.setEnabled(sensitiveCanChange, null);
                 }
+            } else if (holder.itemView instanceof TextInfoPrivacyCell infoCell) {
+                if (position == cellGroup.rows.indexOf(extrasAboutRow)) {
+                    infoCell.setText(getString(R.string.HihigramExtrasAbout));
+                }
+            } else if (holder.itemView instanceof TextDetailSettingsCell detailCell) {
+                detailCell.setMultilineDetail(true);
+                if (position == cellGroup.rows.indexOf(autoReadRulesRow)) {
+                    detailCell.setTextAndValue(getString(R.string.HihigramAutoReadRulesHeader), getString(R.string.HihigramAutoReadRulesAbout), true);
+                } else if (position == cellGroup.rows.indexOf(keywordRemindersRow)) {
+                    boolean enabled = HihigramNotificationRules.forAccount(currentAccount).keywords().isEnabled();
+                    detailCell.setTextAndValue(getString(R.string.HihigramKeywordReminders),
+                            getString(enabled ? R.string.HihigramExtrasEnabledEdit : R.string.HihigramExtrasDisabledEdit), true);
+                } else if (position == cellGroup.rows.indexOf(notificationRulesRow)) {
+                    boolean enabled = HihigramNotificationRules.forAccount(currentAccount).isEnabled();
+                    detailCell.setTextAndValue(getString(R.string.HihigramNotificationRules),
+                            getString(enabled ? R.string.HihigramExtrasEnabledEdit : R.string.HihigramExtrasDisabledEdit), true);
+                } else if (position == cellGroup.rows.indexOf(performanceMonitorRow)) {
+                    detailCell.setTextAndValue(getString(R.string.HihigramPerformanceMonitor), getString(R.string.HihigramExtrasPerformanceAbout), true);
+                } else if (position == cellGroup.rows.indexOf(pinnedSearchChannelsRow)) {
+                    detailCell.setTextAndValue(getString(R.string.HihigramPinnedSearchChannels), getString(R.string.HihigramExtrasPinnedAbout), true);
+                } else if (position == cellGroup.rows.indexOf(securityCheckRow)) {
+                    detailCell.setTextAndValue(getString(R.string.HihigramSecurityCheck), getString(R.string.HihigramExtrasSecurityAbout), true);
+                } else if (position == cellGroup.rows.indexOf(appearanceRow)) {
+                    detailCell.setTextAndValue(getString(R.string.HihigramAppearanceTitle), getString(R.string.HihigramExtrasAppearanceAbout), false);
+                }
             } else if (holder.itemView instanceof TextSettingsCell textSettingsCell) {
                 textSettingsCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
                 if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
@@ -334,6 +423,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     if (NekoConfig.customAudioBitrate.Int() == 32)
                         value += " (" + getString(R.string.Default) + ")";
                     textSettingsCell.setTextAndValue(getString(R.string.customGroupVoipAudioBitrate), value, true);
+                } else if (position == cellGroup.rows.indexOf(largeFileGuardThresholdRow)) {
+                    textSettingsCell.setTextAndValue(getString(R.string.HihigramLargeFileGuardThresholdMb),
+                            LargeDownloadGuard.getThresholdLabel(), true);
                 }
             }
         }

@@ -283,6 +283,7 @@ import tw.nekomimi.nekogram.ui.icons.BaseIconPacks;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.BookmarksHelper;
+import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
 
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.utils.chats.WidePosts;
@@ -15527,7 +15528,60 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    private void runManualDocumentDownload(TLRPC.Document document, int cacheType, Runnable action) {
+        if (!NaConfig.INSTANCE.getLargeFileGuard().Bool() || document == null) {
+            action.run();
+            return;
+        }
+        final MessageObject message = currentMessageObject;
+        final int account = currentAccount;
+        final int messageId = message.getId();
+        final long dialogId = message.getDialogId();
+        final long documentId = document.id;
+        final int documentDc = document.dc_id;
+        final TLRPC.Document boundDocument = documentAttach;
+        final TLRPC.Document messageDocument = message.getDocument();
+        final int attachType = documentAttachType;
+        final int messageType = message.type;
+        final boolean roundVideo = isRoundVideo;
+        final boolean transcriptionOpen = message.isVoiceTranscriptionOpen();
+        final boolean mediaExists = message.mediaExists;
+        final boolean encrypted = message.shouldEncryptPhotoOrVideo();
+        final boolean secretMedia = message.isSecretMedia();
+        final int mainState = buttonState;
+        final int miniState = miniButtonState;
+        final boolean videoButton = drawVideoImageButton;
+        final ChatMessageCellDelegate actionDelegate = delegate;
+        LargeDownloadGuard.runManualDownload(null, account, document, message, cacheType, () -> {
+            // The foreground fragment can survive while this cell is rebound or its action changes.
+            if (!isAttachedToWindow() || currentAccount != account || message.currentAccount != account
+                    || currentMessageObject != message || getMessageObject() != message
+                    || message.getId() != messageId || message.getDialogId() != dialogId
+                    || documentAttach != boundDocument || message.getDocument() != messageDocument
+                    || document.id != documentId || document.dc_id != documentDc
+                    || documentAttachType != attachType || message.type != messageType || isRoundVideo != roundVideo
+                    || message.isVoiceTranscriptionOpen() != transcriptionOpen || message.mediaExists != mediaExists
+                    || message.shouldEncryptPhotoOrVideo() != encrypted || message.isSecretMedia() != secretMedia
+                    || buttonState != mainState || miniButtonState != miniState
+                    || drawVideoImageButton != videoButton || delegate != actionDelegate) {
+                return;
+            }
+            action.run();
+        });
+    }
+
     void didPressMiniButton(boolean animated) {
+        if (miniButtonState == 0 && (documentAttachType == DOCUMENT_ATTACH_TYPE_AUDIO
+                || documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC || documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO
+                || documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND)) {
+            runManualDocumentDownload(documentAttach, currentMessageObject.shouldEncryptPhotoOrVideo() ? 2 : 0,
+                    () -> performMiniButtonAction(animated));
+        } else {
+            performMiniButtonAction(animated);
+        }
+    }
+
+    private void performMiniButtonAction(boolean animated) {
         if (miniButtonState == 0) {
             miniButtonState = 1;
             radialProgress.setProgress(0, false);
@@ -15563,6 +15617,39 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             delegate.didPressRevealSensitiveContent(this);
             return;
         }
+        final boolean audio = documentAttachType == DOCUMENT_ATTACH_TYPE_AUDIO || documentAttachType == DOCUMENT_ATTACH_TYPE_MUSIC;
+        if (buttonState == 0 && (!drawVideoImageButton || video) && !audio
+                && !(documentAttachType == DOCUMENT_ATTACH_TYPE_ROUND && currentMessageObject.isVoiceTranscriptionOpen() && currentMessageObject.mediaExists)
+                && currentMessageObject.type != MessageObject.TYPE_PHOTO && currentMessageObject.type != MessageObject.TYPE_EXTENDED_MEDIA_PREVIEW) {
+            TLRPC.Document document = null;
+            int cacheType = 0;
+            if (currentMessageObject.type == MessageObject.TYPE_GIF || currentMessageObject.type == MessageObject.TYPE_FILE) {
+                document = documentAttach;
+            } else if (isRoundVideo) {
+                document = currentMessageObject.getDocument();
+                cacheType = currentMessageObject.isSecretMedia() ? (currentMessageObject.shouldEncryptPhotoOrVideo() ? 2 : 1) : 0;
+            } else if (documentAttachType == DOCUMENT_ATTACH_TYPE_VIDEO) {
+                document = documentAttach;
+                cacheType = currentMessageObject.shouldEncryptPhotoOrVideo() ? 2 : 0;
+            } else if (currentMessageObject.type == MessageObject.TYPE_TEXT) {
+                if (documentAttachType == DOCUMENT_ATTACH_TYPE_GIF) {
+                    document = documentAttach;
+                    cacheType = currentMessageObject.shouldEncryptPhotoOrVideo() ? 2 : 0;
+                } else if (documentAttachType == DOCUMENT_ATTACH_TYPE_DOCUMENT || documentAttachType == DOCUMENT_ATTACH_TYPE_WALLPAPER) {
+                    document = documentAttach;
+                    cacheType = documentAttachType == DOCUMENT_ATTACH_TYPE_WALLPAPER ? 1 : 0;
+                }
+            }
+            runManualDocumentDownload(document, cacheType, () -> performButtonAction(animated, video));
+        } else if (buttonState == 2 && audio) {
+            runManualDocumentDownload(documentAttach, 0, () -> performButtonAction(animated, video));
+        } else {
+            // Play/stream, pause, cancel and cached-media actions are not download confirmations.
+            performButtonAction(animated, video);
+        }
+    }
+
+    private void performButtonAction(boolean animated, boolean video) {
         if (currentMessageObject != null && !currentMessageObject.isAnyKindOfSticker()) {
             currentMessageObject.putInDownloadsStore = true;
         }
@@ -22348,6 +22435,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawTime(Canvas canvas, float alpha, boolean fromParent) {
+        if (NaConfig.INSTANCE.getHideStickerTime().Bool() && currentMessageObject != null && currentMessageObject.isAnyKindOfSticker()) {
+            return;
+        }
         if (!drawFromPinchToZoom && delegate != null && delegate.getPinchToZoomHelper() != null && delegate.getPinchToZoomHelper().isInOverlayModeFor(this) && shouldDrawTimeOnMedia()) {
             return;
         }

@@ -53,6 +53,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.CopyUtilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -68,8 +69,10 @@ import java.util.Locale;
 
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
 import tw.nekomimi.nekogram.llm.LlmConfig;
+import tw.nekomimi.nekogram.translate.InputTranslationSnapshot;
 import tw.nekomimi.nekogram.translate.Translator;
 import tw.nekomimi.nekogram.utils.AlertUtil;
+import xyz.nextalone.nagram.NaConfig;
 
 public class EditTextCaption extends EditTextBoldCursor implements FloatingToolbar.StyleDelegate {
 
@@ -93,6 +96,32 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
     private int themedQuoteColor;
     private AlertDialog creationLinkDialog;
     public boolean adaptiveCreateLinkDialog;
+
+    private long translationTextRevision;
+    private long translationSelectionRevision;
+    private SelectedTranslation selectedTranslation;
+
+    // Unlike registered TextWatchers, these callbacks still run while draft loading suppresses
+    // watchers. Editing and then undoing, or detaching/reusing an editor, must invalidate a request.
+    @Override
+    protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
+        translationTextRevision++;
+        super.onTextChanged(text, start, lengthBefore, lengthAfter);
+    }
+
+    @Override
+    protected void onSelectionChanged(int selStart, int selEnd) {
+        translationSelectionRevision++;
+        super.onSelectionChanged(selStart, selEnd);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (selectedTranslation != null) {
+            selectedTranslation.cancel();
+        }
+        super.onDetachedFromWindow();
+    }
 
     public interface EditTextCaptionDelegate {
         void onSpansChanged();
@@ -144,6 +173,9 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
     }
 
     public void setDelegate(EditTextCaptionDelegate editTextCaptionDelegate) {
+        if (delegate != editTextCaptionDelegate && selectedTranslation != null) {
+            selectedTranslation.cancel();
+        }
         delegate = editTextCaptionDelegate;
     }
 
@@ -389,48 +421,197 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
     }
 
     public void makeSelectedTranslate() {
+        Locale toLocale = Translator.getInputTranslateLangLocaleForChat(ChatsHelper.getChatId());
+        int provider = LlmConfig.isLLMTranslatorAvailable() ? Translator.providerLLMTranslator : 0;
+        makeSelectedTranslate(toLocale, null, provider);
+    }
+
+    /** Shared manual-input entry point; a caller can supply its target/provider and redacted context. */
+    public void makeSelectedTranslate(Locale toLocale, String context, int provider) {
+        if (selectedTranslation != null) {
+            selectedTranslation.cancel();
+        }
         Editable editable = getText();
-        if (editable == null || TextUtils.isEmpty(editable)) {
+        if (TextUtils.isEmpty(editable) || !isAttachedToWindow() || !isEnabled()) {
             return;
         }
 
-        Locale toLocale = Translator.getInputTranslateLangLocaleForChat(ChatsHelper.getChatId());
-
-        int selectionStart = getSelectionStart();
-        int selectionEnd = getSelectionEnd();
-        if (selectionStart < 0 || selectionEnd < 0) {
-            selectionStart = selectionEnd = 0;
+        final int selectedStart;
+        final int selectedEnd;
+        if (selectionStart >= 0 && selectionEnd >= 0) {
+            selectedStart = selectionStart;
+            selectedEnd = selectionEnd;
+            selectionStart = selectionEnd = -1;
+        } else {
+            selectedStart = getSelectionStart();
+            selectedEnd = getSelectionEnd();
         }
-        final int start = Math.min(selectionStart, selectionEnd);
-        final int end = Math.min(editable.length(), Math.max(selectionStart, selectionEnd));
-        final String query = (start == end ? editable : editable.subSequence(start, end)).toString();
+        int left = Math.max(0, Math.min(editable.length(), Math.min(selectedStart, selectedEnd)));
+        int right = Math.max(left, Math.min(editable.length(), Math.max(selectedStart, selectedEnd)));
+        if (selectedStart < 0 || selectedEnd < 0 || left == right) {
+            // No selection retains the existing translate-the-entire-draft behavior, but uses the
+            // captured length rather than the length of whatever draft exists when a result arrives.
+            left = 0;
+            right = editable.length();
+        }
 
-        int provider = LlmConfig.isLLMTranslatorAvailable() ? Translator.providerLLMTranslator : 0;
-
-        Translator.translate(toLocale, query, provider, new Translator.Companion.TranslateCallBack() {
-            AlertDialog status = AlertUtil.showProgress(getContext());
-
-            {
-                status.show();
+        try {
+            // Expand against the full rich draft BEFORE slicing (e.g. a partial linked label/URL).
+            int[] range = Translator.getInputTranslationRange(editable, left, right);
+            InputTranslationSnapshot snapshot = Translator.snapshotInputTranslation(editable);
+            selectedTranslation = new SelectedTranslation(editable, snapshot, range[0], range[1], toLocale, context);
+            SelectedTranslation request = selectedTranslation;
+            // Let the selection toolbar finish before showing a modal progress dialog. Its known
+            // selection collapse is accounted for in overrideCallback; user moves still invalidate it.
+            if (!post(() -> request.start(provider))) {
+                request.cancel();
             }
+        } catch (Exception e) {
+            FileLog.e(e);
+            AlertUtil.showSimpleAlert(getContext(), e);
+        }
+    }
 
-            @Override
-            public void onSuccess(@NotNull String translation) {
-                status.dismiss();
-                if (start == end) replaceTextInternal(0, getText().length(), translation);
-                else replaceTextInternal(start, end, translation);
+    private final class SelectedTranslation {
+        private final Editable editable;
+        private final InputTranslationSnapshot snapshot;
+        private final int start;
+        private final int end;
+        private final CharSequence query;
+        private final Locale toLocale;
+        private final String context;
+        private final long textRevision = translationTextRevision;
+        private final long chatId = ChatsHelper.getChatId();
+        private final EditTextCaptionDelegate requestDelegate = delegate;
+        private final long delegateChatId = requestDelegate != null ? requestDelegate.getCurrentChat() : 0;
+        private final int account = UserConfig.selectedAccount;
+        private final boolean skipLinks = NaConfig.INSTANCE.getSkipLinksWhenTranslating().Bool();
+        private long selectionRevision;
+        private int selectionFrom;
+        private int selectionTo;
+        private int attempt;
+        private boolean cancelled;
+        private AlertDialog status;
+
+        SelectedTranslation(Editable editable, InputTranslationSnapshot snapshot, int start, int end,
+                            Locale toLocale, String context) {
+            this.editable = editable;
+            this.snapshot = snapshot;
+            this.start = start;
+            this.end = end;
+            query = snapshot.getText().subSequence(start, end);
+            this.toLocale = toLocale;
+            this.context = context;
+            captureSelection();
+        }
+
+        private void captureSelection() {
+            selectionRevision = translationSelectionRevision;
+            selectionFrom = getSelectionStart();
+            selectionTo = getSelectionEnd();
+        }
+
+        private boolean draftIsCurrent() {
+            Activity activity = AndroidUtilities.findActivity(getContext());
+            return !cancelled && selectedTranslation == this && isAttachedToWindow() && isEnabled()
+                && (activity == null || !activity.isFinishing() && !activity.isDestroyed())
+                && getText() == editable && translationTextRevision == textRevision
+                && UserConfig.selectedAccount == account && ChatsHelper.getChatId() == chatId
+                && delegate == requestDelegate
+                && (delegate != null ? delegate.getCurrentChat() : 0) == delegateChatId
+                && EditTextCaption.this.selectionStart < 0 && EditTextCaption.this.selectionEnd < 0
+                && NaConfig.INSTANCE.getSkipLinksWhenTranslating().Bool() == skipLinks
+                && snapshot.matches(editable);
+        }
+
+        private boolean isCurrent() {
+            return draftIsCurrent() && translationSelectionRevision == selectionRevision
+                && getSelectionStart() == selectionFrom && getSelectionEnd() == selectionTo;
+        }
+
+        private void dismissStatus() {
+            if (status != null) {
+                AlertDialog dialog = status;
+                status = null;
+                dialog.dismiss();
             }
+        }
 
-            @Override
-            public void onFailed(boolean unsupported, @NotNull String message) {
-                status.dismiss();
-                AlertUtil.showTransFailedDialog(getContext(), unsupported, message, () -> {
-                    status = AlertUtil.showProgress(getContext());
+        private void cancel() {
+            cancelled = true;
+            attempt++;
+            if (selectedTranslation == this) {
+                selectedTranslation = null;
+            }
+            dismissStatus();
+        }
+
+        private void insertTranslation(CharSequence translation) {
+            boolean watchersSuppressed = isTextWatchersSuppressed();
+            try {
+                // In particular, EnterView must not interpret a translated trailing LF as Enter.
+                // Also prevent its emoji pass from deleting the rich spans we are restoring.
+                setTextWatchersSuppressed(true, false);
+                replaceTextInternal(start, end, translation);
+                invalidateQuotes(true);
+                invalidateSpoilers();
+            } finally {
+                // A balanced whole-draft change (before == count) updates the host without
+                // representing a newly typed newline or rerunning its destructive emoji pass.
+                setTextWatchersSuppressed(watchersSuppressed, !watchersSuppressed);
+            }
+            notifySpansChanged();
+        }
+
+        private void start(int provider) {
+            // Recheck on both initial launch and retry/provider-change. Never translate a new draft
+            // under an old retry dialog, and never resnapshot a query from a mutated Editable.
+            if (!isCurrent()) {
+                cancel();
+                return;
+            }
+            final int currentAttempt = ++attempt;
+            status = AlertUtil.showProgress(getContext());
+            status.setOnCancelListener(dialog -> cancel());
+            status.show();
+            Translator.translateInput(toLocale, query, context, provider, new Translator.Companion.TranslateInputCallBack() {
+                @Override
+                public void onSuccess(@NotNull CharSequence translation) {
+                    if (attempt != currentAttempt) {
+                        return;
+                    }
+                    dismissStatus();
+                    if (!isCurrent()) {
+                        cancel();
+                        return;
+                    }
+                    cancel();
+                    // Do not flatten the result: the returned link/formatting spans are the payload.
+                    insertTranslation(translation);
+                }
+
+                @Override
+                public void onFailed(boolean unsupported, @NotNull String message) {
+                    if (attempt != currentAttempt) {
+                        return;
+                    }
+                    dismissStatus();
+                    if (!isCurrent()) {
+                        cancel();
+                        return;
+                    }
+                    status = AlertUtil.createTransFailedDialog(getContext(), unsupported, message, () -> {
+                        if (attempt == currentAttempt) {
+                            dismissStatus();
+                            // 0 re-resolves the provider chosen in the failure dialog, as before.
+                            start(0);
+                        }
+                    });
+                    status.setOnCancelListener(dialog -> cancel());
                     status.show();
-                    Translator.translate(toLocale, query, 0, this);
-                });
-            }
-        });
+                }
+            });
+        }
     }
 
     public void makeSelectedMention() {
@@ -860,6 +1041,9 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
     }
 
     public void setSelectionOverride(int start, int end) {
+        if (selectionStart != start || selectionEnd != end) {
+            translationSelectionRevision++;
+        }
         selectionStart = start;
         selectionEnd = end;
     }
@@ -1062,7 +1246,14 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
             @Override
             public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
                 if (performMenuAction(item.getItemId())) {
+                    SelectedTranslation request = item.getItemId() == R.id.menu_translate ? selectedTranslation : null;
+                    boolean current = request != null && request.isCurrent();
                     mode.finish();
+                    if (current && selectedTranslation == request) {
+                        // Finishing Android's selection ActionMode can collapse its selection. That
+                        // is not a user edit; all later selection moves still invalidate the request.
+                        request.captureSelection();
+                    }
                     return true;
                 }
                 try {

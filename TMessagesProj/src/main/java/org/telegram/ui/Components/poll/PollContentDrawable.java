@@ -41,6 +41,7 @@ import java.util.Locale;
 
 import me.vkryl.android.AnimatorUtils;
 import me.vkryl.android.animator.BoolAnimator;
+import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
 
 public class PollContentDrawable extends Drawable implements DownloadController.FileDownloadProgressListener, SeekBar.SeekBarDelegate {
     private final BoolAnimator animatorIsPlaying;
@@ -66,6 +67,7 @@ public class PollContentDrawable extends Drawable implements DownloadController.
     private ClipRoundedDrawable locationLoadingThumb;
     private Drawable redLocationIcon;
     private FileState fileState;
+    private int mediaBindingGeneration;
 
     public PollContentDrawable(int currentAccount, ViewGroup parent, Theme.ResourcesProvider resourcesProvider, boolean isExplanation) {
         this.imageReceiver = new ImageReceiver(parent);
@@ -113,7 +115,24 @@ public class PollContentDrawable extends Drawable implements DownloadController.
                     if (fileState.isLoading()) {
                         fileState.downloadCancel();
                     } else if (!fileState.isExists()) {
-                        fileState.downloadStart();
+                        final FileState requestedState = fileState;
+                        final MessageObject requestedMessage = messageObject;
+                        final TLRPC.MessageMedia requestedMedia = media;
+                        final int requestedBinding = mediaBindingGeneration;
+                        LargeDownloadGuard.runManualDownload(null, currentAccount, requestedState.document,
+                                requestedState.messageObject, 0, () -> {
+                                    if (mediaBindingGeneration != requestedBinding || fileState != requestedState
+                                            || messageObject != requestedMessage || media != requestedMedia
+                                            || requestedMedia == null || requestedMedia.document != requestedState.document
+                                            || !parent.isAttachedToWindow() || !parent.isShown()) {
+                                        return;
+                                    }
+                                    requestedState.checkState();
+                                    if (!requestedState.isExists() && !requestedState.isLoading()) {
+                                        requestedState.downloadStart();
+                                    }
+                                    checkFileState();
+                                });
                     }
                     checkFileState();
                 }
@@ -144,6 +163,7 @@ public class PollContentDrawable extends Drawable implements DownloadController.
     }
 
     public void setMedia(MessageObject messageObject, TLRPC.MessageMedia media, Object parentObject, int targetWidth, String attachPath, boolean animated) {
+        mediaBindingGeneration++;
         final String attachFileNameOld = attachFileName;
 
         this.mediaWidth = 0;

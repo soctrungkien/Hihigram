@@ -7719,10 +7719,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         }
                         AndroidUtilities.openDocument(message, profileActivity.getParentActivity(), profileActivity, com.exteragram.messenger.plugins.IntentsController.PLACE_SHARED_MEDIA_LAYOUT);
                     } else if (!cell.isLoading()) {
-                        MessageObject messageObject = cell.getMessage();
-                        messageObject.putInDownloadsStore = true;
-                        profileActivity.getFileLoader().loadFile(document, messageObject, FileLoader.PRIORITY_LOW, 0);
-                        cell.updateFileExistIcon(true);
+                        cell.downloadDocument(profileActivity, profileActivity.getCurrentAccount(), document, FileLoader.PRIORITY_LOW, 0);
                     } else {
                         profileActivity.getFileLoader().cancelLoadFile(document);
                         cell.updateFileExistIcon(true);

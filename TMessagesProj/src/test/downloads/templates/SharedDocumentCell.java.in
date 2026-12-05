@@ -1,0 +1,22 @@
+package org.telegram.ui.Cells;
+
+import android.view.View;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.messenger.*;
+import org.telegram.ui.ActionBar.BaseFragment;
+import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
+
+// JVM-only row shell. Binding/observer behavior is not reproduced here.
+public class SharedDocumentCell extends View {
+    int currentAccount, updates;
+    MessageObject message;
+    boolean loaded, loading;
+
+    void updateFileExistIcon(boolean animated) {
+        updates++;
+        loading = FileLoader.getInstance(currentAccount).loading;
+    }
+
+/*__PRODUCTION_METHODS__*/
+}

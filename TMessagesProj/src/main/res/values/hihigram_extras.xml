@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramConfirmSendMessage">Send this message? Cancel keeps your draft.</string>
+    <string name="HihigramConfirmVoiceMessage">Send this recording? Cancel keeps it available to preview or delete.</string>
+    <string name="HihigramConfirmVoiceAbout">Review voice and round-video recordings before sending, then confirm the send action.</string>
+    <string name="HihigramDisablePullDownSearchAbout">Use the search button instead. Pulling down will no longer reveal the home search field.</string>
+    <string name="HihigramHideReactionListAbout">Hide the list of people who reacted. Reaction buttons and Saved Messages tags still work.</string>
+    <string name="HihigramCompactMessageMenuAbout">Use smaller message-menu rows and text without removing actions. Screen readers keep the normal layout.</string>
+    <string name="HihigramOnlineBadgeAbout">Show status dots in the chat list using only the online information Telegram makes available.</string>
+    <string name="HihigramExtrasAbout">Local tools inspired by Mango. No auto-join, mass sending or automatic messages. Each safeguard can be turned off here.</string>
+</resources>

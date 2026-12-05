@@ -17,6 +17,7 @@ import android.text.Spanned;
 import android.text.TextUtils;
 import android.util.Pair;
 import android.util.TypedValue;
+import android.view.GestureDetector;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -43,7 +44,6 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
-import org.telegram.messenger.R;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
@@ -51,6 +51,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.DialogCell;
@@ -59,6 +60,7 @@ import org.telegram.ui.Cells.HashtagSearchCell;
 import org.telegram.ui.Cells.HintDialogCell;
 import org.telegram.ui.Cells.ProfileSearchCell;
 import org.telegram.ui.Cells.TextCell;
+import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Cells.TopicSearchCell;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ColoredImageSpan;
@@ -79,6 +81,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.concurrent.ConcurrentHashMap;
 
+import tw.nekomimi.nekogram.helpers.HihigramPinnedChannels;
+import tw.nekomimi.nekogram.settings.HihigramPinnedChannelsActivity;
+import xyz.nextalone.nagram.NaConfig;
+
 public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     public final static int VIEW_TYPE_PROFILE_CELL = 0;
@@ -92,6 +98,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     public final static int VIEW_TYPE_INVITE_CONTACT_CELL = 8;
     public final static int VIEW_TYPE_PUBLIC_POST = 9;
     public final static int VIEW_TYPE_EMPTY_RESULT = 10;
+    private static final int VIEW_TYPE_PINNED_CHANNEL = 11;
 
     public static enum Filter {
         All(0, R.string.SearchMessagesFilterAll, R.string.SearchMessagesFilterAllFrom),
@@ -169,7 +176,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     private final DialogsActivity dialogsActivity;
     private final Theme.ResourcesProvider resourcesProvider;
 
-    private int currentAccount = UserConfig.selectedAccount;
+    private final int currentAccount;
+    private final ArrayList<TLRPC.Chat> pinnedSearchChannels = new ArrayList<>();
 
     private ArrayList<RecentSearchObject> recentSearchObjects = new ArrayList<>();
     private final ArrayList<RecentSearchObject> filteredRecentSearchObjects = new ArrayList<>();
@@ -286,6 +294,9 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     private boolean filter(Object obj) {
+        if (dialogsType == DialogsActivity.DIALOGS_TYPE_CHANNELS_ONLY) {
+            return obj instanceof TLRPC.Chat && HihigramPinnedChannels.isChannel((TLRPC.Chat) obj);
+        }
         if (dialogsType != DialogsActivity.DIALOGS_TYPE_START_ATTACH_BOT) {
             return true;
         }
@@ -312,7 +323,8 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         this.itemAnimator = itemAnimator;
         this.dialogsActivity = dialogsActivity;
         this.resourcesProvider = resourcesProvider;
-        searchAdapterHelper = new SearchAdapterHelper(false) {
+        currentAccount = dialogsActivity.getCurrentAccount();
+        searchAdapterHelper = new SearchAdapterHelper(false, currentAccount) {
             @Override
             protected boolean filter(TLObject obj) {
                 return DialogsSearchAdapter.this.filter(obj);
@@ -361,7 +373,78 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
         dialogsType = type;
         selfUserId = UserConfig.getInstance(currentAccount).getClientUserId();
         loadRecentSearch();
+        refreshPinnedChannels();
+        HihigramPinnedChannels.loadChannels(currentAccount, this::notifyDataSetChanged);
         MediaDataController.getInstance(currentAccount).loadHints(true);
+    }
+
+    @Override
+    public void notifyDataSetChanged() {
+        // SearchViewPager calls this on resume, including after the pin manager closes.
+        refreshPinnedChannels();
+        filterRecent(lastSearchText != null ? lastSearchText.trim() : null);
+        super.notifyDataSetChanged();
+    }
+
+    private boolean pinnedChannelsAvailable() {
+        return NaConfig.INSTANCE.getPinnedSearchChannels().Bool()
+                && UserConfig.getInstance(currentAccount).isClientActivated()
+                && UserConfig.getInstance(currentAccount).getClientUserId() == selfUserId
+                && dialogsActivity.getCurrentAccount() == currentAccount && !dialogsActivity.isFinished
+                && needMessagesSearch != 2 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT
+                && dialogsActivity.isMainDialogList() && !dialogsActivity.isCommunity()
+                && (dialogsActivity.getArguments() == null || !dialogsActivity.getArguments().getBoolean("onlySelect", false))
+                && (delegate == null || delegate.getSearchForumDialogId() == 0)
+                && (filterDialogIds == null || filterDialogIds.isEmpty());
+    }
+
+    private void refreshPinnedChannels() {
+        pinnedSearchChannels.clear();
+        if (pinnedChannelsAvailable()) {
+            pinnedSearchChannels.addAll(HihigramPinnedChannels.getCachedChannels(currentAccount));
+        }
+    }
+
+    private int getPinnedItemsCount() {
+        // Pins are empty-search shortcuts, not unrelated results injected into a typed query.
+        return !searchWas && TextUtils.isEmpty(lastSearchText == null ? null : lastSearchText.trim())
+                && pinnedChannelsAvailable() && !pinnedSearchChannels.isEmpty() ? pinnedSearchChannels.size() + 1 : 0;
+    }
+
+    private boolean isPinnedSearchChannel(long dialogId) {
+        if (getPinnedItemsCount() == 0) {
+            return false;
+        }
+        for (TLRPC.Chat chat : pinnedSearchChannels) {
+            if (dialogId == -chat.id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void openPinnedChannels() {
+        if (pinnedChannelsAvailable()) {
+            dialogsActivity.presentFragment(new HihigramPinnedChannelsActivity(currentAccount));
+        }
+    }
+
+    private void confirmRemovePinnedChannel(long dialogId) {
+        if (!isPinnedSearchChannel(dialogId) || dialogsActivity.getParentActivity() == null) {
+            return;
+        }
+        final long owner = UserConfig.getInstance(currentAccount).getClientUserId();
+        dialogsActivity.showDialog(new AlertDialog.Builder(dialogsActivity.getParentActivity(), resourcesProvider)
+                .setTitle(LocaleController.getString(R.string.HihigramPinnedChannelsRemove))
+                .setMessage(LocaleController.getString(R.string.HihigramPinnedChannelsRemoveMessage))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(R.string.HihigramPinnedChannelsRemove), (dialog, which) -> {
+                    if (UserConfig.getInstance(currentAccount).isClientActivated()
+                            && UserConfig.getInstance(currentAccount).getClientUserId() == owner) {
+                        HihigramPinnedChannels.remove(currentAccount, -dialogId);
+                        notifyDataSetChanged();
+                    }
+                }).create());
     }
 
     public RecyclerListView getInnerListView() {
@@ -925,6 +1008,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     }
 
     public void removeRecentSearch(long did) {
+        // Pins live in their own preferences; deleting a history entry must never unpin it.
         RecentSearchObject object = recentSearchObjectsById.get(did);
         if (object == null) {
             return;
@@ -1013,6 +1097,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             for (int i = 0; i < result.size(); ++i) {
                 if (!filter(result.get(i))) {
                     result.remove(i);
+                    names.remove(i);
                     i--;
                 }
             }
@@ -1349,7 +1434,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     public int getRecentItemsCount() {
         ArrayList<RecentSearchObject> recent = searchWas ? filtered2RecentSearchObjects : filteredRecentSearchObjects;
-        return (!recent.isEmpty() ? recent.size() + 1 : 0) + (hasHints() ? 1 : 0);
+        return getPinnedItemsCount() + (!recent.isEmpty() ? recent.size() + 1 : 0) + (hasHints() ? 1 : 0);
     }
 
     public int getRecentResultsCount() {
@@ -1445,7 +1530,15 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             }
         }
         if (isRecentSearchDisplayed()) {
-            int offset = (hasHints() ? 1 : 0);
+            int offset = hasHints() ? 1 : 0;
+            int pinnedCount = getPinnedItemsCount();
+            if (i >= 0 && i < offset) {
+                return null;
+            }
+            if (pinnedCount > 0 && i >= offset && i < offset + pinnedCount) {
+                return i == offset ? null : pinnedSearchChannels.get(i - offset - 1);
+            }
+            offset += pinnedCount;
             ArrayList<RecentSearchObject> recent = searchWas ? filtered2RecentSearchObjects : filteredRecentSearchObjects;
             if (i > offset && i - 1 - offset < recent.size()) {
                 TLObject object = recent.get(i - 1 - offset).object;
@@ -1545,13 +1638,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             i -= 1 + publicPosts.size();
         }
         if (isRecentSearchDisplayed()) {
-            int offset = (hasHints() ? 1 : 0);
-            ArrayList<RecentSearchObject> recent = searchWas ? filtered2RecentSearchObjects : filteredRecentSearchObjects;
-            if (i > offset && i - 1 - offset < recent.size()) {
+            if (i >= 0 && i < getRecentItemsCount()) {
                 return false;
-            } else {
-                i -= getRecentItemsCount();
             }
+            i -= getRecentItemsCount();
         }
         ArrayList<TLObject> globalSearch = searchAdapterHelper.getGlobalSearch();
         ArrayList<TLObject> localServerSearch = searchAdapterHelper.getLocalServerSearch();
@@ -1623,10 +1713,118 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     private EmptyLayout messagesEmptyLayout;
 
+    private class PinnedChannelCell extends TextDetailSettingsCell {
+        private long pressedChatId;
+        private final GestureDetector gestures;
+
+        PinnedChannelCell(Context context) {
+            super(context);
+            setFocusable(true);
+            setOnClickListener(v -> {
+                TLRPC.Chat chat = getChannel();
+                if (chat != null) {
+                    RecyclerListView list = (RecyclerListView) getParent();
+                    list.clickItem(this, list.getChildAdapterPosition(this));
+                }
+            });
+            setOnLongClickListener(v -> {
+                TLRPC.Chat chat = getChannel();
+                if (chat != null) {
+                    confirmRemovePinnedChannel(-chat.id);
+                }
+                return true;
+            });
+            gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+                @Override
+                public boolean onDown(MotionEvent event) {
+                    TLRPC.Chat chat = getChannel();
+                    pressedChatId = chat != null ? chat.id : 0;
+                    drawableHotspotChanged(event.getX(), event.getY());
+                    setPressed(pressedChatId != 0);
+                    return true;
+                }
+
+                @Override
+                public boolean onSingleTapUp(MotionEvent event) {
+                    if (isSameChannel()) {
+                        performClick();
+                    }
+                    return true;
+                }
+
+                @Override
+                public void onLongPress(MotionEvent event) {
+                    if (isSameChannel()) {
+                        setPressed(false);
+                        performLongClick();
+                    }
+                }
+
+                @Override
+                public boolean onScroll(MotionEvent first, MotionEvent current, float distanceX, float distanceY) {
+                    setPressed(false);
+                    return false;
+                }
+            });
+        }
+
+        private TLRPC.Chat getChannel() {
+            if (!isEnabled() || !(getParent() instanceof RecyclerListView)) {
+                return null;
+            }
+            int position = ((RecyclerListView) getParent()).getChildAdapterPosition(this);
+            if (position == RecyclerView.NO_POSITION || getItemViewType(position) != VIEW_TYPE_PINNED_CHANNEL) {
+                return null;
+            }
+            Object item = getItem(position);
+            if (item instanceof TLRPC.Chat && isPinnedSearchChannel(-((TLRPC.Chat) item).id)) {
+                TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(((TLRPC.Chat) item).id);
+                return HihigramPinnedChannels.isChannel(chat) ? chat : null;
+            }
+            return null;
+        }
+
+        private boolean isSameChannel() {
+            TLRPC.Chat chat = getChannel();
+            return pressedChatId != 0 && chat != null && chat.id == pressedChatId;
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent event) {
+            // RecyclerListView probes children with a zero-time DOWN. Consume the probe without
+            // starting a gesture; only the real dispatch may open/remove a shortcut. The list
+            // clears the row's pressed state before UP, so do not rely on View's click detector.
+            if (event.getDownTime() == 0 && event.getEventTime() == 0) {
+                return true;
+            }
+            gestures.onTouchEvent(event);
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+                pressedChatId = 0;
+                setPressed(false);
+            }
+            return true;
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            MotionEvent cancel = MotionEvent.obtain(0, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+            gestures.onTouchEvent(cancel);
+            cancel.recycle();
+            pressedChatId = 0;
+            setPressed(false);
+            super.onDetachedFromWindow();
+        }
+    }
+
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         View view;
         switch (viewType) {
+            case VIEW_TYPE_PINNED_CHANNEL:
+                // Avoid avatar-story handling and the parent list's recent-history deletion gesture.
+                view = new PinnedChannelCell(mContext);
+                break;
             case VIEW_TYPE_PROFILE_CELL:
                 view = new ProfileSearchCell(mContext).showPremiumBlock(dialogsType == DialogsActivity.DIALOGS_TYPE_FORWARD);
                 break;
@@ -1734,6 +1932,20 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
         switch (holder.getItemViewType()) {
+            case VIEW_TYPE_PINNED_CHANNEL: {
+                TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
+                ThemeBind.selectorBackground(cell, Theme.createSelectorWithBackgroundDrawable(
+                                Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider),
+                                Theme.getColor(Theme.key_listSelector, resourcesProvider)),
+                        ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+                cell.setMultilineDetail(true);
+                Object item = getItem(position);
+                TLRPC.Chat chat = item instanceof TLRPC.Chat ? (TLRPC.Chat) item : null;
+                cell.setTextAndValue(chat != null ? chat.title : "",
+                        LocaleController.getString(R.string.HihigramPinnedChannelsOpen),
+                        position + 1 < getItemCount() && getItemViewType(position + 1) == VIEW_TYPE_PINNED_CHANNEL);
+                break;
+            }
             case VIEW_TYPE_PROFILE_CELL: {
                 ProfileSearchCell cell = (ProfileSearchCell) holder.itemView;
                 ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
@@ -1969,10 +2181,16 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                     ArrayList<TLObject> globalSearch = searchAdapterHelper.getGlobalSearch();
                     if (isRecentSearchDisplayed() || !searchTopics.isEmpty() || !searchContacts.isEmpty() || !publicPosts.isEmpty()) {
                         int offset = hasHints() ? 1 : 0;
+                        int pinnedCount = getPinnedItemsCount();
                         if (position < offset) {
                             cell.setText(LocaleController.getString(R.string.ChatHints));
                             return;
-                        } else if (position == offset && isRecentSearchDisplayed()) {
+                        } else if (pinnedCount > 0 && position == offset) {
+                            cell.setText(LocaleController.getString(R.string.HihigramPinnedChannelsTitle),
+                                    LocaleController.getString(R.string.HihigramPinnedChannelsManage), v -> openPinnedChannels());
+                            return;
+                        } else if (position == offset + pinnedCount && isRecentSearchDisplayed()
+                                && getRecentResultsCount() > 0) {
                             if (!searchWas) {
                                 cell.setText(LocaleController.getString(R.string.Recent), LocaleController.getString(R.string.ClearButton), v -> {
                                     if (delegate != null) {
@@ -2233,7 +2451,12 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             if (i < offset) {
                 return VIEW_TYPE_CATEGORY_LIST;
             }
-            if (i == offset) {
+            int pinnedCount = getPinnedItemsCount();
+            if (pinnedCount > 0 && i < offset + pinnedCount) {
+                return i == offset ? VIEW_TYPE_GRAY_SECTION : VIEW_TYPE_PINNED_CHANNEL;
+            }
+            offset += pinnedCount;
+            if (getRecentResultsCount() > 0 && i == offset) {
                 return VIEW_TYPE_GRAY_SECTION;
             }
             if (i < getRecentItemsCount()) {
@@ -2358,10 +2581,12 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             filteredRecentSearchObjects.clear();
             final int count = recentSearchObjects.size();
             for (int i = 0; i < count; ++i) {
-                if (delegate != null && delegate.getSearchForumDialogId() == recentSearchObjects.get(i).did || !filter(recentSearchObjects.get(i).object)) {
+                RecentSearchObject recent = recentSearchObjects.get(i);
+                if (recent == null || recent.object == null || isPinnedSearchChannel(recent.did)
+                        || delegate != null && delegate.getSearchForumDialogId() == recent.did || !filter(recent.object)) {
                     continue;
                 }
-                filteredRecentSearchObjects.add(recentSearchObjects.get(i));
+                filteredRecentSearchObjects.add(recent);
             }
             return;
         }

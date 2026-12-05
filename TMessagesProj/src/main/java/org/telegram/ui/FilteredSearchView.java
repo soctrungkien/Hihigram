@@ -1165,10 +1165,7 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                     }
                     AndroidUtilities.openDocument(message, parentActivity, parentFragment, com.exteragram.messenger.plugins.IntentsController.PLACE_FILTERED_SEARCH_VIEW);
                 } else if (!cell.isLoading()) {
-                    MessageObject messageObject = cell.getMessage();
-                    messageObject.putInDownloadsStore = true;
-                    AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().loadFile(document, messageObject, FileLoader.PRIORITY_LOW, 0);
-                    cell.updateFileExistIcon(true);
+                    cell.downloadDocument(parentFragment, UserConfig.selectedAccount, document, FileLoader.PRIORITY_LOW, 0);
                 } else {
                     AccountInstance.getInstance(UserConfig.selectedAccount).getFileLoader().cancelLoadFile(document);
                     cell.updateFileExistIcon(true);

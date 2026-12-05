@@ -190,6 +190,9 @@ public class MessageObject {
     public static final int TYPE_COMMUNITY_CHANGED = 37;
     public static final int TYPE_UNSUPPORTED = 38;
 
+    // Hihigram: marker used to send locked custom emoji without Telegram Premium.
+    private static final Pattern HIHIGRAM_EMOJI_TAG = Pattern.compile("<hihigram-emoji>([0-9]{1,19})</hihigram-emoji>");
+
     public int localType;
     public String localName;
     public String localUserName;
@@ -8363,21 +8366,115 @@ public class MessageObject {
         return replaceAnimatedEmoji(text, entities, fontMetricsInt, top, 1.2f, 0);
     }
 
+    // Only spans created from our markers may be removed when a marker becomes literal.
+    private static final class HihigramEmojiSpan extends AnimatedEmojiSpan {
+        private final float tagScale;
+
+        private HihigramEmojiSpan(long documentId, float scale, Paint.FontMetricsInt fontMetricsInt) {
+            super(documentId, scale, fontMetricsInt);
+            tagScale = scale;
+        }
+    }
+
+    /**
+     * Render tag-encoded emoji with a ReplacementSpan over the entire marker.
+     * Never shorten the text: Telegram entity, selection and quote offsets must
+     * still refer to the original UTF-16 string, including links after a marker.
+     */
+    private static Spannable replaceHihigramEmojiTags(Spannable text, ArrayList<TLRPC.MessageEntity> entities, Paint.FontMetricsInt fontMetricsInt, float scale, boolean top, int limit) {
+        HihigramEmojiSpan[] oldTags = text.getSpans(0, text.length(), HihigramEmojiSpan.class);
+        if (oldTags.length == 0 && TextUtils.indexOf(text, "<hihigram-emoji>") < 0) {
+            return text;
+        }
+        int remaining = limit - (text.getSpans(0, text.length(), AnimatedEmojiSpan.class).length - oldTags.length);
+        ArrayList<HihigramEmojiSpan> retainedTags = new ArrayList<>();
+        Matcher matcher = HIHIGRAM_EMOJI_TAG.matcher(text);
+        while (remaining > 0 && matcher.find()) {
+            final long documentId;
+            try {
+                documentId = Long.parseLong(matcher.group(1));
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            if (documentId <= 0) {
+                continue;
+            }
+            int start = matcher.start();
+            int end = matcher.end();
+            boolean literal = false;
+            if (entities != null) {
+                for (TLRPC.MessageEntity entity : entities) {
+                    if ((entity instanceof TLRPC.TL_messageEntityCode || entity instanceof TLRPC.TL_messageEntityPre
+                            || entity instanceof TLRPC.TL_messageEntityUrl || entity instanceof TLRPC.TL_messageEntityTextUrl)
+                            && entity.offset >= 0 && entity.length > 0
+                            && entity.offset < end && (long) entity.offset + entity.length > start) {
+                        literal = true;
+                        break;
+                    }
+                }
+            }
+            if (literal || text.getSpans(start, end, Emoji.EmojiSpan.class).length > 0) {
+                continue;
+            }
+            AnimatedEmojiSpan[] overlapping = text.getSpans(start, end, AnimatedEmojiSpan.class);
+            HihigramEmojiSpan span = null;
+            for (AnimatedEmojiSpan existing : overlapping) {
+                if (!(existing instanceof HihigramEmojiSpan)) {
+                    literal = true;
+                    break;
+                }
+                if (text.getSpanStart(existing) == start && text.getSpanEnd(existing) == end
+                        && existing.documentId == documentId && ((HihigramEmojiSpan) existing).tagScale == scale) {
+                    span = (HihigramEmojiSpan) existing;
+                }
+            }
+            if (literal) {
+                continue;
+            }
+            for (AnimatedEmojiSpan existing : overlapping) {
+                if (existing != span) {
+                    text.removeSpan(existing);
+                }
+            }
+            if (span == null) {
+                span = new HihigramEmojiSpan(documentId, scale, fontMetricsInt);
+            } else {
+                span.replaceFontMetrics(fontMetricsInt);
+            }
+            span.top = top;
+            if (text.getSpanStart(span) != start || text.getSpanEnd(span) != end
+                    || text.getSpanFlags(span) != Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) {
+                text.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            retainedTags.add(span);
+            remaining--;
+        }
+        // Always reconcile old tags, even with no matches or a zero/reduced budget.
+        for (HihigramEmojiSpan span : oldTags) {
+            if (!retainedTags.contains(span)) {
+                text.removeSpan(span);
+            }
+        }
+        return text;
+    }
+
     public static Spannable replaceAnimatedEmoji(CharSequence text, ArrayList<TLRPC.MessageEntity> entities, Paint.FontMetricsInt fontMetricsInt, boolean top, float scale, int minusLimit) {
         if (text == null) {
             return null;
         }
         Spannable spannable = text instanceof Spannable ? (Spannable) text : new SpannableString(text);
-        if (entities == null) {
-            return spannable;
-        }
-        int limitCount = (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH ? 100 : 50) - minusLimit;
+        final int limit = Math.max(0, (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH ? 100 : 50) - Math.max(0, minusLimit));
+        AnimatedEmojiSpan[] existingSpans = spannable.getSpans(0, spannable.length(), AnimatedEmojiSpan.class);
+        ArrayList<AnimatedEmojiSpan> retainedSpans = new ArrayList<>();
         Emoji.EmojiSpan[] emojiSpans = spannable.getSpans(0, spannable.length(), Emoji.EmojiSpan.class);
-        for (int i = 0; i < entities.size(); ++i) {
-            if (limitCount <= 0) break;
+        for (int i = 0; entities != null && i < entities.size(); ++i) {
+            if (retainedSpans.size() >= limit) break;
             TLRPC.MessageEntity messageEntity = entities.get(i);
             if (messageEntity instanceof TLRPC.TL_messageEntityCustomEmoji) {
                 TLRPC.TL_messageEntityCustomEmoji entity = (TLRPC.TL_messageEntityCustomEmoji) messageEntity;
+                if (entity.offset < 0 || entity.length <= 0 || (long) entity.offset + entity.length > spannable.length()) {
+                    continue;
+                }
                 for (int j = 0; j < emojiSpans.length; ++j) {
                     Emoji.EmojiSpan span = emojiSpans[j];
                     if (span != null) {
@@ -8390,27 +8487,49 @@ public class MessageObject {
                     }
                 }
 
-                if (messageEntity.offset + messageEntity.length <= spannable.length()) {
-                    AnimatedEmojiSpan[] animatedSpans = spannable.getSpans(messageEntity.offset, messageEntity.offset + messageEntity.length, AnimatedEmojiSpan.class);
-                    if (animatedSpans != null && animatedSpans.length > 0) {
-                        for (int j = 0; j < animatedSpans.length; ++j) {
-                            spannable.removeSpan(animatedSpans[j]);
-                        }
-                    }
-
-                    AnimatedEmojiSpan span;
-                    if (entity.document != null) {
-                        span = new AnimatedEmojiSpan(entity.document, scale, fontMetricsInt);
-                    } else {
-                        span = new AnimatedEmojiSpan(entity.document_id, scale, fontMetricsInt);
-                    }
-                    span.top = top;
-                    spannable.setSpan(span, messageEntity.offset, messageEntity.offset + messageEntity.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    limitCount--;
+                AnimatedEmojiSpan[] animatedSpans = spannable.getSpans(entity.offset, entity.offset + entity.length, AnimatedEmojiSpan.class);
+                for (AnimatedEmojiSpan span : animatedSpans) {
+                    spannable.removeSpan(span);
+                    retainedSpans.remove(span);
                 }
+                AnimatedEmojiSpan span;
+                if (entity.document != null) {
+                    span = new AnimatedEmojiSpan(entity.document, scale, fontMetricsInt);
+                } else {
+                    span = new AnimatedEmojiSpan(entity.document_id, scale, fontMetricsInt);
+                }
+                span.top = top;
+                spannable.setSpan(span, entity.offset, entity.offset + entity.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                retainedSpans.add(span);
             }
         }
-        return spannable;
+        // Current native entities have priority, then unrelated existing native/standard spans,
+        // then tags. Count the whole population and trim on every call, not just new insertions.
+        for (AnimatedEmojiSpan span : existingSpans) {
+            if (span instanceof HihigramEmojiSpan) {
+                continue;
+            }
+            int start = spannable.getSpanStart(span);
+            int end = spannable.getSpanEnd(span);
+            if (start < 0) {
+                continue;
+            }
+            boolean keep = retainedSpans.size() < limit && start < end && end <= spannable.length();
+            if (keep) {
+                for (AnimatedEmojiSpan retained : retainedSpans) {
+                    if (AndroidUtilities.intersect1d(start, end, spannable.getSpanStart(retained), spannable.getSpanEnd(retained))) {
+                        keep = false;
+                        break;
+                    }
+                }
+            }
+            if (keep) {
+                retainedSpans.add(span);
+            } else {
+                spannable.removeSpan(span);
+            }
+        }
+        return replaceHihigramEmojiTags(spannable, entities, fontMetricsInt, scale, top, limit);
     }
 
     public static final int ENTITIES_ALL = 0;

@@ -190,10 +190,109 @@ interface Translator {
             AppScope.io.launch {
                 runCatching {
                     val effectiveProvider = provider.takeIf { it != 0 } ?: NekoConfig.translationProvider.Int()
-                    val result = LLMTranslator.withTranslationContext(context) {
+                    val safeContext = if (NaConfig.skipLinksWhenTranslating.Bool()) {
+                        LinkSafeTranslation.redactLinks(context, LinkSafeEntities.privateValues(query, entities))
+                    } else {
+                        context
+                    }
+                    val result = LLMTranslator.withTranslationContext(safeContext) {
                         translateBase(to, query, entities, effectiveProvider)
                     }
                     AndroidUtilities.runOnUIThread { translateCallBack.onSuccess(result) }
+                }.onFailure {
+                    AndroidUtilities.runOnUIThread {
+                        translateCallBack.onFailed(
+                            it is UnsupportedOperationException,
+                            it.message ?: it.javaClass.simpleName
+                        )
+                    }
+                }
+            }
+        }
+
+        /** Preserve link privacy when building context from messages that still have their entities. */
+        @JvmStatic
+        fun redactTranslationContext(query: String?, entities: ArrayList<TLRPC.MessageEntity>?): String? {
+            if (query == null || !NaConfig.skipLinksWhenTranslating.Bool()) return query
+            return LinkSafeTranslation.redactLinks(query, LinkSafeEntities.privateValues(query, entities.orEmpty()))
+        }
+
+        /** Freeze a draft for rich-input retries and compare message spans before replacing it. */
+        @JvmStatic
+        fun snapshotInputTranslation(query: CharSequence): InputTranslationSnapshot =
+            TranslationInput.snapshotDraft(query, NaConfig.skipLinksWhenTranslating.Bool())
+
+        /** Expand a selected range to whole links before taking a subsequence; unchanged when off. */
+        @JvmStatic
+        fun getInputTranslationRange(query: CharSequence, start: Int, end: Int): IntArray {
+            val left = minOf(start, end).coerceIn(0, query.length)
+            val right = maxOf(start, end).coerceIn(left, query.length)
+            if (!NaConfig.skipLinksWhenTranslating.Bool() || left == right) return intArrayOf(left, right)
+            val range = TranslationInput.expandSelection(query, left, right)
+            return intArrayOf(range.first, range.second)
+        }
+
+        /**
+         * Manual input translation that retains the editor's link and formatting spans when skipping
+         * links is enabled. Callers must pass the selected CharSequence before converting it to String
+         * and insert the returned CharSequence, not translation.toString(). This never sends a message.
+         */
+        @JvmStatic
+        fun translateInput(
+            to: Locale,
+            query: CharSequence,
+            context: String?,
+            provider: Int,
+            translateCallBack: TranslateInputCallBack
+        ) {
+            // Capture spans on the calling (UI) thread, before the editable can change. A span we
+            // cannot safely restore must fail through the callback, not crash or flatten the draft.
+            val snapshot: TranslationInput.Snapshot?
+            val original: String
+            val safeContext: String?
+            try {
+                val skipLinks = NaConfig.skipLinksWhenTranslating.Bool()
+                snapshot = if (skipLinks) TranslationInput.snapshot(query) else null
+                original = query.toString()
+                safeContext = if (skipLinks) {
+                    LinkSafeTranslation.redactLinks(context, snapshot?.privateValues.orEmpty())
+                } else {
+                    context
+                }
+            } catch (error: Exception) {
+                AndroidUtilities.runOnUIThread {
+                    translateCallBack.onFailed(
+                        error is UnsupportedOperationException,
+                        error.message ?: error.javaClass.simpleName
+                    )
+                }
+                return
+            }
+            AppScope.io.launch {
+                runCatching {
+                    val effectiveProvider = provider.takeIf { it != 0 } ?: NekoConfig.translationProvider.Int()
+                    val result = LLMTranslator.withTranslationContext(safeContext) {
+                        if (snapshot != null) {
+                            snapshot.translate { part ->
+                                translateBase(to, part, ArrayList(), effectiveProvider).text
+                            }
+                        } else {
+                            val translated = translateBase(to, original, ArrayList(), effectiveProvider).text
+                            TranslationInput.Result { translated }
+                        }
+                    }
+                    AndroidUtilities.runOnUIThread {
+                        val translation = try {
+                            result.toCharSequence()
+                        } catch (error: Exception) {
+                            translateCallBack.onFailed(
+                                error is UnsupportedOperationException,
+                                error.message ?: error.javaClass.simpleName
+                            )
+                            return@runOnUIThread
+                        }
+                        translateCallBack.onSuccess(translation)
+                    }
                 }.onFailure {
                     AndroidUtilities.runOnUIThread {
                         translateCallBack.onFailed(
@@ -315,7 +414,16 @@ interface Translator {
                 else -> throw IllegalArgumentException()
             }
 
-            return translator.doTranslate("auto", language, query, entities)
+            // Keep the disabled path byte-for-byte compatible with the previous provider request.
+            if (!NaConfig.skipLinksWhenTranslating.Bool()) {
+                return translator.doTranslate("auto", language, query, entities)
+            }
+            return LinkSafeEntities.translate(
+                query,
+                entities,
+                translatePart = { part -> translator.doTranslate("auto", language, part, ArrayList()).text },
+                translateOriginal = { translator.doTranslate("auto", language, query, entities) }
+            )
         }
 
         private val availableLocaleList: Array<Locale> = Locale.getAvailableLocales().also {
@@ -482,6 +590,11 @@ interface Translator {
 
         interface TranslateCallBack3 {
             fun onSuccess(pollText: TranslateController.PollText)
+            fun onFailed(unsupported: Boolean, message: String)
+        }
+
+        interface TranslateInputCallBack {
+            fun onSuccess(translation: CharSequence)
             fun onFailed(unsupported: Boolean, message: String)
         }
     }

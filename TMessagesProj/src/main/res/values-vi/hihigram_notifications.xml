@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramRulesTitle">Quy tắc thông báo</string>
+    <string name="HihigramRulesEnabled">Bật quy tắc cho tài khoản này</string>
+    <string name="HihigramRulesAbout">Lọc thông báo tin nhắn đến ngay trên thiết bị này. Chế độ tắt thông báo của cuộc trò chuyện và quyền thông báo của Android vẫn được giữ nguyên. Không lọc mã đăng nhập, cảnh báo bảo mật, trò chuyện bí mật và tin nhắn đã lên lịch.</string>
+    <string name="HihigramRulesDefaultHeader">Mặc định của tài khoản</string>
+    <string name="HihigramRulesDefault">Quy tắc mặc định</string>
+    <string name="HihigramRulesKeywordsAbout">Quy tắc từ khóa dùng danh sách bên dưới ngay cả khi tắt nhãn cảnh báo từ khóa. Lượt nhắc dùng cờ nhắc đến của Telegram, kể cả lượt nhắc từ tin nhắn ghim. Danh sách từ khóa trống sẽ không khớp tin nhắn nào. Các quy tắc này không đánh dấu tin nhắn là đã đọc.</string>
+    <string name="HihigramRulesChatOverrides">Quy tắc riêng từng cuộc trò chuyện</string>
+    <string name="HihigramRulesAddChat">Thêm quy tắc cho cuộc trò chuyện</string>
+    <string name="HihigramRulesNoOverrides">Chưa có quy tắc riêng. Mọi cuộc trò chuyện dùng mặc định của tài khoản. Quy tắc áp dụng cho tin nhắn được xử lý sau khi thay đổi; thông báo hiện có không bị thu hồi.</string>
+    <string name="HihigramRulesInheritAbout">Chạm vào cuộc trò chuyện để đổi quy tắc. Chọn Kế thừa để xóa quy tắc riêng và dùng mặc định của tài khoản. Thay đổi quy tắc không thu hồi thông báo hiện có.</string>
+    <string name="HihigramRulesLimit">Bạn có thể đặt quy tắc cho tối đa %1$d cuộc trò chuyện. Hãy chọn Kế thừa để xóa một quy tắc riêng trước khi thêm quy tắc mới.</string>
+    <string name="HihigramRulesUnknownChat">Cuộc trò chuyện %1$d</string>
+    <string name="HihigramRulesUnsupportedChat">Quy tắc dành cho tin nhắn đến trong cuộc trò chuyện thông thường. Không lọc trò chuyện bí mật, Tin nhắn đã lưu và các cuộc trò chuyện dịch vụ đăng nhập/bảo mật của Telegram.</string>
+    <string name="HihigramRuleInherit">Kế thừa</string>
+    <string name="HihigramRuleAll">Tất cả tin nhắn</string>
+    <string name="HihigramRuleMentions">Chỉ lượt nhắc</string>
+    <string name="HihigramRuleKeywords">Chỉ từ khóa</string>
+    <string name="HihigramRuleMentionsOrKeywords">Lượt nhắc hoặc từ khóa</string>
+
+    <string name="HihigramKeywordsTitle">Cảnh báo từ khóa</string>
+    <string name="HihigramKeywordsEnabled">Gắn nhãn cảnh báo từ khóa cho tài khoản này</string>
+    <string name="HihigramKeywordsAbout">Thêm nhãn Khớp từ khóa vào thông báo tin nhắn mới đủ điều kiện. Tính năng dùng thông báo Telegram thông thường, không tạo lời nhắc riêng hay phát thêm âm thanh. Không thể bỏ qua chế độ tắt thông báo, quy tắc thông báo hoặc quyền thông báo của Android.</string>
+    <string name="HihigramKeywordsEditor">Từ khóa và cụm từ</string>
+    <string name="HihigramKeywordsHint">Mỗi dòng một từ khóa hoặc cụm từ</string>
+    <string name="HihigramKeywordsCount">%1$d cụm từ</string>
+    <string name="HihigramKeywordsLimits">Tối đa %1$d cụm từ khác nhau, %2$d ký tự mỗi cụm và tổng cộng %3$d ký tự nhập. Không phân biệt hoa thường, loại bỏ khoảng trắng thừa và tìm chuỗi con trong nội dung hoặc chú thích tin nhắn. Các dòng trùng lặp được loại bỏ khi lưu. Bản xem trước thông báo đẩy không có nội dung thực sẽ không khớp.</string>
+    <string name="HihigramKeywordsInvalid">Dùng tối đa %1$d cụm từ khác nhau, mỗi cụm không quá %2$d ký tự và nằm trên một dòng riêng.</string>
+    <string name="HihigramKeywordsPrivacy">Chỉ lưu trên thiết bị này, tách riêng theo tài khoản và chủ tài khoản. Chỉ tin nhắn đến gần đây mới có thể được gắn nhãn mới; không áp dụng cho lịch sử chưa đọc được khôi phục, tin nhắn đã sửa, tin nhắn của bạn hay tin nhắn đã lên lịch. Nhãn bị ẩn khi ẩn nội dung thông báo, có phần che nội dung hoặc nội dung tự hủy. Không gửi tin nhắn và không đặt báo thức.</string>
+    <string name="HihigramKeywordsUnsaved">Lưu thay đổi cảnh báo từ khóa trước khi rời khỏi?</string>
+    <string name="HihigramKeywordNotification">Khớp từ khóa · %1$s</string>
+</resources>

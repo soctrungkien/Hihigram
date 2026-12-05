@@ -4578,8 +4578,25 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public void sendMessage(SendMessageParams sendMessageParams) {
+        final boolean keepDraft = sendMessageParams.keepDraft;
+        final java.util.function.BooleanSupplier sendContextIsValid = sendMessageParams.sendContextIsValid;
+        final Runnable onEnqueued = sendMessageParams.onEnqueued;
+        if (sendContextIsValid != null && !sendContextIsValid.getAsBoolean()) {
+            return;
+        }
         sendMessageParams = PluginsController.getInstance().executeSendMessageHook(currentAccount, sendMessageParams);
         if (sendMessageParams == null) {
+            return;
+        }
+        // A plugin may replace the parameter object, but not this operation's UI lifetime or draft policy.
+        sendMessageParams.keepDraft |= keepDraft;
+        if (sendContextIsValid != null) {
+            sendMessageParams.sendContextIsValid = sendContextIsValid;
+        }
+        if (onEnqueued != null) {
+            sendMessageParams.onEnqueued = onEnqueued;
+        }
+        if (sendMessageParams.sendContextIsValid != null && !sendMessageParams.sendContextIsValid.getAsBoolean()) {
             return;
         }
         final SendMessageChatArguments sendMessageChatArguments = sendMessageParams.sendMessageChatArguments != null ?
@@ -5600,7 +5617,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         TLRPC.TL_messages_sendMedia reqSend = new TLRPC.TL_messages_sendMedia();
                         reqSend.ephemeralReceiverBotId = ephemeralReceiverBotId;
                         reqSend.message = message;
-                        reqSend.clear_draft = retryMessageObject == null;
+                        reqSend.clear_draft = retryMessageObject == null && !sendMessageParams.keepDraft;
                         reqSend.silent = newMsg.silent;
                         reqSend.peer = sendToPeer;
                         reqSend.random_id = newMsg.random_id;
@@ -5658,14 +5675,14 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             StarsController.getInstance(currentAccount).beforeSendingMessage(newMsgObj);
                         }
                         performSendMessageRequest(reqSend, newMsgObj, null, null, parentObject, params, scheduleDate != 0);
-                        if (retryMessageObject == null) {
+                        if (retryMessageObject == null && !sendMessageParams.keepDraft) {
                             getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
                         }
                     } else {
                         final TLRPC.TL_messages_sendMessage reqSend = new TLRPC.TL_messages_sendMessage();
                         reqSend.ephemeralReceiverBotId = ephemeralReceiverBotId;
                         reqSend.message = message;
-                        reqSend.clear_draft = retryMessageObject == null;
+                        reqSend.clear_draft = retryMessageObject == null && !sendMessageParams.keepDraft;
                         reqSend.silent = newMsg.silent;
                         reqSend.peer = sendToPeer;
                         reqSend.random_id = newMsg.random_id;
@@ -5721,7 +5738,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                             StarsController.getInstance(currentAccount).beforeSendingMessage(newMsgObj);
                         }
                         performSendMessageRequest(reqSend, newMsgObj, null, null, parentObject, params, scheduleDate != 0);
-                        if (retryMessageObject == null) {
+                        if (retryMessageObject == null && !sendMessageParams.keepDraft) {
                             getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
                         }
                     }
@@ -5752,7 +5769,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         reqSend.media = new TLRPC.TL_decryptedMessageMediaEmpty();
                     }
                     getSecretChatHelper().performSendEncryptedRequest(reqSend, newMsgObj.messageOwner, encryptedChat, null, null, newMsgObj);
-                    if (retryMessageObject == null) {
+                    if (retryMessageObject == null && !sendMessageParams.keepDraft) {
                         getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
                     }
                 }
@@ -5760,7 +5777,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 final TLRPC.TL_messages_sendMessage reqSend = new TLRPC.TL_messages_sendMessage();
                 reqSend.ephemeralReceiverBotId = ephemeralReceiverBotId;
                 reqSend.message = "";
-                reqSend.clear_draft = retryMessageObject == null;
+                reqSend.clear_draft = retryMessageObject == null && !sendMessageParams.keepDraft;
                 reqSend.silent = newMsg.silent;
                 reqSend.peer = sendToPeer;
                 reqSend.random_id = newMsg.random_id;
@@ -5805,7 +5822,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                     StarsController.getInstance(currentAccount).beforeSendingMessage(newMsgObj);
                 }
                 performSendMessageRequest(reqSend, newMsgObj, null, null, parentObject, params, scheduleDate != 0);
-                if (retryMessageObject == null) {
+                if (retryMessageObject == null && !sendMessageParams.keepDraft) {
                     getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
                 }
             } else if (type >= 1 && type <= 3 || type >= 5 && type <= 8 || type == 9 && encryptedChat != null || type == 10 || type == MEDIA_TYPE_DICE || type == MEDIA_TYPE_STORY) {
@@ -6679,7 +6696,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         request.files.add(encryptedFile);
                         performSendDelayedMessage(delayedMessage);
                     }
-                    if (retryMessageObject == null) {
+                    if (retryMessageObject == null && !sendMessageParams.keepDraft) {
                         getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
                     }
                 }
@@ -6792,7 +6809,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 }
                 reqSend.query_id = Utilities.parseLong(params.get("query_id"));
                 reqSend.id = params.get("id");
-                if (retryMessageObject == null) {
+                if (retryMessageObject == null && !sendMessageParams.keepDraft) {
                     reqSend.clear_draft = true;
                     getMediaDataController().cleanDraft(peer, replyToTopMsg != null ? replyToTopMsg.getId() : 0, false);
                 }
@@ -6813,6 +6830,13 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             }
             getNotificationCenter().postNotificationName(NotificationCenter.messageSendError, newMsg.id);
             processSentMessage(newMsg.id);
+        }
+        if (newMsgObj != null && newMsgObj.messageOwner.send_state != MessageObject.MESSAGE_SEND_STATE_SEND_ERROR
+                && sendMessageParams.onEnqueued != null) {
+            final Runnable enqueued = sendMessageParams.onEnqueued;
+            sendMessageParams.onEnqueued = null;
+            sendMessageParams.sendContextIsValid = null;
+            enqueued.run();
         }
     }
 
@@ -12641,6 +12665,12 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         public MessageObject replyToTopMsg;
         public TLRPC.WebPage webPage;
         public boolean searchLinks = !NekoConfig.disableLinkPreviewByDefault.Bool();
+        /** Independent command/button sends must leave the composer's local and server draft intact. */
+        public boolean keepDraft;
+        /** Optional authorization rechecked after plugins and every paid-message retry. */
+        public java.util.function.BooleanSupplier sendContextIsValid;
+        /** Runs once after this message has entered the normal local send pipeline, not on cancellation. */
+        public Runnable onEnqueued;
         public MessageObject retryMessageObject;
         public ArrayList<TLRPC.MessageEntity> entities;
         public TLRPC.ReplyMarkup replyMarkup;

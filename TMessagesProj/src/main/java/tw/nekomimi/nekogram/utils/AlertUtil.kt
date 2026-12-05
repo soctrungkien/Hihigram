@@ -139,8 +139,15 @@ object AlertUtil {
 
     @JvmStatic
     fun showTransFailedDialog(ctx: Context, noRetry: Boolean, message: String, retryRunnable: Runnable) = AndroidUtilities.runOnUIThread {
+        createTransFailedDialog(ctx, noRetry, message, retryRunnable).show()
+    }
+
+    /** UI-thread factory for callers that must dismiss retries when their editor is torn down. */
+    @JvmStatic
+    fun createTransFailedDialog(ctx: Context, noRetry: Boolean, message: String, retryRunnable: Runnable): AlertDialog {
         ctx.setTheme(R.style.Theme_TMessages)
         val reference = AtomicReference<AlertDialog>()
+        var providerPopup: PopupBuilder? = null
 
         val builder = AlertDialog.Builder(ctx)
         builder.setTitle(getString(R.string.TranslateFailed))
@@ -148,7 +155,9 @@ object AlertUtil {
 
         builder.setNeutralButton(getString(R.string.ChangeTranslateProvider)) { _, _ ->
             val view = reference.get().getButton(AlertDialog.BUTTON_NEUTRAL)
+            providerPopup?.closeSubMenu()
             val popup = PopupBuilder(view, true)
+            providerPopup = popup
             val providers = listOf(
                 ProviderInfo(Translator.providerGoogle, R.string.ProviderGoogleTranslate),
                 ProviderInfo(Translator.providerYandex, R.string.ProviderYandexTranslate), 
@@ -183,10 +192,14 @@ object AlertUtil {
             }
         }
 
-        reference.set(builder.create().apply {
+        return builder.create().apply {
+            reference.set(this)
             setDismissDialogByButtons(false)
-            show()
-        })
+            setOnDismissListener {
+                providerPopup?.closeSubMenu()
+                providerPopup = null
+            }
+        }
     }
 
     private data class ProviderInfo(

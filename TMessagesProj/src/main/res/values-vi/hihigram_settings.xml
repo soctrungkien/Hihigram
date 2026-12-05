@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramExtrasEnabledEdit">Đang bật cho tài khoản này · Chạm để quản lý</string>
+    <string name="HihigramExtrasDisabledEdit">Đang tắt cho tài khoản này · Chạm để cấu hình và bật</string>
+    <string name="HihigramExtrasPerformanceAbout">Mở thống kê CPU, bộ nhớ và mạng của ứng dụng. Dừng đo khi rời màn hình này.</string>
+    <string name="HihigramExtrasPinnedAbout">Bật lối tắt tìm kiếm và quản lý kênh ghim cục bộ. Không tự động tham gia kênh.</string>
+    <string name="HihigramExtrasSecurityAbout">Xem bảo vệ cục bộ và mở cài đặt mã khóa, xác minh hai bước cùng phiên đăng nhập của Telegram.</string>
+    <string name="HihigramExtrasAppearanceAbout">Chọn chủ đề có sẵn hoặc mở hình nền và biểu tượng ứng dụng. Không tải tài nguyên chủ đề bên ngoài.</string>
+</resources>

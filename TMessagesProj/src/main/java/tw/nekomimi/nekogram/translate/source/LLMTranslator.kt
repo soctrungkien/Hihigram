@@ -15,6 +15,7 @@ import tw.nekomimi.nekogram.llm.LlmConfig
 import tw.nekomimi.nekogram.llm.net.OpenAICompatClient
 import tw.nekomimi.nekogram.llm.utils.LlmModelUtil
 import tw.nekomimi.nekogram.translate.HTMLKeeper
+import tw.nekomimi.nekogram.translate.LinkSafeTranslation
 import tw.nekomimi.nekogram.translate.Translator
 import tw.nekomimi.nekogram.translate.code2Locale
 import tw.nekomimi.nekogram.utils.AndroidUtil
@@ -57,7 +58,12 @@ object LLMTranslator : Translator {
     }
 
     suspend fun <T> withTranslationContext(context: String?, block: suspend () -> T): T {
-        return withContext(TranslationContextElement(context)) { block() }
+        val safeContext = if (NaConfig.skipLinksWhenTranslating.Bool()) {
+            LinkSafeTranslation.redactLinks(context)
+        } else {
+            context
+        }
+        return withContext(TranslationContextElement(safeContext)) { block() }
     }
 
     private fun currentTranslationContext(): String? = translationContextThreadLocal.get()

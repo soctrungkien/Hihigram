@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramConfirmSendMessage">Gửi tin nhắn này? Chọn Hủy để giữ lại bản nháp.</string>
+    <string name="HihigramConfirmVoiceMessage">Gửi bản ghi này? Chọn Hủy để giữ lại và nghe thử hoặc xóa.</string>
+    <string name="HihigramConfirmVoiceAbout">Xem lại bản ghi âm và video tròn trước khi gửi, sau đó xác nhận thao tác gửi.</string>
+    <string name="HihigramDisablePullDownSearchAbout">Dùng nút tìm kiếm thay thế. Kéo xuống sẽ không còn hiện ô tìm kiếm ở trang chính.</string>
+    <string name="HihigramHideReactionListAbout">Ẩn danh sách người thả cảm xúc. Nút cảm xúc và thẻ trong Tin nhắn đã lưu vẫn hoạt động.</string>
+    <string name="HihigramCompactMessageMenuAbout">Thu gọn hàng và chữ trong menu tin nhắn, không bỏ thao tác. Trình đọc màn hình vẫn dùng bố cục thường.</string>
+    <string name="HihigramOnlineBadgeAbout">Hiện chấm trạng thái trong danh sách chat, chỉ dựa trên thông tin trực tuyến Telegram cho phép xem.</string>
+    <string name="HihigramExtrasAbout">Tiện ích cục bộ lấy cảm hứng từ Mango. Không tự tham gia, gửi hàng loạt hay gửi tin tự động. Có thể tắt từng biện pháp tại đây.</string>
+</resources>

@@ -1,0 +1,14 @@
+package android.app;
+
+public class Activity {
+    public boolean finishing;
+    public boolean destroyed;
+
+    public boolean isFinishing() {
+        return finishing;
+    }
+
+    public boolean isDestroyed() {
+        return destroyed;
+    }
+}

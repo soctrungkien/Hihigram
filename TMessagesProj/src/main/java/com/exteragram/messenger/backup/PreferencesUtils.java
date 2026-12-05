@@ -27,7 +27,6 @@ import com.exteragram.messenger.ai.AiConfig;
 import com.exteragram.messenger.ai.network.backend.OnDeviceAvailability;
 import com.exteragram.messenger.pillstack.core.PillStackConfig;
 import com.exteragram.messenger.pillstack.custom.CustomPillStore;
-import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.translator.TranslationProviders;
 import com.exteragram.messenger.utils.chats.ChatUtils;
 import com.google.gson.Gson;
@@ -564,7 +563,7 @@ public class PreferencesUtils {
         SharedConfig.reloadConfig();
         OnDeviceAvailability.onModelConfigChanged(null);
 
-        PluginsController.getInstance().restart();
+        // Restored plugin preferences are reloaded above; runtime changes take effect on the next app launch.
         LocaleController.getInstance().recreateFormatters();
         Theme.reloadAllResources(activity);
 

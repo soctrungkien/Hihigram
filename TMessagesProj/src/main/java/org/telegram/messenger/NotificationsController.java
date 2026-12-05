@@ -69,6 +69,8 @@ import com.google.common.collect.Lists;
 import com.exteragram.messenger.notifications.AccountNotifications;
 import com.exteragram.messenger.notifications.NotificationAvatars;
 
+import org.telegram.messenger.hihigram.HihigramNotificationRules;
+import org.telegram.messenger.hihigram.KeywordReminders;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
 import org.telegram.messenger.utils.tlutils.TlUtils;
@@ -484,6 +486,7 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     public void cleanup() {
+        HihigramNotificationRules.onAccountCleanup(currentAccount);
         popupMessages.clear();
         popupReplyMessages.clear();
         channelGroupsCreated = false;
@@ -1378,7 +1381,80 @@ public class NotificationsController extends BaseController implements Notificat
         });
     }
 
+    /** A full message rejected by a rule must not leave its earlier FCM preview visible. */
+    private boolean removeFilteredPushPlaceholder(MessageObject filtered, ArrayList<MessageObject> removed,
+                                                   ArrayList<MessageObject> pendingAccepted, long accountUserId, long session) {
+        boolean changed = false;
+        for (int i = pushMessages.size() - 1; i >= 0; i--) {
+            MessageObject old = pushMessages.get(i);
+            if (!old.isFcmMessage() || old.getDialogId() != filtered.getDialogId()
+                    || old.isReactionPush != filtered.isReactionPush || old.isStoryReactionPush != filtered.isStoryReactionPush
+                    || old.isStoryPush != filtered.isStoryPush
+                    || !(filtered.getId() != 0 && old.getId() == filtered.getId()
+                    || filtered.messageOwner.random_id != 0 && old.messageOwner.random_id == filtered.messageOwner.random_id)) {
+                continue;
+            }
+            changed = true;
+            pushMessages.remove(i);
+            delayedPushMessages.remove(old);
+            removed.add(old);
+            if (isPersonalMessage(old)) {
+                personalCount = Math.max(0, personalCount - 1);
+            }
+            long key = getPushMessageKey(old);
+            SparseArray<MessageObject> messages = pushMessagesDict.get(key);
+            if (messages != null && messages.get(old.getId()) == old) {
+                messages.remove(old.getId());
+                for (MessageObject remaining : pushMessages) {
+                    if (remaining.getId() == old.getId() && getPushMessageKey(remaining) == key) {
+                        messages.put(old.getId(), remaining);
+                        break;
+                    }
+                }
+                if (messages.size() == 0) {
+                    pushMessagesDict.remove(key);
+                }
+            }
+            if (old.messageOwner.random_id != 0 && fcmRandomMessagesDict.get(old.messageOwner.random_id) == old) {
+                fcmRandomMessagesDict.remove(old.messageOwner.random_id);
+            }
+            boolean pendingCount = pendingAccepted.remove(old);
+            long dialogId = old.getDialogId();
+            int count = pushDialogs.get(dialogId, 0);
+            int newCount = pendingCount ? count : Math.max(0, count - 1);
+            if (newCount == 0) {
+                pushDialogs.remove(dialogId);
+                pushDialogsOverrideMention.remove(dialogId);
+                smartNotificationsDialogs.remove(dialogId);
+            } else {
+                pushDialogs.put(dialogId, newCount);
+                if (old.messageOwner.mentioned && old.getFromChatId() != dialogId) {
+                    int mentions = pushDialogsOverrideMention.get(dialogId, 0);
+                    if (mentions <= 1) {
+                        pushDialogsOverrideMention.remove(dialogId);
+                    } else {
+                        pushDialogsOverrideMention.put(dialogId, mentions - 1);
+                    }
+                }
+            }
+            if (!getMessagesController().isCommunity(dialogId)) {
+                total_unread_count += getMessagesController().isForum(dialogId)
+                        ? (newCount > 0 ? 1 : 0) - (count > 0 ? 1 : 0) : newCount - count;
+            }
+            ArrayList<Integer> ids = new ArrayList<>();
+            ids.add(old.getId());
+            getMessagesStorage().getStorageQueue().postRunnable(() -> {
+                if (isCurrentNotificationSession(accountUserId, session)) {
+                    getMessagesStorage().deletePushMessages(dialogId, ids);
+                }
+            });
+        }
+        return changed;
+    }
+
     public void processNewMessages(ArrayList<MessageObject> messageObjects, boolean isLast, boolean isFcm, CountDownLatch countDownLatch) {
+        final long accountUserId = getUserConfig().getClientUserId();
+        final long session = getMessagesStorage().getStorageSession();
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("NotificationsController: processNewMessages msgs.size()=" + (messageObjects == null ? "null" : messageObjects.size()) + " isLast=" + isLast + " isFcm=" + isFcm + ")");
         }
@@ -1409,7 +1485,7 @@ public class NotificationsController extends BaseController implements Notificat
             }
         }
 
-        if (messageObjects.isEmpty()) {
+        if (messageObjects == null || messageObjects.isEmpty() || accountUserId == 0) {
             if (countDownLatch != null) {
                 countDownLatch.countDown();
             }
@@ -1417,10 +1493,21 @@ public class NotificationsController extends BaseController implements Notificat
         }
 
         ArrayList<MessageObject> popupArrayAdd = new ArrayList<>(0);
+        ArrayList<MessageObject> popupArrayRemove = new ArrayList<>(0);
         notificationsQueue.postRunnable(() -> {
+            if (!isCurrentNotificationSession(accountUserId, session) || !getUserConfig().isClientActivated()) {
+                if (countDownLatch != null) {
+                    countDownLatch.countDown();
+                }
+                return;
+            }
+            final HihigramNotificationRules localRules = HihigramNotificationRules.forAccount(currentAccount);
+            final KeywordReminders keywords = localRules.keywords();
             boolean added = false;
             boolean edited = false;
             boolean storiesUpdated = false;
+            boolean filteredExisting = false;
+            ArrayList<MessageObject> acceptedMessages = new ArrayList<>();
 
             LongSparseArray<Boolean> settingsCache = new LongSparseArray<>();
             SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
@@ -1429,7 +1516,19 @@ public class NotificationsController extends BaseController implements Notificat
             boolean hasScheduled = false;
 
             for (int a = 0; a < messageObjects.size(); a++) {
+                if (!isCurrentNotificationSession(accountUserId, session) || !localRules.isCurrentOwner()) {
+                    break;
+                }
                 MessageObject messageObject = messageObjects.get(a);
+                // Per-message filtering uses the original chat and never enters the dialog mute cache.
+                if (messageObject == null || messageObject.messageOwner == null || messageObject.currentAccount != currentAccount) {
+                    continue;
+                }
+                if (!localRules.shouldAllow(messageObject)) {
+                    filteredExisting |= removeFilteredPushPlaceholder(messageObject, popupArrayRemove, acceptedMessages, accountUserId, session);
+                    popupArrayAdd.removeAll(popupArrayRemove);
+                    continue;
+                }
                 if (messageObject.messageOwner != null && (messageObject.isImportedForward() ||
                         messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetMessagesTTL ||
                         messageObject.messageOwner.silent && (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionContactSignUp || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionUserJoined)) ||
@@ -1525,9 +1624,22 @@ public class NotificationsController extends BaseController implements Notificat
                         int idxOld = pushMessages.indexOf(oldMessageObject);
                         if (idxOld >= 0) {
                             pushMessages.set(idxOld, messageObject);
-                            popup = addToPopupMessages(popupArrayAdd, messageObject, dialogId, isChannel, preferences);
+                            int pendingIndex = acceptedMessages.indexOf(oldMessageObject);
+                            if (pendingIndex >= 0) {
+                                acceptedMessages.set(pendingIndex, messageObject);
+                            }
+                            int delayedIndex = delayedPushMessages.indexOf(oldMessageObject);
+                            if (delayedIndex >= 0) {
+                                delayedPushMessages.set(delayedIndex, messageObject);
+                            }
+                            popupArrayAdd.remove(oldMessageObject);
+                            popupArrayRemove.add(oldMessageObject);
+                            if (!messageObject.localEdit) {
+                                popup = addToPopupMessages(popupArrayAdd, messageObject, dialogId, isChannel, preferences);
+                            }
                         }
-                        if (isFcm && (edited = messageObject.localEdit)) {
+                        if (isFcm && messageObject.localEdit) {
+                            edited = true;
                             getMessagesStorage().putPushMessage(messageObject);
                         }
                     }
@@ -1536,7 +1648,7 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     continue;
                 }
-                if (edited) {
+                if (messageObject.localEdit) {
                     if (BuildVars.LOGS_ENABLED) {
                         FileLog.d("skipped message because edited");
                     }
@@ -1566,11 +1678,6 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                     dialogId = messageObject.getFromChatId();
                 }
-                if (isPersonalMessage(messageObject)) {
-                    personalCount++;
-                }
-                added = true;
-
                 boolean isChat = DialogObject.isChatDialog(dialogId);
                 int index = settingsCache.indexOfKey(dialogId);
                 boolean value;
@@ -1597,6 +1704,13 @@ public class NotificationsController extends BaseController implements Notificat
                     FileLog.d("NotificationsController: process new messages, value is " + value + " ("+dialogId+", "+isChannel+", "+messageObject.isReactionPush+", "+messageObject.isStoryReactionPush+")");
                 }
                 if (value) {
+                    added = true;
+                    acceptedMessages.add(messageObject);
+                    if (isPersonalMessage(messageObject)) {
+                        personalCount++;
+                    }
+                    // A keyword match shares this notification, including its privacy, mute and channel policy.
+                    keywords.onNewMessage(messageObject);
                     if (!isFcm) {
                         popup = addToPopupMessages(popupArrayAdd, messageObject, dialogId, isChannel, preferences);
                     }
@@ -1626,6 +1740,12 @@ public class NotificationsController extends BaseController implements Notificat
                 }
             }
 
+            if (!isCurrentNotificationSession(accountUserId, session) || !localRules.isCurrentOwner()) {
+                if (countDownLatch != null) {
+                    countDownLatch.countDown();
+                }
+                return;
+            }
             if (added) {
                 notifyCheck = isLast;
             }
@@ -1633,6 +1753,9 @@ public class NotificationsController extends BaseController implements Notificat
             if (!popupArrayAdd.isEmpty() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
                 int popupFinal = popup;
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (!isCurrentNotificationSession(accountUserId, session)) {
+                        return;
+                    }
                     popupMessages.addAll(0, popupArrayAdd);
                     if (ApplicationLoader.mainInterfacePaused || !ApplicationLoader.isScreenOn) {
                         if (popupFinal == 3 || popupFinal == 1 && ApplicationLoader.isScreenOn || popupFinal == 2 && !ApplicationLoader.isScreenOn) {
@@ -1648,69 +1771,51 @@ public class NotificationsController extends BaseController implements Notificat
                 });
             }
             if (isFcm || hasScheduled) {
-                if (edited) {
-                    if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("NotificationsController processNewMessages: edited branch, showOrUpdateNotification " + notifyCheck);
+                int oldUnreadCount = total_unread_count;
+                int oldDialogCount = pushDialogs.size();
+                // Count every accepted message, not the first input (which may be filtered or a story).
+                // Story updates and edits in a mixed batch must not suppress its new messages.
+                for (MessageObject messageObject : acceptedMessages) {
+                    if (!isFcm && !messageObject.messageOwner.from_scheduled) {
+                        continue;
                     }
-                    delayedPushMessages.clear();
-                    showOrUpdateNotification(notifyCheck);
-                } else if (added) {
-                    if (BuildVars.LOGS_ENABLED) {
-                        FileLog.d("NotificationsController processNewMessages: added branch");
-                    }
-                    MessageObject messageObject = messageObjects.get(0);
-                    long dialog_id = messageObject.getDialogId();
-                    long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(dialog_id));
-                    Boolean isChannel;
-                    if (messageObject.isFcmMessage()) {
-                        isChannel = messageObject.localChannel;
-                    } else {
-                        isChannel = null;
-                    }
-                    int old_unread_count = total_unread_count;
-
-                    int notifyOverride = getNotifyOverride(preferences, dialog_id, topicId);
-                    boolean canAddValue;
-                    if (notifyOverride == -1) {
-                        canAddValue = isGlobalNotificationsEnabled(dialog_id, isChannel, messageObject.isReactionPush, messageObject.isStoryReactionPush);
-                    } else {
-                        canAddValue = notifyOverride != 2;
-                    }
-
-                    Integer currentCount = pushDialogs.get(dialog_id);
+                    long dialogId = messageObject.getDialogId();
+                    long topicId = MessageObject.getTopicId(currentAccount, messageObject.messageOwner, getMessagesController().isForum(dialogId));
+                    Boolean isChannel = messageObject.isFcmMessage() ? messageObject.localChannel : null;
+                    int notifyOverride = getNotifyOverride(preferences, dialogId, topicId);
+                    boolean canAddValue = notifyOverride == -1
+                            ? isGlobalNotificationsEnabled(dialogId, isChannel, messageObject.isReactionPush, messageObject.isStoryReactionPush)
+                            : notifyOverride != 2;
+                    Integer currentCount = pushDialogs.get(dialogId);
                     int newCount = currentCount != null ? currentCount + 1 : 1;
-
                     if (notifyCheck && !canAddValue) {
-                        Integer override = pushDialogsOverrideMention.get(dialog_id);
+                        Integer override = pushDialogsOverrideMention.get(dialogId);
                         if (override != null && override != 0) {
                             canAddValue = true;
                             newCount = override;
                         }
                     }
-                    canAddValue = canAddValue && !messageObject.isStoryPush;
-
                     if (canAddValue) {
-                        if (getMessagesController().isCommunity(dialog_id)) {
+                        if (getMessagesController().isCommunity(dialogId)) {
 
-                        } else if (getMessagesController().isForum(dialog_id)) {
+                        } else if (getMessagesController().isForum(dialogId)) {
                             total_unread_count -= currentCount != null && currentCount > 0 ? 1 : 0;
                             total_unread_count += newCount > 0 ? 1 : 0;
                         } else {
-                            if (currentCount != null) {
-                                total_unread_count -= currentCount;
-                            }
-                            total_unread_count += newCount;
+                            total_unread_count += newCount - (currentCount != null ? currentCount : 0);
                         }
-                        pushDialogs.put(dialog_id, newCount);
+                        pushDialogs.put(dialogId, newCount);
                     }
-                    if (old_unread_count != total_unread_count || storiesUpdated) {
-                        delayedPushMessages.clear();
-                        if (BuildVars.LOGS_ENABLED) {
-                            FileLog.d("NotificationsController processNewMessages: added branch: " + notifyCheck);
-                        }
-                        showOrUpdateNotification(notifyCheck);
+                }
+                if (added || edited) {
+                    delayedPushMessages.clear();
+                    showOrUpdateNotification(notifyCheck);
+                    if (oldUnreadCount != total_unread_count || oldDialogCount != pushDialogs.size() || storiesUpdated) {
                         int pushDialogsCount = pushDialogs.size();
                         AndroidUtilities.runOnUIThread(() -> {
+                            if (!isCurrentNotificationSession(accountUserId, session)) {
+                                return;
+                            }
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.notificationsCountUpdated, currentAccount);
                             getNotificationCenter().postNotificationName(NotificationCenter.dialogsUnreadCounterChanged, pushDialogsCount);
                         });
@@ -1719,6 +1824,28 @@ public class NotificationsController extends BaseController implements Notificat
                     if (showBadgeNumber) {
                         setBadge(getTotalAllUnreadCount());
                     }
+                }
+            }
+            if (filteredExisting) {
+                showOrUpdateNotification(false);
+            }
+            if (!popupArrayRemove.isEmpty()) {
+                final int pushDialogsCount = pushDialogs.size();
+                final boolean filteredExistingFinal = filteredExisting;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!isCurrentNotificationSession(accountUserId, session)) {
+                        return;
+                    }
+                    popupMessages.removeAll(popupArrayRemove);
+                    popupReplyMessages.removeAll(popupArrayRemove);
+                    NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.pushMessagesUpdated);
+                    if (filteredExistingFinal) {
+                        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.notificationsCountUpdated, currentAccount);
+                        getNotificationCenter().postNotificationName(NotificationCenter.dialogsUnreadCounterChanged, pushDialogsCount);
+                    }
+                });
+                if (filteredExisting && showBadgeNumber) {
+                    setBadge(getTotalAllUnreadCount());
                 }
             }
             if (storiesUpdated) {
@@ -1886,6 +2013,11 @@ public class NotificationsController extends BaseController implements Notificat
             if (!isCurrentNotificationSession(accountUserId, session)) {
                 return;
             }
+            final HihigramNotificationRules localRules = HihigramNotificationRules.forAccount(currentAccount);
+            if (!localRules.isCurrentOwner()) {
+                return;
+            }
+            localRules.keywords().clearActiveHighlights();
             pushDialogs.clear();
             pushMessages.clear();
             pushMessagesDict.clear();
@@ -1918,8 +2050,8 @@ public class NotificationsController extends BaseController implements Notificat
                         continue;
                     }
                     MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
-                    if (isPersonalMessage(messageObject)) {
-                        personalCount++;
+                    if (!localRules.shouldAllow(messageObject)) {
+                        continue;
                     }
                     long dialog_id = messageObject.getDialogId();
                     long original_dialog_id = dialog_id;
@@ -1943,6 +2075,9 @@ public class NotificationsController extends BaseController implements Notificat
                     if (!value || isOpenNotificationTopic(original_dialog_id, topicId)) {
                         continue;
                     }
+                    if (isPersonalMessage(messageObject)) {
+                        personalCount++;
+                    }
                     if (sparseArray == null) {
                         sparseArray = new SparseArray<>();
                         pushMessagesDict.put(did, sparseArray);
@@ -1955,6 +2090,9 @@ public class NotificationsController extends BaseController implements Notificat
                     }
                 }
             }
+            // Keep Telegram's unread/badge totals: this snapshot contains only a bounded recent
+            // message sample, so it cannot reconstruct a rule-filtered unread history accurately.
+            // Rules suppress notification messages; they never change the server read state.
             for (int a = 0; a < dialogs.size(); a++) {
                 long dialog_id = dialogs.keyAt(a);
                 int index = settingsCache.indexOfKey(dialog_id);
@@ -1989,6 +2127,10 @@ public class NotificationsController extends BaseController implements Notificat
                 pushLoop:
                 for (int a = 0; a < push.size(); a++) {
                     MessageObject messageObject = push.get(a);
+                    if (messageObject == null || messageObject.messageOwner == null
+                            || messageObject.currentAccount != currentAccount || !localRules.shouldAllow(messageObject)) {
+                        continue;
+                    }
                     if (messageObject.isReactionPush && pendingReadReactionsSession == session) {
                         for (Pair<Long, HashSet<Integer>> pending : pendingReadReactions) {
                             if (matchesReadReaction(messageObject, pending)) {
@@ -2187,7 +2329,40 @@ public class NotificationsController extends BaseController implements Notificat
                 !NaConfig.INSTANCE.getShowNotificationPreviewWhenLocked().Bool();
     }
 
+    private String formatKeywordNotification(MessageObject messageObject, String text) {
+        if (TextUtils.isEmpty(text) || messageObject == null || messageObject.messageOwner == null
+                || shouldHideNotificationContentForPasscode() || DialogObject.isEncryptedDialog(messageObject.getDialogId())
+                || messageObject.isSecretMedia() || messageObject.hasMediaSpoilers()
+                || !KeywordReminders.forAccount(currentAccount).isHighlighted(messageObject)) {
+            return text;
+        }
+        SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
+        long dialogId = messageObject.getDialogId();
+        boolean channel = messageObject.isFcmMessage() ? messageObject.localChannel
+                : DialogObject.isChatDialog(dialogId) && ChatObject.isChannelAndNotMegaGroup(getMessagesController().getChat(-dialogId));
+        String previewKey = DialogObject.isChatDialog(dialogId)
+                ? (channel ? "EnablePreviewChannel" : "EnablePreviewGroup") : "EnablePreviewAll";
+        if (!preferences.getBoolean("content_preview_" + dialogId, true) || !preferences.getBoolean(previewKey, true)) {
+            return text;
+        }
+        // Include local masking entities as well as Telegram spoilers: even a match label is a disclosure.
+        ArrayList<TLRPC.MessageEntity> entities = AyuFilter.addSpoilerEntities(messageObject,
+                messageObject.messageOwner.entities, messageObject.messageOwner.message);
+        if (entities != null) {
+            for (int i = 0; i < entities.size(); i++) {
+                if (entities.get(i) instanceof TLRPC.TL_messageEntitySpoiler) {
+                    return text;
+                }
+            }
+        }
+        return LocaleController.formatString(R.string.HihigramKeywordNotification, text);
+    }
+
     public String getShortStringForMessage(MessageObject messageObject, String[] userName, boolean[] preview) {
+        return formatKeywordNotification(messageObject, getShortStringForMessageInternal(messageObject, userName, preview));
+    }
+
+    private String getShortStringForMessageInternal(MessageObject messageObject, String[] userName, boolean[] preview) {
         if (shouldHideNotificationContentForPasscode()) {
             return LocaleController.getString(R.string.NotificationHiddenMessage);
         }
@@ -2896,6 +3071,10 @@ public class NotificationsController extends BaseController implements Notificat
     }
 
     private String getStringForMessage(MessageObject messageObject, boolean shortMessage, boolean[] text, boolean[] preview) {
+        return formatKeywordNotification(messageObject, getStringForMessageInternal(messageObject, shortMessage, text, preview));
+    }
+
+    private String getStringForMessageInternal(MessageObject messageObject, boolean shortMessage, boolean[] text, boolean[] preview) {
         if (shouldHideNotificationContentForPasscode()) {
             return LocaleController.getString(R.string.YouHaveNewMessage);
         }

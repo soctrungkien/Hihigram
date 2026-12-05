@@ -388,6 +388,7 @@ import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.filters.RegexChatFiltersListActivity;
 import tw.nekomimi.nekogram.filters.ShadowBanListActivity;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
+import tw.nekomimi.nekogram.helpers.HihigramScamWarning;
 import tw.nekomimi.nekogram.helpers.LocalNameHelper;
 import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
@@ -543,6 +544,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     protected float headerShadowAlpha = 1.0f;
     private int actionBarBackgroundColor;
     private TopView topView;
+    private final HihigramScamWarning hihigramScamWarning = new HihigramScamWarning();
     private long userId;
     private long chatId;
     private long topicId;
@@ -2463,6 +2465,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        hihigramScamWarning.cancel();
         super.onFragmentDestroy();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
@@ -10244,6 +10247,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        checkHihigramScamWarning();
         nowPlayingPollingActive = true;
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
@@ -10295,6 +10299,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onPause() {
+        hihigramScamWarning.cancel();
         super.onPause();
         nowPlayingPollingActive = false;
         cancelNowPlayingPolling();
@@ -10382,6 +10387,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onBecomeFullyHidden() {
+        hihigramScamWarning.cancel();
         if (undoView != null) {
             undoView.hide(true, 0);
         }
@@ -10501,6 +10507,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         transitionAnimationInProress = false;
         checkPhotoDescriptionAlpha();
+        if (isOpen) {
+            checkHihigramScamWarning();
+        }
     }
 
     @Keep
@@ -12126,7 +12135,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private MessagesController.PeerColor peerColor;
 
+    private void checkHihigramScamWarning() {
+        if (!myProfile) {
+            hihigramScamWarning.check(this, userId != 0 ? userId : -chatId);
+        }
+    }
+
     private void updateProfileData(boolean reload) {
+        checkHihigramScamWarning();
         if (avatarContainer == null || nameTextView == null || getParentActivity() == null) {
             return;
         }
@@ -13357,6 +13373,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (listView != null) {
             listView.invalidateViews();
         }
+        checkHihigramScamWarning();
     }
 
     @Override
@@ -16468,6 +16485,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         super.onBecomeFullyVisible();
         writeButtonSetBackground();
         fullyVisible = true;
+        checkHihigramScamWarning();
         createBirthdayEffect();
         // a main tab that appears without a transition (animations off, or a tab switch done in one frame)
         // never gets onTransitionAnimationEnd, so the header is left without its pull-down padding

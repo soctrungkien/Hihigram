@@ -399,7 +399,11 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         Context context = getParentActivity();
         if (context != null && config != null) {
             Object new_value = config.checkConfigFromString(value);
-            if (new_value == null) {
+            CellGroup group = getCellGroup();
+            if (new_value == null || new_value instanceof Integer index && group != null
+                    && position >= 0 && position < group.rows.size()
+                    && group.rows.get(position) instanceof ConfigCellSelectBox selectBox
+                    && !selectBox.isValidSelection(index)) {
                 scrollToRow(key, unknown);
                 return;
             }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramTransferMeasuring">Measuring…</string>
+    <string name="HihigramTransferUnsupported">Unavailable on this device</string>
+    <string name="HihigramTransferHudLine">↓ %1$s · Active: %2$d</string>
+    <string name="HihigramTransferEta">ETA ≈ %1$s</string>
+    <string name="HihigramTransferHudAccessibility">Recent active downloads. %1$s. Speed measures downloaded file bytes, not total network traffic.</string>
+
+    <string name="HihigramTransferMonitorTitle">App performance monitor</string>
+    <string name="HihigramTransferMonitorScope" formatted="false">Updates once a second only while this screen is open. CPU and memory describe this app process, not the whole device. CPU is sampled from process CPU time: 100% means one busy core and can be exceeded on multiple cores.</string>
+    <string name="HihigramTransferAppCpu" formatted="false">App process CPU · 100% = one core</string>
+    <string name="HihigramTransferJavaHeap">Java heap</string>
+    <string name="HihigramTransferJavaValues">Used %1$s · Committed %2$s · Limit %3$s</string>
+    <string name="HihigramTransferNativeHeap">Native heap · allocated</string>
+    <string name="HihigramTransferPss">Process RAM · total PSS</string>
+    <string name="HihigramTransferMemoryExplanation">PSS is proportional resident memory, including this process’s share of shared pages; it is sampled every 5 seconds. Java heap, native allocations and PSS overlap and must not be added together. KiB = 1,024 B; MiB = 1,048,576 B.</string>
+    <string name="HihigramTransferAppRx">App network · RX / received</string>
+    <string name="HihigramTransferAppTx">App network · TX / sent</string>
+    <string name="HihigramTransferNetworkExplanation">Network speeds use Android TrafficStats counters for this app UID, including its services and other processes sharing that UID. They are not device-wide speeds. B/s is bytes per second, not bits. Unsupported counters show unavailable; the first sample establishes a baseline.</string>
+
+    <string name="HihigramTransferLargeTitle">Download a large file?</string>
+    <string name="HihigramTransferLargeMessage">This file is %1$s, above your %2$s limit. Download it now? Other downloads will not be paused.</string>
+    <string name="HihigramTransferDownloadNow">Download</string>
+    <string name="HihigramTransferThresholdTitle">Large download threshold</string>
+    <string name="HihigramTransferThresholdValue">%1$d MB</string>
+    <string name="HihigramTransferThresholdSelected">%1$s · Selected</string>
+    <string name="HihigramTransferThresholdInfo">Confirm explicit manual downloads above this size. 1 MB = 1,000,000 bytes. Auto-downloads and streaming are not interrupted.</string>
+</resources>

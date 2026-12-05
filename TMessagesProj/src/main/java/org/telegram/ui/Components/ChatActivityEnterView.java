@@ -25,7 +25,9 @@ import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Application;
 import android.app.Dialog;
+import android.app.KeyguardManager;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
@@ -70,6 +72,7 @@ import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.text.style.ImageSpan;
 import android.text.style.RelativeSizeSpan;
+import android.text.style.URLSpan;
 import android.util.Property;
 import android.util.TypedValue;
 import android.view.ActionMode;
@@ -178,10 +181,12 @@ import org.telegram.ui.ActionBar.AdjustPanLayoutHelper;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
+import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.BasePermissionsActivity;
+import org.telegram.ui.BubbleActivity;
 import org.telegram.ui.Business.BusinessLinksController;
 import org.telegram.ui.Business.QuickRepliesController;
 import org.telegram.ui.Cells.TextCheckCell;
@@ -224,6 +229,7 @@ import org.telegram.ui.iv.BlockRow;
 import org.telegram.ui.iv.RichEditor;
 import org.telegram.ui.iv.RichHtml;
 import org.telegram.ui.iv.RichMessageConvert;
+import org.telegram.utils.code.highlight.CodeHighlighting;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -235,7 +241,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 import kotlin.Unit;
 import tw.nekomimi.nekogram.helpers.ChatsHelper;
@@ -243,6 +248,7 @@ import tw.nekomimi.nekogram.llm.LlmConfig;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import tw.nekomimi.nekogram.utils.StringUtils;
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.translate.InputTranslationSnapshot;
 import tw.nekomimi.nekogram.translate.Translator;
 import tw.nekomimi.nekogram.translate.TranslatorKt;
 import tw.nekomimi.nekogram.ui.BottomBuilder;
@@ -1030,6 +1036,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
             }
 
+            hihigramSendContextGeneration++;
+            hihigramPaidRecordingSnapshot = null;
+            hihigramRecordingPreviewPending = false;
             delegate.onPreAudioVideoRecord();
             calledRecordRunnable = true;
             recordAudioVideoRunnableStarted = false;
@@ -2775,9 +2784,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.didUpdatePremiumGiftFieldIcon);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.screenStateChanged);
 
         parentActivity = context;
         parentFragment = fragment;
+        observeHihigramHostLifecycle();
         iosLayoutMode = computeIOSInputStyle();
         if (fragment != null) {
             recordingGuid = parentFragment.getClassGuid();
@@ -3074,10 +3085,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                     .setOnSendRich(dialogId, (rich, scheduleDate, scheduleRepeatPeriod, notify) -> {
                         saveRichDraft(rich);
                         if (isInScheduleMode() && scheduleDate == 0) {
+                            if (previewRecordedMessageIfNeeded() || !isHihigramSendContextActive()) return;
+                            final SendMessageInternalParams params = new SendMessageInternalParams();
+                            params.hihigramSnapshot = new HihigramSendSnapshot();
                             AlertsCreator.createScheduleDatePickerDialog(parentActivity, dialogId, new AlertsCreator.ScheduleDatePickerDelegate() {
                                 @Override
                                 public void didSelectDate(boolean notify2, int scheduleDate2, int scheduleRepeatPeriod2) {
-                                    sendMessageInternal(notify2, scheduleDate2, scheduleRepeatPeriod2, 0, true);
+                                    if (!params.hihigramSnapshot.isValid()) return;
+                                    sendMessageInternal(notify2, scheduleDate2, scheduleRepeatPeriod2, 0, true, params);
                                 }
                             }, resourcesProvider);
                         } else {
@@ -3100,10 +3115,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                         doneEditingMessage();
                     } else {
                         if (isInScheduleMode() && scheduleDate == 0) {
+                            if (previewRecordedMessageIfNeeded() || !isHihigramSendContextActive()) return;
+                            final SendMessageInternalParams params = new SendMessageInternalParams();
+                            params.hihigramSnapshot = new HihigramSendSnapshot();
                             AlertsCreator.createScheduleDatePickerDialog(parentActivity, dialogId, new AlertsCreator.ScheduleDatePickerDelegate() {
                                 @Override
                                 public void didSelectDate(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
-                                    final boolean shownDialog = sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true);
+                                    if (!params.hihigramSnapshot.isValid()) return;
+                                    final boolean shownDialog = sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true, params);
                                     if (messageSendPreview != null) {
                                         messageSendPreview.dismiss(!shownDialog);
                                         messageSendPreview = null;
@@ -3241,50 +3260,34 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (recordCircle.isSendButtonVisible()) {
                         if (!hasRecordVideo || calledRecordRunnable) {
                             startedDraggingX = -1;
+                            if (shouldPreviewRecordedMessage()) {
+                                if (!previewRecordedMessageIfNeeded()) {
+                                    sendMessage();
+                                }
+                                getParent().requestDisallowInterceptTouchEvent(true);
+                                return true;
+                            }
                             if (hasRecordVideo && isInVideoMode()) {
                                 if (AlertsCreator.needsPaidMessageAlert(currentAccount, dialog_id)) {
-                                    if (slideText != null) {
-                                        slideText.setEnabled(false);
-                                    }
-                                    delegate.toggleVideoRecordingPause();
-                                    AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(!AyuGhostController.getInstance(UserConfig.selectedAccount).isSendWithoutSound(), 0, 0, payStars, false);
-                                    });
+                                    sendHihigramPaidRecording();
                                     return true;
                                 }
-                                delegate.needStartRecordVideo(NekoConfig.confirmAVMessage.Bool() ? 3 : 1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                                delegate.needStartRecordVideo(shouldPreviewRecordedMessage() ? 3 : 1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                                 sendButton.setEffect(effectId = 0);
-                            } else if (NekoConfig.confirmAVMessage.Bool()) {
+                            } else if (shouldPreviewRecordedMessage()) {
                                 MediaController.getInstance().stopRecording(2, true, 0, voiceOnce, 0);
                             } else {
                                 if (recordingAudioVideo && isInScheduleMode()) {
                                     AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, false, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, false, 0), resourcesProvider);
                                 }
                                 if (AlertsCreator.needsPaidMessageAlert(currentAccount, dialog_id)) {
-                                    if (isInVideoMode()) {
-                                        if (slideText != null) {
-                                            slideText.setEnabled(false);
-                                        }
-                                        delegate.toggleVideoRecordingPause();
-                                    } else {
-                                        if (sendButtonVisible) {
-                                            calledRecordRunnable = true;
-                                        }
-                                        MediaController.getInstance().toggleRecordingPause(voiceOnce);
-                                        delegate.needStartRecordAudio(0);
-                                        if (slideText != null) {
-                                            slideText.setEnabled(false);
-                                        }
-                                    }
-                                    AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(!AyuGhostController.getInstance(UserConfig.selectedAccount).isSendWithoutSound(), 0, 0, payStars, false);
-                                    });
+                                    sendHihigramPaidRecording();
                                     return true;
                                 }
                                 MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
                                 delegate.needStartRecordAudio(0);
                             }
-                            if (!NekoConfig.confirmAVMessage.Bool()) {
+                            if (!shouldPreviewRecordedMessage()) {
                                 recordingAudioVideo = false;
                                 messageTransitionIsRunning = false;
                                 animateIOSRecordPanelOut();
@@ -3370,45 +3373,36 @@ public class ChatActivityEnterView extends FrameLayout implements
                             sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
                         } else if (!hasRecordVideo || calledRecordRunnable) {
                             startedDraggingX = -1;
+                            if (shouldPreviewRecordedMessage()) {
+                                if (!previewRecordedMessageIfNeeded()) {
+                                    sendMessage();
+                                }
+                                getParent().requestDisallowInterceptTouchEvent(true);
+                                return true;
+                            }
                             if (hasRecordVideo && isInVideoMode()) {
                                 if (AlertsCreator.needsPaidMessageAlert(currentAccount, dialog_id)) {
-                                    if (slideText != null) {
-                                        slideText.setEnabled(false);
-                                    }
-                                    delegate.toggleVideoRecordingPause();
-                                    AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(!AyuGhostController.getInstance(UserConfig.selectedAccount).isSendWithoutSound(), 0, 0, payStars, false);
-                                    });
+                                    sendHihigramPaidRecording();
                                     return true;
                                 }
                                 CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
                                 pendingCameraFront = null;
-                                delegate.needStartRecordVideo(NekoConfig.confirmAVMessage.Bool() ? 3 : 1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                                delegate.needStartRecordVideo(shouldPreviewRecordedMessage() ? 3 : 1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                                 sendButton.setEffect(effectId = 0);
                             } else if (!sendVoiceEnabled) {
                                 delegate.needShowMediaBanHint();
                             } else {
                                 if (AlertsCreator.needsPaidMessageAlert(currentAccount, dialog_id)) {
-                                    if (sendButtonVisible) {
-                                        calledRecordRunnable = true;
-                                    }
-                                    MediaController.getInstance().toggleRecordingPause(voiceOnce);
-                                    delegate.needStartRecordAudio(0);
-                                    if (slideText != null) {
-                                        slideText.setEnabled(false);
-                                    }
-                                    AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, payStars -> {
-                                        sendMessageInternal(!AyuGhostController.getInstance(UserConfig.selectedAccount).isSendWithoutSound(), 0, 0, payStars, false);
-                                    });
+                                    sendHihigramPaidRecording();
                                     return true;
                                 }
-                                if (!NekoConfig.confirmAVMessage.Bool() && recordingAudioVideo && isInScheduleMode()) {
+                                if (!shouldPreviewRecordedMessage() && recordingAudioVideo && isInScheduleMode()) {
                                     AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, voiceOnce, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, voiceOnce, 0), resourcesProvider);
                                 }
                                 delegate.needStartRecordAudio(0);
-                                MediaController.getInstance().stopRecording(NekoConfig.confirmAVMessage.Bool() ? 2 : isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
+                                MediaController.getInstance().stopRecording(shouldPreviewRecordedMessage() ? 2 : isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
                             }
-                            if (!NekoConfig.confirmAVMessage.Bool()) {
+                            if (!shouldPreviewRecordedMessage()) {
                                 recordingAudioVideo = false;
                                 messageTransitionIsRunning = false;
                                 animateIOSRecordPanelOut();
@@ -3516,6 +3510,12 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (recordCircle.isSendButtonVisible()) {
                     if (!hasRecordVideo || calledRecordRunnable) {
                         startedDraggingX = -1;
+                        if (shouldPreviewRecordedMessage()) {
+                            if (!previewRecordedMessageIfNeeded()) {
+                                sendMessage();
+                            }
+                            return;
+                        }
                         if (hasRecordVideo && isInVideoMode) {
                             delegate.needStartRecordVideo(1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                         } else {
@@ -4404,6 +4404,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void resetRecordedState() {
+        hihigramSendContextGeneration++;
+        hihigramPaidRecordingSnapshot = null;
+        hihigramRecordingPreviewPending = false;
         if (audioTimelineView != null) {
             audioTimelineView.setPlaying(false);
         }
@@ -5323,10 +5326,14 @@ public class ChatActivityEnterView extends FrameLayout implements
                         if (sendPopupWindow != null && sendPopupWindow.isShowing()) {
                             sendPopupWindow.dismiss();
                         }
+                        if (previewRecordedMessageIfNeeded() || !isHihigramSendContextActive()) return;
+                        final SendMessageInternalParams params = new SendMessageInternalParams();
+                        params.hihigramSnapshot = new HihigramSendSnapshot();
                         AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), new AlertsCreator.ScheduleDatePickerDelegate() {
                             @Override
                             public void didSelectDate(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
-                                sendMessageInternal(notify, scheduleDate, 0, 0, true);
+                                if (!params.hihigramSnapshot.isValid()) return;
+                                sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true, params);
                             }
                         }, resourcesProvider);
                     });
@@ -5658,10 +5665,14 @@ public class ChatActivityEnterView extends FrameLayout implements
         boolean sendWithoutSoundButtonValue = !(self || slowModeTimer > 0 && !isInScheduleMode());
         if (scheduleButtonValue) {
             options.add(R.drawable.msg_calendar2, getString(self ? R.string.SetReminder : R.string.ScheduleMessage), () -> {
+                if (previewRecordedMessageIfNeeded() || !isHihigramSendContextActive()) return;
+                final SendMessageInternalParams params = new SendMessageInternalParams();
+                params.hihigramSnapshot = new HihigramSendSnapshot();
                 AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), new AlertsCreator.ScheduleDatePickerDelegate() {
                     @Override
                     public void didSelectDate(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
-                        sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true);
+                        if (!params.hihigramSnapshot.isValid()) return;
+                        sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true, params);
                         if (messageSendPreview != null) {
                             messageSendPreview.dismissInstant();
                             messageSendPreview = null;
@@ -5865,33 +5876,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (TextUtils.isEmpty(command)) {
                         return;
                     }
-                    if (isInScheduleMode()) {
-                        AlertsCreator.createScheduleDatePickerDialog(parentActivity, dialog_id, (notify, scheduleDate, scheduleRepeatPeriod) -> {
-                            final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, notify, scheduleDate, scheduleRepeatPeriod, null, false);
-                            params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
-                            params.effect_id = effectId;
-                            SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                            setFieldText("");
-                            botCommandsMenuContainer.dismiss();
-                            sendButton.setEffect(effectId = 0);
-                        }, resourcesProvider);
-                    } else {
-                        if (parentFragment != null && parentFragment.checkSlowMode(view)) {
-                            return;
-                        }
-                        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
-                            final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
-                            params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
-                            params.effect_id = effectId;
-                            params.payStars = stars;
-                            params.monoForumPeer = getSendMonoForumPeerId();
-                            params.suggestionParams = getSendMessageSuggestionParams();
-                            SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                            setFieldText("");
-                            botCommandsMenuContainer.dismiss();
-                            sendButton.setEffect(effectId = 0);
-                        });
-                    }
+                    sendBotCommand(command, false, () -> botCommandsMenuContainer.dismiss());
                 }
             }
         });
@@ -5990,6 +5975,14 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         CanvasButton canvasButton;
+
+        @Override
+        protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
+            // Draft loading can suppress registered TextWatchers, but must still invalidate an
+            // outstanding translation even when an edit is later undone to identical text.
+            hihigramTranslationTextRevision++;
+            super.onTextChanged(text, start, lengthBefore, lengthAfter);
+        }
 
         @Override
         protected void onScrollChanged(int horiz, int vert, int oldHoriz, int oldVert) {
@@ -6167,6 +6160,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         @Override
         protected void onSelectionChanged(int selStart, int selEnd) {
             super.onSelectionChanged(selStart, selEnd);
+            hihigramTranslationSelectionRevision++;
             if (delegate != null) {
                 delegate.onTextSelectionChanged(selStart, selEnd);
             }
@@ -6869,82 +6863,157 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         translateComment(target, 0);
     }
 
-    private void translateComment(Locale target, int provider) {
-        if (messageEditText == null) return;
+    private long hihigramTranslationTextRevision;
+    private long hihigramTranslationSelectionRevision;
+    private HihigramInputTranslation hihigramInputTranslation;
 
+    private void translateComment(Locale target, int provider) {
+        if (hihigramInputTranslation != null) {
+            hihigramInputTranslation.cancel();
+        }
+        if (messageEditText == null || TextUtils.isEmpty(messageEditText.getText()) || !isHihigramSendContextActive()) return;
+        final Editable fullDraft = messageEditText.getText();
         int start = messageEditText.getSelectionStart();
         int end = messageEditText.getSelectionEnd();
-        CharSequence text = messageEditText.getText();
-        if (start != end) {
-            text = text.subSequence(start, end);
+        if (start < 0 || end < 0 || start == end) {
+            start = 0;
+            end = fullDraft.length();
+        }
+        try {
+            // Expand partial linked labels against the full rich draft BEFORE taking a subsequence.
+            final int[] range = Translator.getInputTranslationRange(fullDraft, start, end);
+            final InputTranslationSnapshot draft = Translator.snapshotInputTranslation(fullDraft);
+            final HihigramInputTranslation request = new HihigramInputTranslation(
+                    fullDraft, draft, range[0], range[1], target, provider, buildInputTranslationContext(provider));
+            hihigramInputTranslation = request;
+            // Allow a closing input menu/action mode to finish its selection change first.
+            messageEditText.post(() -> request.start(true));
+        } catch (Exception e) {
+            FileLog.e(e);
+            AlertUtil.showSimpleAlert(parentActivity, e);
+        }
+    }
+
+    private class HihigramInputTranslation {
+        final EditTextCaption editor = messageEditText;
+        final HihigramSendSnapshot context = new HihigramSendSnapshot();
+        final long textRevision = hihigramTranslationTextRevision;
+        final boolean skipLinks = NaConfig.INSTANCE.getSkipLinksWhenTranslating().Bool();
+        final Editable editable;
+        final InputTranslationSnapshot draft;
+        final int start;
+        final int end;
+        final Locale target;
+        final int provider;
+        final String llmContext;
+        final CharSequence query;
+        long selectionRevision;
+        int selectionStart;
+        int selectionEnd;
+        int attempt;
+        boolean cancelled;
+        AlertDialog status;
+
+        HihigramInputTranslation(Editable editable, InputTranslationSnapshot draft, int start, int end,
+                                 Locale target, int provider, String llmContext) {
+            this.editable = editable;
+            this.draft = draft;
+            this.start = start;
+            this.end = end;
+            this.target = target;
+            this.provider = provider;
+            this.llmContext = llmContext;
+            query = draft.getText().subSequence(start, end);
         }
 
-        String origin = text.toString();
-        String llmContext = buildInputTranslationContext(provider);
+        boolean isCurrent() {
+            return !cancelled && hihigramInputTranslation == this && messageEditText == editor
+                    && editor.isAttachedToWindow() && editor.getText() == editable && context.isValid()
+                    && hihigramTranslationTextRevision == textRevision
+                    && hihigramTranslationSelectionRevision == selectionRevision
+                    && editor.getSelectionStart() == selectionStart && editor.getSelectionEnd() == selectionEnd
+                    && skipLinks == NaConfig.INSTANCE.getSkipLinksWhenTranslating().Bool() && draft.matches(editable);
+        }
 
-        if (llmContext != null) {
-            Translator.translateWithContext(target, origin, new ArrayList<>(), llmContext, provider, new Translator.Companion.TranslateCallBack2() {
-                final AtomicBoolean cancel = new AtomicBoolean();
-                AlertDialog status = AlertUtil.showProgress(parentActivity);
+        void dismissStatus() {
+            if (status != null) {
+                final AlertDialog dialog = status;
+                status = null;
+                dialog.dismiss();
+            }
+        }
 
-                {
-                    status.setOnCancelListener((__) -> {
-                        cancel.set(true);
-                    });
-                    status.show();
-                }
+        void cancel() {
+            cancelled = true;
+            if (hihigramInputTranslation == this) {
+                hihigramInputTranslation = null;
+            }
+            dismissStatus();
+        }
 
+        void start(boolean firstAttempt) {
+            if (firstAttempt) {
+                selectionRevision = hihigramTranslationSelectionRevision;
+                selectionStart = editor.getSelectionStart();
+                selectionEnd = editor.getSelectionEnd();
+            }
+            if (!isCurrent()) {
+                cancel();
+                return;
+            }
+            final int currentAttempt = ++attempt;
+            status = AlertUtil.showProgress(parentActivity);
+            status.setOnCancelListener(dialog -> cancel());
+            status.show();
+            // Initial request and EVERY retry use the same frozen rich query and rich callback API.
+            Translator.translateInput(target, query, llmContext, firstAttempt ? provider : 0, new Translator.Companion.TranslateInputCallBack() {
                 @Override
-                public void onSuccess(@NotNull TLRPC.TL_textWithEntities finalText) {
-                    status.dismiss();
-                    String translation = finalText.text;
-                    if (start == end) messageEditText.replaceTextInternal(0, messageEditText.getText().length(), translation);
-                    else messageEditText.replaceTextInternal(start, end, translation);
+                public void onSuccess(@NotNull CharSequence translation) {
+                    if (attempt != currentAttempt) return;
+                    dismissStatus();
+                    if (!isCurrent()) {
+                        cancel();
+                        return;
+                    }
+                    cancel();
+                    final int oldInnerTextChange = innerTextChange;
+                    final boolean oldIgnoreTextChange = ignoreTextChange;
+                    try {
+                        // Translation is insertion-only, even with send-by-Enter and a trailing LF.
+                        innerTextChange = 2;
+                        ignoreTextChange = true;
+                        editor.replaceTextInternal(start, end, translation);
+                        editor.invalidateQuotes(true);
+                        editor.invalidateSpoilers();
+                        editor.notifySpansChanged();
+                    } finally {
+                        innerTextChange = oldInnerTextChange;
+                        ignoreTextChange = oldIgnoreTextChange;
+                    }
+                    if (delegate != null) {
+                        delegate.onTextChanged(editor.getText(), true, false);
+                    }
                 }
 
                 @Override
                 public void onFailed(boolean unsupported, @NotNull String message) {
-                    status.dismiss();
-                    AlertUtil.showTransFailedDialog(parentActivity, unsupported, message, () -> {
-                        status = AlertUtil.showProgress(parentActivity);
-                        status.show();
-                        Translator.translateWithContext(target, origin, new ArrayList<>(), null, provider, this);
+                    if (attempt != currentAttempt) return;
+                    dismissStatus();
+                    if (!isCurrent()) {
+                        cancel();
+                        return;
+                    }
+                    status = AlertUtil.createTransFailedDialog(parentActivity, unsupported, message, () -> {
+                        // Resolve the provider selected by the failure dialog, but retain this
+                        // request's rich query, redacted context and original draft/selection guard.
+                        if (attempt == currentAttempt) {
+                            dismissStatus();
+                            start(false);
+                        }
                     });
-                }
-            });
-        } else {
-            Translator.translate(target, origin, provider, new Translator.Companion.TranslateCallBack() {
-
-                final AtomicBoolean cancel = new AtomicBoolean();
-                AlertDialog status = AlertUtil.showProgress(parentActivity);
-
-                {
-
-                    status.setOnCancelListener((__) -> {
-                        cancel.set(true);
-                    });
-
+                    status.setOnCancelListener(dialog -> cancel());
                     status.show();
-
                 }
-
-                @Override
-                public void onSuccess(@NotNull String translation) {
-                    status.dismiss();
-                    if (start == end) messageEditText.replaceTextInternal(0, messageEditText.getText().length(), translation);
-                    else messageEditText.replaceTextInternal(start, end, translation);
-                }
-
-                @Override
-                public void onFailed(boolean unsupported, @NotNull String message) {
-                    status.dismiss();
-                    AlertUtil.showTransFailedDialog(parentActivity, unsupported, message, () -> {
-                        status = AlertUtil.showProgress(parentActivity);
-                        status.show();
-                        Translator.translate(target, origin, 0, this);
-                    });
-                }
-
             });
         }
     }
@@ -6962,7 +7031,8 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             return null;
         }
 
-        String replyText = replyingMessageObject.messageOwner.message;
+        String replyText = Translator.redactTranslationContext(replyingMessageObject.messageOwner.message,
+                replyingMessageObject.messageOwner.entities);
         if (TextUtils.isEmpty(replyText)) {
             return null;
         }
@@ -7122,6 +7192,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     public void cancelRecordingAudioVideo() {
+        hihigramSendContextGeneration++;
+        hihigramPaidRecordingSnapshot = null;
+        hihigramRecordingPreviewPending = false;
         if (hasRecordVideo && isInVideoMode()) {
             CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
             pendingCameraFront = null;
@@ -7422,6 +7495,10 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     public void onDestroy() {
+        stopObservingHihigramHostLifecycle();
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.screenStateChanged);
+        invalidateHihigramHostContinuations();
+        hihigramRecordingPreviewPending = false;
         if (audioTimelineView != null) {
             audioTimelineView.destroy();
         }
@@ -7561,6 +7638,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
 
     public void onPause() {
         isPaused = true;
+        invalidateHihigramHostContinuations();
         if (senderSelectPopupWindow != null) {
             senderSelectPopupWindow.setPauseNotifications(false);
             senderSelectPopupWindow.dismiss();
@@ -7620,6 +7698,10 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     public void setDialogId(long id, int account) {
+        if (dialog_id != id || currentAccount != account) {
+            invalidateHihigramHostContinuations();
+            hihigramRecordingPreviewPending = false;
+        }
         dialog_id = id;
         if (currentAccount != account) {
             notificationsLocker.unlock();
@@ -8328,6 +8410,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     private void hideRecordedAudioPanelInternal() {
+        hihigramRecordingPreviewPending = false;
         audioToSendPath = null;
         audioToSend = null;
         audioToSendMessageObject = null;
@@ -8372,6 +8455,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     public boolean sendMessage() {
+        if (previewRecordedMessageIfNeeded()) {
+            return true;
+        }
         if (richDraftActive && !UserConfig.getInstance(currentAccount).isPremium()) {
             RichEditor.openConversionSheet(getContext(), this::openRichEditorWithoutFormatting, () -> {
                 if (parentFragment != null) {
@@ -8381,10 +8467,16 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             return true;
         }
         if (isInScheduleMode()) {
+            final HihigramSendSnapshot snapshot = new HihigramSendSnapshot();
             AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), new AlertsCreator.ScheduleDatePickerDelegate() {
                 @Override
                 public void didSelectDate(boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
-                    final boolean shownDialog = sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true);
+                    if (!snapshot.isValid()) {
+                        return;
+                    }
+                    final SendMessageInternalParams params = new SendMessageInternalParams();
+                    params.hihigramSnapshot = snapshot;
+                    final boolean shownDialog = sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, 0, true, params);
                     if (messageSendPreview != null) {
                         messageSendPreview.dismiss(!shownDialog);
                         messageSendPreview = null;
@@ -8398,15 +8490,499 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     private boolean premiumEmojiBulletin = true;
+    private AlertDialog hihigramSendConfirmationDialog;
+    private boolean hihigramRecordingPreviewPending;
+    private HihigramSendSnapshot hihigramPaidRecordingSnapshot;
+    private int hihigramSendContextGeneration;
+
+    private boolean shouldPreviewRecordedMessage() {
+        return NekoConfig.confirmAVMessage.Bool() || NaConfig.INSTANCE.getConfirmVoice().Bool();
+    }
+
+    private boolean hasUsableHihigramRecordingPreview() {
+        return !TextUtils.isEmpty(audioToSendPath)
+                && (audioToSend != null || videoToSendMessageObject != null
+                && videoToSendMessageObject.estimatedDuration > 0);
+    }
+
+    // Stop to a preview before opening either the schedule or paid-message dialog.
+    // Never continue sending from the asynchronous preview-ready notification.
+    private boolean previewRecordedMessageIfNeeded() {
+        // A second tap must not turn a preview still being prepared into a send, including if
+        // the preference is changed while preparation is in flight.
+        if (hihigramRecordingPreviewPending) {
+            return true;
+        }
+        if (!shouldPreviewRecordedMessage() || !recordingAudioVideo
+                || audioToSend != null || videoToSendMessageObject != null) {
+            return false;
+        }
+        if (!isHihigramSendContextActive()) {
+            return true;
+        }
+        hihigramRecordingPreviewPending = true;
+        startedDraggingX = -1;
+        if (hasRecordVideo && isInVideoMode()) {
+            CameraController.getInstance().cancelOnInitRunnable(onFinishInitCameraRunnable);
+            pendingCameraFront = null;
+            delegate.needStartRecordVideo(3, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+        } else {
+            delegate.needStartRecordAudio(0);
+            MediaController.getInstance().stopRecording(2, true, 0, voiceOnce, 0);
+        }
+        return true;
+    }
+
+    private void pauseHihigramRecordingForPayment(HihigramSendSnapshot snapshot) {
+        if (!recordingAudioVideo || audioToSend != null || videoToSendMessageObject != null
+                || (isInVideoMode() ? delegate.isVideoRecordingPaused() : MediaController.getInstance().isRecordingPaused())) {
+            return;
+        }
+        snapshot.waitingForRecordingPreview = true;
+        hihigramPaidRecordingSnapshot = snapshot;
+        if (slideText != null) {
+            slideText.setEnabled(false);
+        }
+        if (isInVideoMode()) {
+            delegate.toggleVideoRecordingPause();
+        } else {
+            if (sendButtonVisible) {
+                calledRecordRunnable = true;
+            }
+            MediaController.getInstance().toggleRecordingPause(voiceOnce);
+            delegate.needStartRecordAudio(0);
+        }
+    }
+
+    private void sendHihigramPaidRecording() {
+        if (!isHihigramSendContextActive() || previewRecordedMessageIfNeeded()) {
+            return;
+        }
+        final SendMessageInternalParams params = new SendMessageInternalParams();
+        params.hihigramSnapshot = new HihigramSendSnapshot();
+        pauseHihigramRecordingForPayment(params.hihigramSnapshot);
+        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
+            if (params.hihigramSnapshot.isValid()) {
+                sendMessageInternal(!AyuGhostController.getInstance(currentAccount).isSendWithoutSound(), 0, 0, stars, false, params);
+            }
+        });
+    }
+
+    private Application.ActivityLifecycleCallbacks hihigramHostLifecycle;
+    private boolean hihigramHostResumed;
+
+    private void invalidateHihigramHostContinuations() {
+        hihigramSendContextGeneration++;
+        hihigramPaidRecordingSnapshot = null;
+        dismissHihigramSendConfirmation();
+        if (hihigramInputTranslation != null) {
+            hihigramInputTranslation.cancel();
+        }
+    }
+
+    private void observeHihigramHostLifecycle() {
+        final ForegroundDetector foreground = ForegroundDetector.getInstance();
+        hihigramHostResumed = foreground != null && foreground.getForegroundActivity() == parentActivity;
+        hihigramHostLifecycle = new Application.ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityCreated(Activity activity, Bundle state) { }
+
+            @Override
+            public void onActivityStarted(Activity activity) { }
+
+            @Override
+            public void onActivityResumed(Activity activity) {
+                if (activity == parentActivity) {
+                    hihigramHostResumed = true;
+                }
+            }
+
+            @Override
+            public void onActivityPaused(Activity activity) {
+                if (activity == parentActivity) {
+                    hihigramHostResumed = false;
+                    invalidateHihigramHostContinuations();
+                }
+            }
+
+            @Override
+            public void onActivityStopped(Activity activity) {
+                if (activity == parentActivity) {
+                    hihigramHostResumed = false;
+                    invalidateHihigramHostContinuations();
+                }
+            }
+
+            @Override
+            public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
+
+            @Override
+            public void onActivityDestroyed(Activity activity) {
+                if (activity == parentActivity) {
+                    hihigramHostResumed = false;
+                    invalidateHihigramHostContinuations();
+                    stopObservingHihigramHostLifecycle();
+                }
+            }
+        };
+        try {
+            parentActivity.getApplication().registerActivityLifecycleCallbacks(hihigramHostLifecycle);
+        } catch (Exception e) {
+            hihigramHostLifecycle = null;
+            hihigramHostResumed = false;
+            FileLog.e(e);
+        }
+    }
+
+    private void stopObservingHihigramHostLifecycle() {
+        if (hihigramHostLifecycle != null && parentActivity != null) {
+            parentActivity.getApplication().unregisterActivityLifecycleCallbacks(hihigramHostLifecycle);
+            hihigramHostLifecycle = null;
+        }
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) {
+            invalidateHihigramHostContinuations();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        invalidateHihigramHostContinuations();
+    }
+
+    private boolean isHihigramSendContextActive() {
+        if (destroyed || parentActivity == null || parentActivity.isFinishing() || parentActivity.isDestroyed()
+                || !hihigramHostResumed || hihigramHostLifecycle == null
+                || UserConfig.selectedAccount != currentAccount || !UserConfig.getInstance(currentAccount).isClientActivated()
+                || UserConfig.getInstance(currentAccount).getClientUserId() <= 0
+                || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter || !ApplicationLoader.isScreenOn) {
+            return false;
+        }
+        final ForegroundDetector foreground = ForegroundDetector.getInstance();
+        if (foreground == null || foreground.getForegroundActivity() != parentActivity) {
+            return false;
+        }
+        final PowerManager power = (PowerManager) parentActivity.getSystemService(Context.POWER_SERVICE);
+        final KeyguardManager keyguard = (KeyguardManager) parentActivity.getSystemService(Context.KEYGUARD_SERVICE);
+        if (power == null || !power.isInteractive() || keyguard == null || keyguard.isKeyguardLocked()) {
+            return false;
+        }
+        if (parentFragment != null) {
+            if (isPaused || parentFragment.getParentActivity() != parentActivity
+                    || parentFragment.getCurrentAccount() != currentAccount) {
+                return false;
+            }
+            // Structural/pane ownership, not window focus: a positive dialog callback owns focus.
+            // The composer itself may be hidden for a bot's /start action.
+            if (parentActivity instanceof LaunchActivity) {
+                return LaunchActivity.isHihigramActiveFragment(parentFragment);
+            }
+            // The shared LaunchActivity gate intentionally cannot establish bubble ownership.
+            // Keep supported bubble composers, but prove ownership against THIS bubble's layout.
+            if (parentActivity instanceof BubbleActivity && parentFragment.isInBubbleMode()) {
+                final INavigationLayout layout = ((BubbleActivity) parentActivity).actionBarLayout;
+                final View view = parentFragment.getFragmentView();
+                return layout != null && parentFragment.getParentLayout() == layout
+                        && layout.getLastFragment() == parentFragment && layout.getView().isShown()
+                        && !layout.isInPreviewMode() && !layout.isInPassivePreviewMode()
+                        && !layout.isTransitionAnimationInProgress() && !layout.isSwipeInProgress()
+                        && !parentFragment.isFinished && !parentFragment.isFinishing() && !parentFragment.isPaused()
+                        && !parentFragment.isRemovingFromStack() && !parentFragment.isInPreviewMode()
+                        && !parentFragment.getInPassivePreviewMode() && !BaseFragment.hasSheets(parentFragment)
+                        && !parentFragment.hasStoryViewer() && view != null && view.isAttachedToWindow() && view.isShown()
+                        && view.getWindowVisibility() == VISIBLE;
+            }
+            return false;
+        }
+        // Story and popup hosts do not consistently forward EnterView.onPause(). Prove both the
+        // actual Activity lifecycle and ownership by the constructor's visible, attached host.
+        final View decor = parentActivity.getWindow() == null ? null : parentActivity.getWindow().getDecorView();
+        if (!isAttachedToWindow() || !isShown() || getWindowVisibility() != VISIBLE
+                || sizeNotifierLayout == null || !sizeNotifierLayout.isAttachedToWindow() || !sizeNotifierLayout.isShown()
+                || sizeNotifierLayout.getWindowVisibility() != VISIBLE
+                || decor == null || !decor.isAttachedToWindow() || !decor.isShown() || decor.getWindowVisibility() != VISIBLE) {
+            return false;
+        }
+        for (View ancestor = this; ancestor != null;
+             ancestor = ancestor.getParent() instanceof View ? (View) ancestor.getParent() : null) {
+            if (ancestor == sizeNotifierLayout) {
+                return getGlobalVisibleRect(new Rect());
+            }
+        }
+        return false;
+    }
+
+    private void dismissHihigramSendConfirmation() {
+        AlertDialog dialog = hihigramSendConfirmationDialog;
+        hihigramSendConfirmationDialog = null;
+        if (dialog != null) {
+            dialog.dismiss();
+        }
+    }
+
+    private void showHihigramSendConfirmation(CharSequence title, CharSequence message, Runnable onConfirmed) {
+        if (hihigramSendConfirmationDialog != null || !isHihigramSendContextActive()) {
+            return;
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(parentActivity, resourcesProvider)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton(getString(R.string.Send), (d, which) -> {
+                    hihigramSendConfirmationDialog = null;
+                    // Let the old dialog finish dismissing before a paid/schedule dialog is shown.
+                    AndroidUtilities.runOnUIThread(onConfirmed);
+                })
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .create();
+        hihigramSendConfirmationDialog = dialog;
+        final Dialog.OnDismissListener onDismiss = d -> {
+            if (hihigramSendConfirmationDialog == dialog) {
+                hihigramSendConfirmationDialog = null;
+            }
+        };
+        // BaseFragment replaces the dialog's listener; pass cleanup to its overload too.
+        dialog.setOnDismissListener(onDismiss);
+        try {
+            if (parentFragment != null) {
+                if (parentFragment.showDialog(dialog, onDismiss) == null) {
+                    onDismiss.onDismiss(dialog);
+                }
+            } else {
+                dialog.show();
+            }
+        } catch (Exception e) {
+            onDismiss.onDismiss(dialog);
+            FileLog.e(e);
+        }
+    }
+
+    private byte[] serializeHihigramSendObject(TLObject object) {
+        if (object == null) {
+            return null;
+        }
+        SerializedData data = new SerializedData();
+        try {
+            object.serializeToStream(data);
+            return data.toByteArray();
+        } catch (Exception e) {
+            FileLog.e(e);
+            return null;
+        } finally {
+            data.cleanup();
+        }
+    }
+
+    // Capture only send-relevant span state, not transient selection/composition/drawing spans.
+    // Comparing toString() alone misses formatting, link-target and custom-emoji changes.
+    private ArrayList<String> getHihigramDraftSpans() {
+        final ArrayList<String> result = new ArrayList<>();
+        final CharSequence text = messageEditText == null ? "" : messageEditText.getTextToUse();
+        if (!(text instanceof Spanned)) {
+            return result;
+        }
+        final Spanned spanned = (Spanned) text;
+        for (Object span : spanned.getSpans(0, text.length(), Object.class)) {
+            String value;
+            if (span instanceof AnimatedEmojiSpan) {
+                value = "emoji:" + ((AnimatedEmojiSpan) span).getDocumentId();
+            } else if (span instanceof TextStyleSpan) {
+                value = "style:" + ((TextStyleSpan) span).getStyleFlags();
+            } else if (span instanceof FormattedDateSpan) {
+                value = "date:" + Arrays.toString(serializeHihigramSendObject(((FormattedDateSpan) span).entity));
+            } else if (span instanceof URLSpan) {
+                value = "url:" + ((URLSpan) span).getURL();
+                if (span instanceof URLSpanReplacement) {
+                    TextStyleSpan.TextStyleRun style = ((URLSpanReplacement) span).getTextStyleRun();
+                    value += ":" + (style == null ? 0 : style.flags);
+                }
+            } else if (span instanceof CodeHighlighting.Span) {
+                value = "pre:" + ((CodeHighlighting.Span) span).lng;
+            } else if (span instanceof QuoteSpan) {
+                value = "quote:" + ((QuoteSpan) span).isCollapsing;
+            } else {
+                continue;
+            }
+            result.add(span.getClass().getName() + ":" + spanned.getSpanStart(span) + ":"
+                    + spanned.getSpanEnd(span) + ":" + spanned.getSpanFlags(span) + ":" + value);
+        }
+        return result;
+    }
+
+    // Used across every asynchronous confirmation, including payment and scheduling.
+    // Object identity alone is insufficient for a rich draft edited in place.
+    private class HihigramSendSnapshot {
+        final int account = currentAccount;
+        final long owner = UserConfig.getInstance(account).getClientUserId();
+        final long dialogId = dialog_id;
+        final int generation = hihigramSendContextGeneration;
+        final ChatActivity fragment = parentFragment;
+        final MessageObject thread = getThreadMessage();
+        final int threadId = getThreadMessageId();
+        final long draftThreadId = fragment == null ? 0 : fragment.getDraftThreadId();
+        final long topicId = fragment == null ? 0 : fragment.getTopicId();
+        final int chatMode = fragment == null ? 0 : fragment.getChatMode();
+        final boolean scheduled = isInScheduleMode();
+        final long monoForumPeer = getSendMonoForumPeerId();
+        final MessageObject reply = replyingMessageObject;
+        final MessageObject replyTop = replyingTopMessage;
+        final ChatActivity.ReplyQuote quote = replyingQuote;
+        final ChatActivity.ReplyQuote sendQuote = delegate == null ? null : delegate.getReplyQuote();
+        final String quoteText = sendQuote == null ? null : sendQuote.text;
+        final int quoteStart = sendQuote == null ? 0 : sendQuote.start;
+        final int quoteEnd = sendQuote == null ? 0 : sendQuote.end;
+        final TL_stories.StoryItem story = delegate == null ? null : delegate.getReplyToStory();
+        final MessageSuggestionParams suggestion = getSendMessageSuggestionParams();
+        final MessageObject editing = editingMessageObject;
+        final long effect = effectId;
+        final String draft = messageEditText == null ? "" : messageEditText.getTextToUse().toString();
+        final ArrayList<String> draftSpans = getHihigramDraftSpans();
+        final boolean richActive = richDraftActive;
+        final TL_iv.RichMessage rich = richDraftMessage;
+        final byte[] richBytes = serializeHihigramSendObject(rich);
+        TLRPC.TL_document audio = audioToSend;
+        String audioPath = audioToSendPath;
+        VideoEditedInfo video = videoToSendMessageObject;
+        long videoStart = video == null ? 0 : video.startTime;
+        long videoEnd = video == null ? 0 : video.endTime;
+        long audioLeft = audioTimelineView == null || audio == null ? 0 : audioTimelineView.getAudioLeftMs();
+        long audioRight = audioTimelineView == null || audio == null ? 0 : audioTimelineView.getAudioRightMs();
+        final boolean once = voiceOnce;
+        final int recording = recordingGuid;
+        final String caption = voiceCaption;
+        final MessageObject keyboardMessage;
+        final MessageObject keyboardButtons;
+        final TLRPC.ReplyMarkup keyboardMarkup;
+        final byte[] keyboardMarkupBytes;
+        final TLRPC.TL_replyKeyboardMarkup replyMarkup;
+        final byte[] replyMarkupBytes;
+        boolean waitingForRecordingPreview;
+        boolean sent;
+
+        HihigramSendSnapshot() {
+            this(null);
+        }
+
+        HihigramSendSnapshot(MessageObject keyboardMessage) {
+            this.keyboardMessage = keyboardMessage;
+            keyboardButtons = keyboardMessage == null ? null : botButtonsMessageObject;
+            keyboardMarkup = keyboardMessage == null || keyboardMessage.messageOwner == null ? null : keyboardMessage.messageOwner.reply_markup;
+            keyboardMarkupBytes = serializeHihigramSendObject(keyboardMarkup);
+            replyMarkup = keyboardMessage == null ? null : botReplyMarkup;
+            replyMarkupBytes = serializeHihigramSendObject(replyMarkup);
+        }
+
+        // Payment may pause an active recording. Adopt that one expected preview transition,
+        // but never attach a send continuation to the preview-ready notification.
+        void capturePaidRecordingPreview() {
+            if (!waitingForRecordingPreview) {
+                return;
+            }
+            waitingForRecordingPreview = false;
+            if (!isContextValid() || !hasUsableHihigramRecordingPreview()) {
+                hihigramSendContextGeneration++;
+                return;
+            }
+            audio = audioToSend;
+            audioPath = audioToSendPath;
+            video = videoToSendMessageObject;
+            videoStart = video == null ? 0 : video.startTime;
+            videoEnd = video == null ? 0 : video.endTime;
+            audioLeft = audioTimelineView == null || audio == null ? 0 : audioTimelineView.getAudioLeftMs();
+            audioRight = audioTimelineView == null || audio == null ? 0 : audioTimelineView.getAudioRightMs();
+        }
+
+        boolean isValid() {
+            return !waitingForRecordingPreview && isContextValid()
+                    && audio == audioToSend && TextUtils.equals(audioPath, audioToSendPath) && video == videoToSendMessageObject
+                    && (video == null || videoStart == video.startTime && videoEnd == video.endTime)
+                    && audioLeft == (audioTimelineView == null || audio == null ? 0 : audioTimelineView.getAudioLeftMs())
+                    && audioRight == (audioTimelineView == null || audio == null ? 0 : audioTimelineView.getAudioRightMs());
+        }
+
+        private boolean isContextValid() {
+            return !sent && isHihigramSendContextActive() && generation == hihigramSendContextGeneration
+                    && currentAccount == account && UserConfig.selectedAccount == account
+                    && owner > 0 && UserConfig.getInstance(account).isClientActivated()
+                    && dialog_id == dialogId && parentFragment == fragment
+                    && owner == UserConfig.getInstance(account).getClientUserId()
+                    && (keyboardMessage == null || keyboardButtons == botButtonsMessageObject
+                    && keyboardMessage.currentAccount == account && keyboardMessage.getDialogId() == dialogId
+                    && keyboardMessage.messageOwner != null && keyboardMarkup == keyboardMessage.messageOwner.reply_markup
+                    && (keyboardMarkup == null || keyboardMarkupBytes != null
+                    && Arrays.equals(keyboardMarkupBytes, serializeHihigramSendObject(keyboardMessage.messageOwner.reply_markup)))
+                    && replyMarkup == botReplyMarkup && (replyMarkup == null || replyMarkupBytes != null
+                    && Arrays.equals(replyMarkupBytes, serializeHihigramSendObject(botReplyMarkup))))
+                    && thread == getThreadMessage() && threadId == getThreadMessageId()
+                    && draftThreadId == (fragment == null ? 0 : fragment.getDraftThreadId())
+                    && topicId == (fragment == null ? 0 : fragment.getTopicId())
+                    && chatMode == (fragment == null ? 0 : fragment.getChatMode()) && scheduled == isInScheduleMode()
+                    && monoForumPeer == getSendMonoForumPeerId()
+                    && reply == replyingMessageObject && replyTop == replyingTopMessage && quote == replyingQuote
+                    && sendQuote == (delegate == null ? null : delegate.getReplyQuote())
+                    && (sendQuote == null || TextUtils.equals(quoteText, sendQuote.text)
+                    && quoteStart == sendQuote.start && quoteEnd == sendQuote.end && !sendQuote.outdated)
+                    && story == (delegate == null ? null : delegate.getReplyToStory())
+                    && suggestion == getSendMessageSuggestionParams() && editing == editingMessageObject && effect == effectId
+                    && TextUtils.equals(draft, messageEditText == null ? "" : messageEditText.getTextToUse())
+                    && draftSpans.equals(getHihigramDraftSpans())
+                    && richActive == richDraftActive && rich == richDraftMessage
+                    && (rich == null || richBytes != null && Arrays.equals(richBytes, serializeHihigramSendObject(richDraftMessage)))
+                    && once == voiceOnce && recording == recordingGuid && TextUtils.equals(caption, voiceCaption);
+        }
+    }
+
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm) {
         return sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm, new SendMessageInternalParams());
     }
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm, SendMessageInternalParams internalParams) {
+        if (internalParams.hihigramSnapshot != null && !internalParams.hihigramSnapshot.isValid()) {
+            return true;
+        }
+        if (previewRecordedMessageIfNeeded()) {
+            return true;
+        }
+        // Keep this confirmation separate from allowConfirm: Telegram's paid-message
+        // callback clears that flag, and must not bypass the user's send safeguard.
+        if (!internalParams.hihigramConfirmed) {
+            final boolean voice = audioToSend != null || videoToSendMessageObject != null || recordingAudioVideo;
+            final String draft = messageEditText == null ? "" : messageEditText.getTextToUse().toString();
+            final boolean command = draft.trim().startsWith("/");
+            final boolean needsConfirmation = voice ? NaConfig.INSTANCE.getConfirmVoice().Bool()
+                    : (!TextUtils.isEmpty(draft) || richDraftActive) && (NaConfig.INSTANCE.getConfirmSend().Bool()
+                    || command && NaConfig.INSTANCE.getConfirmBotCommand().Bool());
+            if (needsConfirmation) {
+                if (internalParams.hihigramSnapshot == null) {
+                    internalParams.hihigramSnapshot = new HihigramSendSnapshot();
+                }
+                final HihigramSendSnapshot snapshot = internalParams.hihigramSnapshot;
+                showHihigramSendConfirmation(
+                        getString(voice ? R.string.HihigramConfirmVoice : R.string.HihigramConfirmSend),
+                        getString(voice ? R.string.HihigramConfirmVoiceMessage : R.string.HihigramConfirmSendMessage), () -> {
+                            if (!snapshot.isValid()) {
+                                return;
+                            }
+                            internalParams.hihigramConfirmed = true;
+                            sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm, internalParams);
+                        });
+                return true;
+            }
+        }
+        if (internalParams.hihigramSnapshot == null) {
+            internalParams.hihigramSnapshot = new HihigramSendSnapshot();
+        }
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
 
         final Runnable send = () -> {
+            if (!internalParams.hihigramSnapshot.isValid()) {
+                return;
+            }
             if (slowModeTimer == Integer.MAX_VALUE && !isInScheduleMode()) {
                 if (delegate != null) {
                     delegate.scrollToSendingMessage();
@@ -8434,7 +9010,8 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             }
             dismissSendPreviewSent = true;
             if (videoToSendMessageObject != null) {
-                delegate.needStartRecordVideo(4, notify, scheduleDate, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, payStars);
+                internalParams.hihigramSnapshot.sent = true;
+                delegate.needStartRecordVideo(4, notify, scheduleDate, scheduleRepeatPeriod, voiceOnce ? 0x7FFFFFFF : 0, effectId, payStars);
                 sendButton.setEffect(effectId = 0);
                 hideRecordedAudioPanel(true);
                 checkSendButton(true);
@@ -8494,6 +9071,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     params.sendAnimationData = sendAnimationData;
                 }
                 applyStoryToSendMessageParams(params);
+                internalParams.hihigramSnapshot.sent = true;
                 SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
                 if (delegate != null) {
                     delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
@@ -8508,6 +9086,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 millisecondsRecorded = 0;
                 return;
             } else if (richDraftActive && richDraftMessage != null) {
+                internalParams.hihigramSnapshot.sent = true;
                 sendRichDraft(notify, scheduleDate, scheduleRepeatPeriod, payStars);
                 return;
             }
@@ -8532,6 +9111,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     delegate.beforeMessageSend(message, notify, scheduleDate, payStars);
                 }
                 if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars, internalParams)) {
+                    internalParams.hihigramSnapshot.sent = true;
                     if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
                         if (messageEditText != null) {
                             messageEditText.setText("");
@@ -8555,6 +9135,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     lastTypingTimeSend = 0;
                 }
             } else if (forceShowSendButton) {
+                internalParams.hihigramSnapshot.sent = true;
                 if (delegate != null) {
                     delegate.beforeMessageSend(null, notify, scheduleDate, payStars);
                     delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
@@ -8565,25 +9146,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         if (allowConfirmFinal) {
             boolean alertShown = AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, getMessagesCount(), starsPrice -> sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, starsPrice, false, internalParams), payStars);
             if (alertShown && sendButtonVisible) {
-                if (isInVideoMode()) {
-                    if (delegate.isVideoRecordingPaused())
-                        return alertShown;
-                    if (slideText != null) {
-                        slideText.setEnabled(false);
-                    }
-                    delegate.toggleVideoRecordingPause();
-                } else {
-                    if (MediaController.getInstance().isRecordingPaused())
-                        return alertShown;
-                    if (sendButtonVisible) {
-                        calledRecordRunnable = true;
-                    }
-                    MediaController.getInstance().toggleRecordingPause(voiceOnce);
-                    delegate.needStartRecordAudio(0);
-                    if (slideText != null) {
-                        slideText.setEnabled(false);
-                    }
-                }
+                pauseHihigramRecordingForPayment(internalParams.hihigramSnapshot);
             }
             return alertShown;
         } else {
@@ -8596,6 +9159,8 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         public Boolean withMarkdown = null;
         public boolean withGame = true;
         public Boolean canUsePangu = null;
+        private boolean hihigramConfirmed;
+        private HihigramSendSnapshot hihigramSnapshot;
 
         public static SendMessageInternalParams markdown(Boolean withMarkdown) {
             SendMessageInternalParams params = new SendMessageInternalParams();
@@ -11190,43 +11755,120 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 openKeyboard();
             }
         } else {
-            // NagramX: Ask before sending bot command
-            if (NaConfig.INSTANCE.getDisableClickCommandToSend().Bool()) {
-                AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity);
-                builder.setTitle(LocaleController.getString(R.string.botCommandConfirmTitle));
-                String message = String.format(LocaleController.getString(R.string.botCommandConfirmText), command);
-                builder.setMessage(message);
-                builder.setPositiveButton(LocaleController.getString(R.string.OK), (dialogInterface, i) -> {
-                    sendCommand(command, effectId, messageObject, username, botCount);
-                });
-                builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-                parentFragment.showDialog(builder.create());
-            } else {
-                sendCommand(command, effectId, messageObject, username, botCount);
-            }
-
+            TLRPC.User user = messageObject != null && messageObject.messageOwner.from_id != null && DialogObject.isChatDialog(dialog_id) ? accountInstance.getMessagesController().getUser(messageObject.messageOwner.from_id.user_id) : null;
+            final String text = (botCount != 1 || username) && user != null && user.bot && !command.contains("@")
+                    ? String.format(Locale.US, "%s@%s", command, UserObject.getPublicUsername(user)) : command;
+            sendBotCommand(text, false, () -> {
+                if (NaConfig.INSTANCE.getCollapseKeyboardAfterSend().Bool()) {
+                    hidePopup(false, false);
+                    closeKeyboard();
+                }
+            });
         }
     }
 
-    private void sendCommand(String command, long effectId, MessageObject messageObject, boolean username, int botCount) {
-        if (slowModeTimer > 0 && !isInScheduleMode()) {
+    /**
+     * Sends a command without changing the composer draft, even when this view is hidden.
+     * hihigramConfirmed skips ONLY the initial bot/text prompt (for ChatActivity's pre-unblock
+     * confirmation). Payment, scheduling and foreground/account/dialog/draft checks still apply.
+     * onSent runs once, after SendMessagesHelper accepts the send, never on cancellation.
+     */
+    public void sendBotCommand(String command, boolean hihigramConfirmed, Runnable onSent) {
+        sendHihigramBotText(command, true, hihigramConfirmed, replyingMessageObject, null, null, onSent);
+    }
+
+    private boolean isHihigramBotTextButton(TL_keyboard.KeyboardButtonProto button) {
+        return button instanceof TL_keyboard.TL_keyboardButton
+                && ((TL_keyboard.TL_keyboardButton) button).type instanceof TL_keyboard.TL_buttonTypeDefault;
+    }
+
+    private boolean isHihigramCurrentBotKeyboardButton(TL_keyboard.KeyboardButtonProto button) {
+        if (botReplyMarkup != null) {
+            for (TL_keyboard.KeyboardButtonRow row : botReplyMarkup.rows) {
+                if (row.buttons.contains(button)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private boolean isHihigramCommandSlowModeBlocked() {
+        if (isInScheduleMode()) {
+            return false;
+        }
+        if (slowModeTimer > 0) {
             if (delegate != null) {
                 delegate.onUpdateSlowModeButton(slowModeButton, true, slowModeButton.getText());
             }
+            return true;
+        }
+        return parentFragment != null && parentFragment.checkSlowMode(sendButton);
+    }
+
+    private void sendHihigramBotText(String text, boolean command, boolean hihigramConfirmed,
+                                     MessageObject reply, Boolean canUsePangu, MessageObject keyboardMessage, Runnable onSent) {
+        if (TextUtils.isEmpty(text) || !isHihigramSendContextActive() || isHihigramCommandSlowModeBlocked()
+                || keyboardMessage != null && (keyboardMessage.messageOwner == null || keyboardMessage.currentAccount != currentAccount
+                || keyboardMessage.getDialogId() != dialog_id)) {
             return;
         }
-        TLRPC.User user = messageObject != null && DialogObject.isChatDialog(dialog_id) ? accountInstance.getMessagesController().getUser(messageObject.messageOwner.from_id.user_id) : null;
-        SendMessagesHelper.SendMessageParams sendMessageParams;
-        if ((botCount != 1 || username) && user != null && user.bot && !command.contains("@")) {
-            sendMessageParams = SendMessagesHelper.SendMessageParams.of(String.format(Locale.US, "%s@%s", command, UserObject.getPublicUsername(user)), dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+        final HihigramSendSnapshot snapshot = new HihigramSendSnapshot(keyboardMessage);
+        final AlertsCreator.ScheduleDatePickerDelegate send = (notify, scheduleDate, scheduleRepeatPeriod) -> {
+            if (!snapshot.isValid()) {
+                return;
+            }
+            AlertsCreator.ensurePaidMessageConfirmation(snapshot.account, snapshot.dialogId, 1, stars -> {
+                if (!snapshot.isValid() || isHihigramCommandSlowModeBlocked()) {
+                    return;
+                }
+                final SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(
+                        text, snapshot.dialogId, reply, snapshot.thread, null, false, null, null, null,
+                        notify, scheduleDate, scheduleRepeatPeriod, null, false);
+                params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
+                params.effect_id = snapshot.effect;
+                params.payStars = stars;
+                params.monoForumPeer = snapshot.monoForumPeer;
+                params.suggestionParams = snapshot.suggestion;
+                params.canUsePangu = canUsePangu;
+                params.keepDraft = true;
+                params.sendContextIsValid = snapshot::isValid;
+                params.onEnqueued = () -> {
+                    snapshot.sent = true;
+                    sendButton.setEffect(effectId = 0);
+                    if (onSent != null) {
+                        onSent.run();
+                    }
+                    // This standalone button send must not consume/forward the unrelated composer draft.
+                    if (keyboardMessage != null && NaConfig.INSTANCE.getCollapseKeyboardAfterSend().Bool()) {
+                        hidePopup(false, false);
+                        closeKeyboard();
+                    }
+                };
+                applyStoryToSendMessageParams(params);
+                SendMessagesHelper.getInstance(snapshot.account).sendMessage(params);
+            });
+        };
+        final Runnable selectSchedule = () -> {
+            if (!snapshot.isValid()) {
+                return;
+            }
+            if (isInScheduleMode()) {
+                AlertsCreator.createScheduleDatePickerDialog(parentActivity, snapshot.dialogId, send, resourcesProvider);
+            } else {
+                send.didSelectDate(!AyuGhostController.getInstance(snapshot.account).isSendWithoutSound(), 0, 0);
+            }
+        };
+        final boolean needsConfirmation = NaConfig.INSTANCE.getConfirmSend().Bool()
+                || command && (NaConfig.INSTANCE.getDisableClickCommandToSend().Bool() || NaConfig.INSTANCE.getConfirmBotCommand().Bool());
+        if (!hihigramConfirmed && needsConfirmation) {
+            showHihigramSendConfirmation(
+                    getString(command ? R.string.botCommandConfirmTitle : R.string.HihigramConfirmSend),
+                    command ? String.format(getString(R.string.botCommandConfirmText), text) : getString(R.string.HihigramConfirmSendMessage),
+                    selectSchedule);
         } else {
-            sendMessageParams = SendMessagesHelper.SendMessageParams.of(command, dialog_id, replyingMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
+            selectSchedule.run();
         }
-        sendMessageParams.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
-        sendMessageParams.effect_id = effectId;
-        sendButton.setEffect(effectId = 0);
-        applyStoryToSendMessageParams(sendMessageParams);
-        SendMessagesHelper.getInstance(currentAccount).sendMessage(sendMessageParams);
     }
 
     public void setEditingBusinessLink(TL_account.TL_businessChatLink businessLink) {
@@ -13035,6 +13677,18 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             botKeyboardView.setDelegate(button -> {
                 boolean replyingIsTopicStarter = replyingMessageObject != null && parentFragment != null && parentFragment.isTopic && parentFragment.getTopicId() == replyingMessageObject.getId();
                 MessageObject object = replyingMessageObject != null && !replyingIsTopicStarter || BotForumHelper.isBotForum(currentAccount, dialog_id) ? replyingMessageObject : (DialogObject.isChatDialog(dialog_id) ? botButtonsMessageObject : null);
+                if (isHihigramBotTextButton(button)) {
+                    final MessageObject keyboardMessage = replyingMessageObject != null && !replyingIsTopicStarter
+                            ? replyingMessageObject : botButtonsMessageObject;
+                    if (keyboardMessage == null || !isHihigramCurrentBotKeyboardButton(button)
+                            || parentFragment != null && parentFragment.getChatMode() == ChatActivity.MODE_QUICK_REPLIES) {
+                        return;
+                    }
+                    final String text = ((TL_keyboard.TL_keyboardButton) button).text;
+                    sendHihigramBotText(text, text != null && text.trim().startsWith("/"), false,
+                            object, false, keyboardMessage, () -> finishHihigramBotKeyboardSend(replyingIsTopicStarter));
+                    return;
+                }
                 if (delegate != null) {
                     delegate.beforeMessageSend(null, true, 0, 0);
                 }
@@ -13093,6 +13747,17 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         updateBotButton(true);
     }
 
+    private void finishHihigramBotKeyboardSend(boolean replyingIsTopicStarter) {
+        if (replyingMessageObject != null && !replyingIsTopicStarter) {
+            openKeyboardInternal();
+            setButtons(botMessageObject, false);
+        } else if (botButtonsMessageObject != null && botButtonsMessageObject.messageOwner.reply_markup.single_use) {
+            openKeyboardInternal();
+            MessagesController.getMainSettings(currentAccount).edit()
+                    .putInt("answered_" + getTopicKeyString(), botButtonsMessageObject.getId()).apply();
+        }
+    }
+
     public boolean didPressedBotButton(final TL_keyboard.KeyboardButtonProto button, final MessageObject replyMessageObject, final MessageObject messageObject) {
         return didPressedBotButton(button, replyMessageObject, messageObject, null);
     }
@@ -13112,14 +13777,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         if (buttonTypeCopy != null) {
             AndroidUtilities.addToClipboard(buttonTypeCopy.copy_text);
             BulletinFactory.of(parentFragment).createCopyBulletin(LocaleController.formatString(R.string.ExactTextCopied, buttonTypeCopy.copy_text)).show(true);
-        } else if (button instanceof TL_keyboard.TL_keyboardButton && ((TL_keyboard.TL_keyboardButton) button).type instanceof TL_keyboard.TL_buttonTypeDefault) {
-            final TL_keyboard.TL_keyboardButton keyboardButton = (TL_keyboard.TL_keyboardButton) button;
-            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(keyboardButton.text, dialog_id, replyMessageObject, getThreadMessage(), null, false, null, null, null, true, 0, 0, null, false);
-            params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
-            params.effect_id = effectId;
-            params.canUsePangu = false;  // Na: Always Do not use pangu for bot button text
-            sendButton.setEffect(effectId = 0);
-            SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
+        } else if (isHihigramBotTextButton(button)) {
+            final String text = ((TL_keyboard.TL_keyboardButton) button).text;
+            // Bot-keyboard text must not be transformed by Pangu.
+            sendHihigramBotText(text, text != null && text.trim().startsWith("/"), false,
+                    replyMessageObject, false, messageObject, null);
         } else if (buttonTypeUrl != null) {
             if (Browser.urlMustNotHaveConfirmation(buttonTypeUrl.url) && !NaConfig.INSTANCE.getConfirmAllLinks().Bool()) {
                 Browser.openUrl(parentActivity, Uri.parse(buttonTypeUrl.url), true, true, progress);
@@ -13494,22 +14156,27 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             @Override
             public boolean allowNonPremiumCustomEmoji() {
                 return !UserConfig.getInstance(currentAccount).isPremium()
-                    && NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker().Bool()
+                    && NaConfig.INSTANCE.getCustomEmojiSendMode().Int() != NaConfig.CUSTOM_EMOJI_SEND_OFF
                     && dialog_id != UserConfig.getInstance(currentAccount).getClientUserId();
             }
 
             @Override
             public boolean canShowNonPremiumCustomEmoji(TLRPC.Document document) {
                 return allowNonPremiumCustomEmoji()
-                    && document != null
+                    && document != null && document.id > 0
                     && !ChatActivityEnterView.this.isGroupEmojiDocument(document)
-                    && ChatActivityEnterView.this.isCustomEmojiStickerMime(document);
+                    && (NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_HIHIGRAM_TAG
+                        || ChatActivityEnterView.this.isCustomEmojiStickerMime(document));
             }
 
             @Override
             public boolean onNonPremiumCustomEmojiSelected(long documentId, TLRPC.Document document, String emoticon, boolean isRecent) {
                 if (!canShowNonPremiumCustomEmoji(document)) {
                     return false;
+                }
+                if (NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_HIHIGRAM_TAG) {
+                    ChatActivityEnterView.this.insertHihigramEmojiTag(documentId);
+                    return true;
                 }
                 if (!stickersEnabled) {
                     ChatActivityEnterView.this.showRestrictedHint();
@@ -14226,6 +14893,32 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
         String mimeType = document.mime_type != null ? document.mime_type : "";
         return "image/webp".equals(mimeType) || "video/webm".equals(mimeType);
+    }
+
+    /**
+     * Hihigram: insert a plain-text marker for a locked custom emoji. The receiver's
+     * MessageObject renderer turns it back into an inline custom emoji. No real
+     * MessageEntity is created, so the text is sent exactly as typed.
+     */
+    private void insertHihigramEmojiTag(long documentId) {
+        final EditTextBoldCursor editText = mOverrideEditTextView != null ? mOverrideEditTextView : messageEditText;
+        if (editText == null) {
+            return;
+        }
+        final String tag = "<hihigram-emoji>" + documentId + "</hihigram-emoji>";
+        int i = editText.getSelectionEnd();
+        if (i < 0) {
+            i = 0;
+        }
+        try {
+            innerTextChange = 2;
+            editText.setText(editText.getText().insert(i, tag));
+            editText.setSelection(i + tag.length());
+        } catch (Exception e) {
+            FileLog.e(e);
+        } finally {
+            innerTextChange = 0;
+        }
     }
 
     private boolean sendCustomEmojiAsUploadedSticker(TLRPC.Document customEmojiDocument, String emoticon, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
@@ -15170,6 +15863,12 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.screenStateChanged) {
+            if (!ApplicationLoader.isScreenOn) {
+                invalidateHihigramHostContinuations();
+            }
+            return;
+        }
         if (id == NotificationCenter.fileLoaded || id == NotificationCenter.fileLoadFailed) {
             ArrayList<PendingCustomEmojiStickerSend> pendingSends = args[0] instanceof String ? pendingCustomEmojiStickerSends.remove(args[0]) : null;
             if (pendingSends != null && id == NotificationCenter.fileLoaded) {
@@ -15213,6 +15912,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             int guid = (Integer) args[0];
             if (guid != recordingGuid) {
                 return;
+            }
+            if (id == NotificationCenter.recordStartError || (Integer) args[1] != 1 && (Integer) args[1] != 2) {
+                hihigramSendContextGeneration++;
+                hihigramPaidRecordingSnapshot = null;
+                hihigramRecordingPreviewPending = false;
             }
             if (recordingAudioVideo) {
                 recordingAudioVideo = false;
@@ -15266,6 +15970,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             audioToSend = null;
             videoToSendMessageObject = null;
         } else if (id == NotificationCenter.recordResumed) {
+            hihigramSendContextGeneration++;
+            hihigramPaidRecordingSnapshot = null;
+            hihigramRecordingPreviewPending = false;
             audioToSend = null;
             videoToSendMessageObject = null;
             if (recordTimerView != null) {
@@ -15279,8 +15986,22 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             if (guid != recordingGuid) {
                 return;
             }
+            final boolean previewExpected = hihigramRecordingPreviewPending || hihigramPaidRecordingSnapshot != null;
+            hihigramRecordingPreviewPending = false;
             millisecondsRecorded = 0;
             Object audio = args[1];
+            if (previewExpected && (TextUtils.isEmpty((String) args[2])
+                    || !(audio instanceof TLRPC.TL_document) && !(audio instanceof VideoEditedInfo)
+                    || audio instanceof VideoEditedInfo && ((VideoEditedInfo) audio).estimatedDuration <= 0)) {
+                hihigramSendContextGeneration++;
+                hihigramPaidRecordingSnapshot = null;
+                audioToSend = null;
+                audioToSendPath = null;
+                videoToSendMessageObject = null;
+                updateRecordInterface(RECORD_STATE_CANCEL, true);
+                checkSendButton(false);
+                return;
+            }
             if (audio instanceof VideoEditedInfo) {
                 videoToSendMessageObject = (VideoEditedInfo) audio;
 
@@ -15377,7 +16098,14 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     }
                 }
             }
+            if (hihigramPaidRecordingSnapshot != null) {
+                hihigramPaidRecordingSnapshot.capturePaidRecordingPreview();
+                hihigramPaidRecordingSnapshot = null;
+            }
         } else if (id == NotificationCenter.beforeAudioDidSent) {
+            if ((Integer) args[0] != recordingGuid || hihigramRecordingPreviewPending || hihigramPaidRecordingSnapshot != null) {
+                return;
+            }
             if (delegate != null) {
                 delegate.beforeMessageSend(null, true, 0, 0);
             }
@@ -15420,6 +16148,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 updateSlowModeText();
             }
         } else if (id == NotificationCenter.audioRecordTooShort) {
+            hihigramSendContextGeneration++;
+            hihigramPaidRecordingSnapshot = null;
+            hihigramRecordingPreviewPending = false;
             audioToSend = null;
             videoToSendMessageObject = null;
             updateRecordInterface(RECORD_STATE_CANCEL_BY_TIME, true);

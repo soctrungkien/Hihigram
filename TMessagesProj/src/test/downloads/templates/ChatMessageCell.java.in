@@ -1,0 +1,66 @@
+package org.telegram.ui.Cells;
+
+import android.view.View;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.messenger.*;
+import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
+
+// JVM-only cell shell. The runner inserts all tested production methods below unchanged.
+public class ChatMessageCell extends View {
+    public static final int DOCUMENT_ATTACH_TYPE_NONE = 0, DOCUMENT_ATTACH_TYPE_DOCUMENT = 1,
+            DOCUMENT_ATTACH_TYPE_AUDIO = 2, DOCUMENT_ATTACH_TYPE_MUSIC = 3,
+            DOCUMENT_ATTACH_TYPE_VIDEO = 4, DOCUMENT_ATTACH_TYPE_ROUND = 5,
+            DOCUMENT_ATTACH_TYPE_GIF = 6, DOCUMENT_ATTACH_TYPE_WALLPAPER = 7;
+
+    int currentAccount, buttonState, miniButtonState = -1;
+    int documentAttachType = DOCUMENT_ATTACH_TYPE_DOCUMENT, hasMiniProgress;
+    int invalidations, layouts;
+    boolean drawVideoImageButton, isRoundVideo, wouldBeInPip;
+    MessageObject currentMessageObject, messageObjectToSet;
+    TLRPC.Document documentAttach;
+    TLRPC.PhotoSize currentPhotoObject, currentPhotoObjectThumb;
+    Object photoParentObject, currentPhotoObjectThumbStripped;
+    String currentPhotoFilter, currentPhotoFilterThumb;
+    Progress radialProgress = new Progress(), videoRadialProgress = new Progress();
+    PhotoImage photoImage = new PhotoImage();
+    ChatMessageCellDelegate delegate = new ChatMessageCellDelegate();
+
+    void createLoadingProgressLayout(TLRPC.Document document) { layouts++; }
+    void invalidate() { invalidations++; }
+    int getMiniIconForCurrentState() { return miniButtonState; }
+    int getIconForCurrentState() { return buttonState; }
+    void updatePlayingMessageProgress() {}
+
+    static class Progress {
+        int changes, icon;
+        void setProgress(float progress, boolean animated) { changes++; }
+        void setIcon(int icon, boolean a, boolean b) { changes++; this.icon = icon; }
+        void setMiniIcon(int icon, boolean a, boolean b) { changes++; }
+        int getIcon() { return icon; }
+    }
+
+    static class PhotoImage {
+        int changes, images, starts;
+        boolean hasNotThumb() { return false; }
+        void setForceLoading(boolean value) { changes++; }
+        void setImage(Object... args) { changes++; images++; }
+        void setAllowStartAnimation(boolean value) { changes++; }
+        void startAnimation() { changes++; starts++; }
+        void cancelLoadImage() { changes++; }
+    }
+
+    static class MediaActionDrawable {
+        static final int ICON_CANCEL_FILL = 101, ICON_CHECK = 102, ICON_DOWNLOAD = 103;
+    }
+
+    static class ChatMessageCellDelegate {
+        int reveals, plays, opens;
+        void didPressRevealSensitiveContent(ChatMessageCell cell) { reveals++; }
+        boolean needPlayMessage(ChatMessageCell cell, MessageObject message, boolean value) { plays++; return true; }
+        void didPressCancelSendButton(ChatMessageCell cell) {}
+        void didPressImage(ChatMessageCell cell, int x, int y, boolean value) { opens++; }
+    }
+
+/*__PRODUCTION_METHODS__*/
+}

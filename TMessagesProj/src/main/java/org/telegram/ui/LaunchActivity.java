@@ -177,6 +177,7 @@ import org.telegram.tgnet.tl.TL_chatlists;
 import org.telegram.tgnet.tl.TL_forum;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -310,6 +311,7 @@ import tw.nekomimi.nekogram.utils.AndroidUtil;
 import tw.nekomimi.nekogram.utils.BrowserUtils;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.transfer.DownloadSpeedHud;
 import tw.nekomimi.nekogram.ui.icons.IconsResources;
 
 public class LaunchActivity extends BasePermissionsActivity implements INavigationLayout.INavigationLayoutDelegate, NotificationCenter.NotificationCenterDelegate, DialogsActivity.DialogsActivityDelegate {
@@ -365,6 +367,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private FrameLayout shadowTablet;
     private SizeNotifierFrameLayout backgroundTablet;
     public FrameLayout frameLayout;
+    private DownloadSpeedHud hihigramDownloadHud;
+    private boolean hihigramHostDestroyed;
     private FireworksOverlay fireworksOverlay;
     private BottomSheetTabsOverlay bottomSheetTabsOverlay;
     public DrawerLayoutContainer drawerLayoutContainer;
@@ -1375,6 +1379,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         PluginsController.getInstance().loadPluginSettings();
         switchingAccount = false;
+        hihigramUpdateDownloadHud();
     }
 
     private DialogsActivity getHomeDrawerDialogsActivity() {
@@ -2191,12 +2196,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         if (passcodeDialog == null) {
             passcodeDialog = new PasscodeViewDialog(this);
+            passcodeDialog.setOnDismissListener(dialog -> hihigramUpdateDownloadHud());
         }
         if (selectAnimatedEmojiDialog != null) {
             selectAnimatedEmojiDialog.dismiss();
             selectAnimatedEmojiDialog = null;
         }
         SharedConfig.appLocked = true;
+        if (hihigramDownloadHud != null) {
+            hihigramDownloadHud.setHostResumed(false);
+        }
         if (SecretMediaViewer.hasInstance() && SecretMediaViewer.getInstance().isVisible()) {
             SecretMediaViewer.getInstance().closePhoto(false, false);
         } else if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
@@ -7716,10 +7725,31 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         voipLaunchedInBackground = false;
     }
 
+    private void hihigramUpdateDownloadHud() {
+        if (hihigramHostDestroyed || frameLayout == null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (hihigramDownloadHud == null) {
+            hihigramDownloadHud = DownloadSpeedHud.attach(this, frameLayout);
+        }
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) hihigramDownloadHud.getLayoutParams();
+        params.gravity = Gravity.TOP | Gravity.END;
+        params.topMargin = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + AndroidUtilities.dp(8);
+        hihigramDownloadHud.setLayoutParams(params);
+        hihigramDownloadHud.bringToFront();
+        hihigramDownloadHud.setHostResumed(isResumed && !SharedConfig.appLocked
+                && !SharedConfig.isWaitingForPasscodeEnter && !ApplicationLoader.mainInterfacePaused
+                && UserConfig.getInstance(currentAccount).isClientActivated() && ApplicationLoader.isScreenOn
+                && (passcodeDialog == null || passcodeDialog.passcodeView.getVisibility() != View.VISIBLE));
+    }
+
     @Override
     protected void onPause() {
         super.onPause();
         isResumed = false;
+        if (hihigramDownloadHud != null) {
+            hihigramDownloadHud.setHostResumed(false);
+        }
         WidgetMedia.onAppPaused(true);
         PipCoordinator.getInstance().onActivityPause(this);
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
@@ -7915,6 +7945,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        hihigramHostDestroyed = true;
+        if (hihigramDownloadHud != null) {
+            hihigramDownloadHud.destroy();
+            hihigramDownloadHud = null;
+        }
         languageAlertRequest = null;
         GramWalletStorageAuth.onActivityDestroyed(this);
         PipCoordinator.getInstance().onActivityDestroy(this);
@@ -8145,6 +8180,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         //if (refreshRateController != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
         //    refreshRateController.start();
         //}
+        hihigramUpdateDownloadHud();
     }
 
     public static Runnable whenResumed;
@@ -8243,6 +8279,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         if (Theme.selectedAutoNightType == Theme.AUTO_NIGHT_TYPE_SYSTEM) {
             Theme.checkAutoNightThemeConditions();
         }
+        hihigramUpdateDownloadHud();
     }
 
     @Override
@@ -8264,6 +8301,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     public void didReceivedNotification(int id, final int account, Object... args) {
         if (id == NotificationCenter.appDidLogout) {
             switchToAvailableAccountOrLogout();
+            hihigramUpdateDownloadHud();
         } else if (id == NotificationCenter.openBoostForUsersDialog) {
             long dialogId = (long) args[0];
             ChatMessageCell chatMessageCell = null;
@@ -8403,6 +8441,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         } else if (id == NotificationCenter.didSetPasscode) {
             flagSecureReason.invalidate();
+            hihigramUpdateDownloadHud();
         } else if (id == NotificationCenter.reloadInterface) {
             boolean last = mainFragmentsStack.size() > 1 && mainFragmentsStack.get(mainFragmentsStack.size() - 1) instanceof ProfileActivity;
             if (last) {
@@ -8446,6 +8485,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         } else if (id == NotificationCenter.didSetNewTheme) {
             ThemeBind.updateAll();
             notifyThemeColorsChanged();
+            if (hihigramDownloadHud != null) {
+                hihigramDownloadHud.updateColors();
+            }
             Boolean nightTheme = (Boolean) args[0];
             if (!nightTheme) {
                 if (!DialogsActivity.switchingTheme) {
@@ -8707,6 +8749,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             } else {
                 onPasscodePause();
             }
+            hihigramUpdateDownloadHud();
         } else if (id == NotificationCenter.needCheckSystemBarColors) {
             boolean useCurrentFragment = args.length > 0 && (boolean) args[0];
             checkSystemBarColors(useCurrentFragment);
@@ -9932,6 +9975,90 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 actionBarLayout.rebuildAllFragmentViews(last, last);
             }
         }
+    }
+
+    /**
+     * Structural ownership for Hihigram UI continuations. Unlike getLastFragment(), this also
+     * understands the tablet's right pane. Do not require window focus here: a confirmation
+     * dialog owns focus while its positive callback runs. Callers still check lock/account state.
+     */
+    public static boolean isHihigramActiveFragment(BaseFragment fragment) {
+        if (fragment == null || fragment.isFinished || fragment.isFinishing() || fragment.isPaused()
+                || fragment.isRemovingFromStack() || fragment.isInPreviewMode() || fragment.getInPassivePreviewMode()
+                || fragment.getParentActivity() == null || fragment.getParentActivity().isFinishing()
+                || fragment.getParentActivity().isDestroyed()) {
+            return false;
+        }
+        View view = fragment.getFragmentView();
+        INavigationLayout parent = fragment.getParentLayout();
+        if (view == null || !view.isAttachedToWindow() || !view.isShown() || parent == null
+                || parent.isInPreviewMode() || parent.isTransitionAnimationInProgress() || parent.isSwipeInProgress()
+                || BaseFragment.hasSheets(fragment) || fragment.hasStoryViewer()) {
+            return false;
+        }
+        if (!(fragment.getParentActivity() instanceof LaunchActivity)) {
+            // Bubble/popup windows are not allowed to borrow the main activity's ownership.
+            return false;
+        }
+        LaunchActivity activity = (LaunchActivity) fragment.getParentActivity();
+        if (SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter
+                || activity.passcodeDialog != null && activity.passcodeDialog.passcodeView.getVisibility() == View.VISIBLE
+                || activity.bottomSheetTabsOverlay != null && activity.bottomSheetTabsOverlay.isOpen
+                || activity.drawerLayoutContainer != null && (activity.drawerLayoutContainer.isDrawerOpened()
+                || activity.drawerLayoutContainer.getDrawerPosition() > 0)
+                || ContentPreviewViewer.hasInstance() && ContentPreviewViewer.getInstance().isVisible()
+                || SecretMediaViewer.hasInstance() && SecretMediaViewer.getInstance().isVisible()
+                || PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()
+                || ArticleViewer.hasInstance() && ArticleViewer.getInstance().isVisible()
+                || StoryRecorder.isVisible() || GroupCallActivity.groupCallUiVisible) {
+            return false;
+        }
+        for (PasscodeView overlay : activity.overlayPasscodeViews) {
+            if (overlay.getVisibility() == View.VISIBLE) {
+                return false;
+            }
+        }
+        INavigationLayout activeLayout;
+        if (!activity.sheetFragmentsStack.isEmpty()) {
+            activeLayout = activity.sheetFragmentsStack.get(activity.sheetFragmentsStack.size() - 1);
+        } else if (activity.layersActionBarLayout != null && !activity.layersActionBarLayout.getFragmentStack().isEmpty()) {
+            activeLayout = activity.layersActionBarLayout;
+        } else if (activity.rightActionBarLayout != null && activity.rightActionBarLayout.getView().isShown()
+                && !activity.rightActionBarLayout.getFragmentStack().isEmpty()) {
+            // A modal attached to the left navigation pane still covers the right-hand chat.
+            BaseFragment primary = activity.actionBarLayout == null ? null : activity.actionBarLayout.getLastFragment();
+            if (hihigramHasCoveringModal(primary)) {
+                return false;
+            }
+            if (primary instanceof MainTabsActivity
+                    && hihigramHasCoveringModal(((MainTabsActivity) primary).getCurrentVisibleFragment())) {
+                return false;
+            }
+            activeLayout = activity.rightActionBarLayout;
+        } else {
+            activeLayout = activity.actionBarLayout;
+        }
+        if (activeLayout == null || !activeLayout.getView().isShown() || activeLayout.isInPreviewMode()
+                || activeLayout.isTransitionAnimationInProgress() || activeLayout.isSwipeInProgress()) {
+            return false;
+        }
+        BaseFragment top = activeLayout.getLastFragment();
+        if (top == null || top.isFinished || top.isFinishing() || top.isPaused()
+                || BaseFragment.hasSheets(top) || top.hasStoryViewer()) {
+            return false;
+        }
+        if (top == fragment) {
+            return true;
+        }
+        // MainTabs may own a covering modal independently of its visible child.
+        return top instanceof MainTabsActivity
+                && (top.getVisibleDialog() == null || !top.getVisibleDialog().isShowing())
+                && ((MainTabsActivity) top).getCurrentVisibleFragment() == fragment;
+    }
+
+    private static boolean hihigramHasCoveringModal(BaseFragment fragment) {
+        return fragment != null && (BaseFragment.hasSheets(fragment) || fragment.hasStoryViewer()
+                || fragment.getVisibleDialog() != null && fragment.getVisibleDialog().isShowing());
     }
 
     public static BaseFragment getLastFragmentIncludeMainTabs() {

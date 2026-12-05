@@ -1109,7 +1109,7 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
             && stickerSet != null
             && stickerSet.set != null
             && MessageObject.isPremiumEmojiPack(stickerSet)
-            && (!stickerSet.set.emojis || !NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker().Bool());
+            && (!stickerSet.set.emojis || NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_OFF);
     }
 
     private void updateButton() {

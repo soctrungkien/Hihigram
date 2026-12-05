@@ -462,6 +462,7 @@ import tw.nekomimi.nekogram.utils.AndroidUtil;
 import tw.nekomimi.nekogram.utils.ProxyUtil;
 import com.radolyn.ayugram.controllers.AyuGhostController;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
 import xyz.nextalone.nagram.ToggleResult;
 import xyz.nextalone.nagram.helper.BookmarksHelper;
 import xyz.nextalone.nagram.helper.DoubleTap;
@@ -1054,6 +1055,11 @@ public class ChatActivity extends BaseFragment implements
     private boolean scrollToTopUnReadOnResume;
     private long dialog_id;
     private Long dialog_id_Long;
+    private long hihigramOpenOwnerId;
+    private boolean hihigramAutoReadAttempted;
+    private long hihigramAutoReadDeadline;
+    private final tw.nekomimi.nekogram.helpers.HihigramScamWarning hihigramScamWarning = new tw.nekomimi.nekogram.helpers.HihigramScamWarning();
+    private final Runnable hihigramReadOnOpen = this::hihigramTryAutoReadOnOpen;
     private int lastLoadIndex = 1;
     public SparseArray<MessageObject>[] selectedMessagesIds = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
     public SparseArray<MessageObject>[] selectedMessagesCanCopyIds = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
@@ -1134,6 +1140,13 @@ public class ChatActivity extends BaseFragment implements
     private int last_message_id = 0;
     private long mergeDialogId;
     private boolean sentBotStart;
+    private boolean hihigramBotStartRequested;
+    private Runnable hihigramPendingBotAction;
+    private boolean hihigramBotConfirmationVisible;
+    private int hihigramBotActionGeneration;
+    private ViewTreeObserver hihigramBotActionObserver;
+    private final Runnable hihigramRetryBotAction = this::hihigramRunPendingBotAction;
+    private final ViewTreeObserver.OnPreDrawListener hihigramBotActionPreDraw = this::hihigramOnBotActionPreDraw;
 
     private long startMessageAppearTransitionMs;
     private List<MessageSkeleton> messageSkeletons = new ArrayList<>();
@@ -2221,6 +2234,9 @@ public class ChatActivity extends BaseFragment implements
                 return false;
             }
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS || doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SHOW_REACTIONS) {
+                if (NaConfig.INSTANCE.getDisableDoubleTapReaction().Bool()) {
+                    return false;
+                }
                 String reactionStringSetting = getMediaDataController().getDoubleTapReaction();
                 TLRPC.TL_availableReaction reaction = getMediaDataController().getReactionsMap().get(reactionStringSetting);
                 if (reaction == null && (reactionStringSetting == null || !reactionStringSetting.startsWith("animated_"))) {
@@ -2310,6 +2326,10 @@ public class ChatActivity extends BaseFragment implements
             }
             var doubleTapAction = messageObject.isOutOwner() ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_NONE) {
+                return;
+            }
+            if (NaConfig.INSTANCE.getDisableDoubleTapReaction().Bool()
+                    && (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS || doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SHOW_REACTIONS)) {
                 return;
             }
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS) {
@@ -2469,6 +2489,10 @@ public class ChatActivity extends BaseFragment implements
             hideFieldPanel(notify, scheduleDate, payStars, true);
             if (chatActivityEnterView != null && chatActivityEnterView.getEmojiView() != null) {
                 chatActivityEnterView.getEmojiView().onMessageSend();
+            }
+            if (chatActivityEnterView != null && NaConfig.INSTANCE.getCollapseKeyboardAfterSend().Bool()) {
+                chatActivityEnterView.hidePopup(false, false);
+                chatActivityEnterView.closeKeyboard();
             }
 
             if (!getMessagesController().premiumFeaturesBlocked() && getMessagesController().transcribeAudioTrialWeeklyNumber <= 0 && !getMessagesController().didPressTranscribeButtonEnough() && !getUserConfig().isPremium() && !TextUtils.isEmpty(message) && messages != null) {
@@ -3128,6 +3152,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean onFragmentCreate() {
+        hihigramOpenOwnerId = getUserConfig().getClientUserId();
         final long chatId = arguments.getLong("chat_id", 0);
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
@@ -3246,12 +3271,14 @@ public class ChatActivity extends BaseFragment implements
             dialog_id = userId;
             botUser = arguments.getString("botUser");
             if (inlineQuery != null) {
-                getMessagesController().sendBotStart(currentUser, inlineQuery);
+                hihigramBotStartRequested = true;
+                hihigramSendBotStart(inlineQuery, false, null);
             } else if (premiumInvoiceBot && !TextUtils.isEmpty(botUser)) {
-                getMessagesController().sendBotStart(currentUser, botUser);
-
-                botUser = null;
-                premiumInvoiceBot = false;
+                hihigramBotStartRequested = true;
+                hihigramSendBotStart(botUser, false, () -> {
+                    botUser = null;
+                    premiumInvoiceBot = false;
+                });
             }
             hasQuickReplies = false;
             if (currentUser != null && chatMode == 0 && !currentUser.bot) {
@@ -3841,6 +3868,12 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        hihigramBotActionGeneration++;
+        hihigramPendingBotAction = null;
+        hihigramBotConfirmationVisible = false;
+        hihigramStopWatchingBotAction();
+        AndroidUtilities.cancelRunOnUIThread(hihigramReadOnOpen);
+        hihigramScamWarning.cancel();
         AndroidUtilities.cancelRunOnUIThread(loadNextNewerFeedPage);
         AndroidUtilities.cancelRunOnUIThread(retryFailedFeedLoad);
         if (feedIntegration != null) {
@@ -4619,9 +4652,13 @@ public class ChatActivity extends BaseFragment implements
                     });
                     headerItem.toggleSubMenu(attach, attachItem.createView());
                 } else if (id == bot_help) {
-                    getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/help", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
+                    if (chatActivityEnterView != null) {
+                        chatActivityEnterView.setCommand(null, "/help", false, false);
+                    }
                 } else if (id == bot_settings) {
-                    getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
+                    if (chatActivityEnterView != null) {
+                        chatActivityEnterView.setCommand(null, "/settings", false, false);
+                    }
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
@@ -9508,14 +9545,9 @@ public class ChatActivity extends BaseFragment implements
                 toggleMute(true);
             } else if (currentUser != null && userBlocked) {
                 if (currentUser.bot) {
-                    String botUserLast = botUser;
-                    botUser = null;
-                    getMessagesController().unblockPeer(currentUser.id, () -> {
-                        if (botUserLast != null && botUserLast.length() != 0) {
-                            getMessagesController().sendBotStart(currentUser, botUserLast);
-                        } else {
-                            getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/start", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
-                        }
+                    hihigramSendBotStart(botUser, true, () -> {
+                        botUser = null;
+                        updateBottomOverlay();
                     });
                 } else {
                     AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
@@ -9528,13 +9560,10 @@ public class ChatActivity extends BaseFragment implements
             } else if (UserObject.isReplyUser(currentUser)) {
                 toggleMute(true);
             } else if (currentUser != null && currentUser.bot && botUser != null) {
-                if (botUser.length() != 0) {
-                    getMessagesController().sendBotStart(currentUser, botUser);
-                } else {
-                    getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/start", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
-                }
-                botUser = null;
-                updateBottomOverlay();
+                hihigramSendBotStart(botUser, false, () -> {
+                    botUser = null;
+                    updateBottomOverlay();
+                });
             } else {
                 if (ChatObject.isChannel(currentChat) && !(currentChat instanceof TLRPC.TL_channelForbidden)) {
                     if (ChatObject.isNotInChat(currentChat)) {
@@ -14408,11 +14437,24 @@ public class ChatActivity extends BaseFragment implements
         if (user == null) {
             return;
         }
-        chatActivityEnterView.setFieldText("");
         if (dialog_id == user.id) {
-            inlineReturn = dialog_id;
-            getMessagesController().sendBotStart(currentUser, object.start_param);
+            if (chatActivityEnterView == null) {
+                return;
+            }
+            final ChatActivityEnterView composer = chatActivityEnterView;
+            final CharSequence originalText = composer.getFieldText();
+            final SpannableStringBuilder inlineDraft = new SpannableStringBuilder(originalText == null ? "" : originalText);
+            hihigramSendBotStart(object.start_param, false, () -> {
+                inlineReturn = dialog_id;
+                CharSequence currentText = composer.getFieldText();
+                // startBot does not send the composer. Do not clear a replacement/rich/edit draft.
+                if (chatActivityEnterView == composer && !composer.isRichDraftActive() && !composer.isEditingMessage()
+                        && inlineDraft.equals(new SpannableStringBuilder(currentText == null ? "" : currentText))) {
+                    composer.setFieldText("");
+                }
+            });
         } else {
+            // Keep the inline draft intact if opening or confirming the bot is cancelled.
             Bundle args = new Bundle();
             args.putLong("user_id", user.id);
             args.putString("inline_query", object.start_param);
@@ -14723,12 +14765,197 @@ public class ChatActivity extends BaseFragment implements
     }
 
     public void setBotUser(String value) {
-        if (inlineReturn != 0) {
-            getMessagesController().sendBotStart(currentUser, value);
+        hihigramBotStartRequested = true;
+        hihigramSendBotStart(value, false, () -> {
+            if (inlineReturn == 0) {
+                sentBotStart = true;
+                botUser = value;
+                updateBottomOverlay();
+            }
+        });
+    }
+
+    private boolean hihigramNeedsBotConfirmation() {
+        return NaConfig.INSTANCE.getDisableClickCommandToSend().Bool()
+                || NaConfig.INSTANCE.getConfirmBotCommand().Bool()
+                || NaConfig.INSTANCE.getConfirmSend().Bool();
+    }
+
+    private boolean hihigramCanRunBotAction(int account, long ownerId, long dialogId, long botId) {
+        View view = getFragmentView();
+        return currentAccount == account && UserConfig.selectedAccount == account && ownerId > 0
+                && getUserConfig().isClientActivated() && getUserConfig().getClientUserId() == ownerId
+                && dialog_id == dialogId && currentUser != null && currentUser.id == botId
+                && currentUser.bot && !UserObject.isDeleted(currentUser)
+                && !isFinished && !isFinishing() && !isPaused() && !paused && !isRemovingFromStack()
+                && isFullyVisible && LaunchActivity.isHihigramActiveFragment(this)
+                && !inPreviewMode && !isInPreviewMode() && !getInPassivePreviewMode() && !isInsideContainer
+                && getParentLayout() != null && !getParentLayout().isInPreviewMode()
+                && !getParentLayout().isTransitionAnimationInProgress() && !getParentLayout().isSwipeInProgress()
+                && !BaseFragment.hasSheets(this) && !hasStoryViewer() && !isInBubbleMode()
+                && chatMode == MODE_DEFAULT && !isReport() && !isSecretChat() && !isFeedSearch()
+                && !SharedConfig.appLocked && !SharedConfig.isWaitingForPasscodeEnter
+                && getParentActivity() != null && !getParentActivity().isFinishing() && !getParentActivity().isDestroyed()
+                && view != null && view.isAttachedToWindow() && view.isShown()
+                && !ApplicationLoader.mainInterfacePaused && ApplicationLoader.isScreenOn;
+    }
+
+    /** Native start parameters must stay on startBot, not be flattened into a text command. */
+    private void hihigramSendBotStart(String startParam, boolean unblock, Runnable onSent) {
+        if (currentUser == null || !currentUser.bot || hihigramBotConfirmationVisible) {
+            return;
+        }
+        final int generation = ++hihigramBotActionGeneration;
+        final int account = currentAccount;
+        final long ownerId = getUserConfig().getClientUserId();
+        final long dialogId = dialog_id;
+        final long botId = currentUser.id;
+        final TLRPC.User bot = currentUser;
+        final String param = startParam == null ? "" : startParam;
+        final boolean confirm = hihigramNeedsBotConfirmation();
+        hihigramPendingBotAction = null;
+        hihigramStopWatchingBotAction();
+        if (confirm && (!hihigramCanRunBotAction(account, ownerId, dialogId, botId)
+                || getVisibleDialog() != null && getVisibleDialog().isShowing())) {
+            // onNewIntent can reach an existing (still fully-visible but paused) chat before
+            // Activity.onResume. Retain the original parameter, not an unparameterized /start.
+            if (!isFinished && !isFinishing() && !isRemovingFromStack() && ownerId > 0
+                    && getUserConfig().isClientActivated() && !isInBubbleMode() && !isInsideContainer
+                    && !inPreviewMode && !isInPreviewMode() && !getInPassivePreviewMode()
+                    && chatMode == MODE_DEFAULT && !isReport() && !isSecretChat() && !isFeedSearch()) {
+                hihigramPendingBotAction = () -> {
+                    if (generation != hihigramBotActionGeneration || currentAccount != account
+                            || getUserConfig().getClientUserId() != ownerId || !getUserConfig().isClientActivated()
+                            || dialog_id != dialogId || currentUser == null || currentUser.id != botId
+                            || !currentUser.bot || UserObject.isDeleted(currentUser)) {
+                        hihigramPendingBotAction = null;
+                    } else if (hihigramCanRunBotAction(account, ownerId, dialogId, botId)
+                            && (getVisibleDialog() == null || !getVisibleDialog().isShowing())) {
+                        hihigramSendBotStart(param, unblock, onSent);
+                    }
+                };
+                hihigramWatchPendingBotAction();
+            }
+            return;
+        }
+        Runnable afterUnblock = () -> {
+            if (generation != hihigramBotActionGeneration
+                    || !hihigramCanRunBotAction(account, ownerId, dialogId, botId)) {
+                return;
+            }
+            Runnable completed = () -> {
+                if (generation != hihigramBotActionGeneration
+                        || !hihigramCanRunBotAction(account, ownerId, dialogId, botId)) {
+                    return;
+                }
+                sentBotStart = true;
+                if (onSent != null) {
+                    onSent.run();
+                }
+            };
+            if (param.isEmpty()) {
+                if (chatActivityEnterView != null) {
+                    chatActivityEnterView.sendBotCommand("/start", true, completed);
+                }
+            } else {
+                getMessagesController().sendBotStart(bot, param);
+                completed.run();
+                if (NaConfig.INSTANCE.getCollapseKeyboardAfterSend().Bool() && chatActivityEnterView != null) {
+                    chatActivityEnterView.hidePopup(false);
+                    chatActivityEnterView.closeKeyboard();
+                }
+            }
+        };
+        Runnable send = () -> {
+            if (generation != hihigramBotActionGeneration || ownerId <= 0
+                    || UserConfig.selectedAccount != account || !getUserConfig().isClientActivated()
+                    || getUserConfig().getClientUserId() != ownerId || currentAccount != account
+                    || dialog_id != dialogId || currentUser == null || currentUser.id != botId
+                    || !currentUser.bot || UserObject.isDeleted(currentUser) || isFinished || isFinishing()
+                    || confirm && !hihigramCanRunBotAction(account, ownerId, dialogId, botId)) {
+                return;
+            }
+            if (unblock) {
+                getMessagesController().unblockPeer(botId, afterUnblock);
+            } else if (!confirm && !param.isEmpty()) {
+                // Preserve Telegram's existing pre-view start behavior when safeguards are disabled.
+                getMessagesController().sendBotStart(bot, param);
+                sentBotStart = true;
+                if (onSent != null) {
+                    onSent.run();
+                }
+            } else {
+                afterUnblock.run();
+            }
+        };
+        if (confirm) {
+            hihigramBotConfirmationVisible = true;
+            AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+            builder.setTitle(getString(R.string.botCommandConfirmTitle));
+            String displayCommand = "/start" + (param.isEmpty() ? "" : " " + param);
+            builder.setMessage(String.format(Locale.US, getString(R.string.botCommandConfirmText), displayCommand));
+            builder.setPositiveButton(getString(R.string.OK), (dialog, which) -> send.run());
+            builder.setNegativeButton(getString(R.string.Cancel), null);
+            AlertDialog dialog = builder.create();
+            if (showDialog(dialog, ignored -> hihigramBotConfirmationVisible = false) == null) {
+                hihigramBotConfirmationVisible = false;
+            }
         } else {
-            sentBotStart = true;
-            getMessagesController().sendBotStart(currentUser, botUser = value);
-            updateBottomOverlay();
+            send.run();
+        }
+    }
+
+    private boolean hihigramOnBotActionPreDraw() {
+        if (hihigramPendingBotAction != null && isFullyVisible && !isPaused() && !paused) {
+            // Drawer/cross-pane modal dismissal need not resume this fragment. Recheck after the
+            // current frame, never open a dialog while traversing/drawing the view hierarchy.
+            AndroidUtilities.cancelRunOnUIThread(hihigramRetryBotAction);
+            AndroidUtilities.runOnUIThread(hihigramRetryBotAction);
+        }
+        return true;
+    }
+
+    private void hihigramWatchPendingBotAction() {
+        View view = getFragmentView();
+        if (hihigramPendingBotAction == null || !isFullyVisible || isPaused() || paused
+                || view == null || !view.isAttachedToWindow()) {
+            hihigramStopWatchingBotAction();
+            return;
+        }
+        ViewTreeObserver observer = view.getViewTreeObserver();
+        if (hihigramBotActionObserver != observer) {
+            hihigramStopWatchingBotAction();
+            if (observer.isAlive()) {
+                hihigramBotActionObserver = observer;
+                observer.addOnPreDrawListener(hihigramBotActionPreDraw);
+            }
+        }
+    }
+
+    private void hihigramStopWatchingBotAction() {
+        AndroidUtilities.cancelRunOnUIThread(hihigramRetryBotAction);
+        if (hihigramBotActionObserver != null) {
+            if (hihigramBotActionObserver.isAlive()) {
+                hihigramBotActionObserver.removeOnPreDrawListener(hihigramBotActionPreDraw);
+            }
+            hihigramBotActionObserver = null;
+        }
+    }
+
+    private void hihigramRunPendingBotAction() {
+        if (hihigramPendingBotAction == null) {
+            hihigramStopWatchingBotAction();
+            return;
+        }
+        if (isFullyVisible && !isPaused() && !paused) {
+            // A transient transition/modal must not consume a queued deep link. The action clears
+            // itself only after identity fails or the complete readiness validator succeeds.
+            hihigramPendingBotAction.run();
+        }
+        if (hihigramPendingBotAction == null) {
+            hihigramStopWatchingBotAction();
+        } else {
+            hihigramWatchPendingBotAction();
         }
     }
 
@@ -19723,11 +19950,13 @@ public class ChatActivity extends BaseFragment implements
                 pullingDownDrawable.onAttach();
             }
             emojiAnimationsOverlay.onAttachedToWindow();
+            hihigramWatchPendingBotAction();
         }
 
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
+            hihigramStopWatchingBotAction();
             adjustPanLayoutHelper.onDetach();
             if (pullingDownDrawable != null) {
                 pullingDownDrawable.onDetach();
@@ -23113,6 +23342,8 @@ public class ChatActivity extends BaseFragment implements
             refreshPluginChatActionMenuItems();
         } else if (id == NotificationCenter.messagesDidLoad) {
             didReceivedNotification_messagesDidLoad(id, account, args);
+            hihigramRunPendingBotAction();
+            hihigramScheduleAutoReadOnOpen();
         } else {
             didReceivedNotification2(id, account, args);
             didReceivedNotification3(id, account, args);
@@ -24422,15 +24653,15 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (did == dialog_id && !messages.isEmpty() && currentUser != null && (bottomOverlayStartButton != null && bottomOverlayStartButton.getVisibility() == View.VISIBLE)) {
-            if (!TextUtils.isEmpty(botUser) && !sentBotStart && chatMode == 0) {
-                sentBotStart = true;
-                getMessagesController().sendBotStart(currentUser, botUser);
-
-                bottomChannelButtonsLayout.setVisibility(View.GONE);
-                if (!isInsideContainer) {
-                    chatActivityEnterView.setVisibility(View.VISIBLE);
-                }
-                chatActivityEnterView.setBotInfo(botInfo);
+            if (!TextUtils.isEmpty(botUser) && !sentBotStart && !hihigramBotStartRequested && chatMode == 0) {
+                hihigramBotStartRequested = true;
+                hihigramSendBotStart(botUser, false, () -> {
+                    bottomChannelButtonsLayout.setVisibility(View.GONE);
+                    if (!isInsideContainer) {
+                        chatActivityEnterView.setVisibility(View.VISIBLE);
+                    }
+                    chatActivityEnterView.setBotInfo(botInfo);
+                });
             }
         }
 
@@ -24657,6 +24888,7 @@ public class ChatActivity extends BaseFragment implements
                 headerItem.setSubItemShown(open_direct, ChatObject.isChannel(currentChat) && !ChatObject.isMonoForum(currentChat) && currentChat.linked_monoforum_id != 0 && (NaConfig.INSTANCE.getDisableChannelMuteButton().Bool() || ChatObject.canManageMonoForum(currentAccount, -currentChat.linked_monoforum_id)));
             }
             updateSecretStatus();
+            hihigramScamWarning.check(this, dialog_id);
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             FileLog.d("ChatActivity didReceiveNewMessages start");
             long did = (Long) args[0];
@@ -30034,10 +30266,51 @@ public class ChatActivity extends BaseFragment implements
         return firstLoading;
     }
 
+    private void hihigramTryAutoReadOnOpen() {
+        if (hihigramAutoReadAttempted || isFinished) {
+            return;
+        }
+        if (hihigramAutoReadDeadline == 0 || SystemClock.elapsedRealtime() >= hihigramAutoReadDeadline) {
+            hihigramAutoReadAttempted = true;
+            return;
+        }
+        if (firstLoading || !isFullyVisible || isPaused() || paused) {
+            return;
+        }
+        if (tw.nekomimi.nekogram.helpers.HihigramAutoRead.isReadyOnOpen(this, hihigramOpenOwnerId)) {
+            // Consume BEFORE the one read call, even if policy/privacy is off or already read.
+            // A later message, resume, or Settings edit cannot turn this into continuous reading.
+            hihigramAutoReadAttempted = true;
+            tw.nekomimi.nekogram.helpers.HihigramAutoRead.markOnOpen(this, hihigramOpenOwnerId);
+        } else {
+            // Focus/cache readiness can lag the opening callback. Bound this initial-open wait;
+            // never reset the deadline from messages-loaded/resume or run while off-screen.
+            AndroidUtilities.runOnUIThread(hihigramReadOnOpen, 100);
+        }
+    }
+
+    private void hihigramScheduleAutoReadOnOpen() {
+        if (hihigramAutoReadAttempted || !isFullyVisible || isPaused() || paused || isFinished) {
+            return;
+        }
+        // Anchor the window at first visibility, even when initial history is still loading.
+        // A late messagesDidLoad must not start a fresh window and read intervening arrivals.
+        if (hihigramAutoReadDeadline == 0) {
+            hihigramAutoReadDeadline = SystemClock.elapsedRealtime() + 2_500;
+        }
+        if (!firstLoading) {
+            AndroidUtilities.cancelRunOnUIThread(hihigramReadOnOpen);
+            AndroidUtilities.runOnUIThread(hihigramReadOnOpen);
+        }
+    }
+
     @Override
     public void onBecomeFullyVisible() {
         isFullyVisible = true;
         super.onBecomeFullyVisible();
+        hihigramRunPendingBotAction();
+        hihigramScheduleAutoReadOnOpen();
+        hihigramScamWarning.check(this, dialog_id);
         if (showCloseChatDialogLater) {
             showDialog(closeChatDialog);
         }
@@ -30182,6 +30455,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onBecomeFullyHidden() {
+        hihigramStopWatchingBotAction();
+        AndroidUtilities.cancelRunOnUIThread(hihigramReadOnOpen);
+        hihigramScamWarning.cancel();
         hideTagSelector();
         if (!getMessagesController().premiumFeaturesBlocked() && getMessagesController().transcribeAudioTrialWeeklyNumber <= 0 && !getMessagesController().didPressTranscribeButtonEnough() && !getUserConfig().isPremium() && messages != null) {
             for (int i = 0; i < messages.size(); ++i) {
@@ -30288,6 +30564,9 @@ public class ChatActivity extends BaseFragment implements
         if (isOpen) {
             checkShowBlur(false);
             openAnimationEnded = true;
+            hihigramRunPendingBotAction();
+            hihigramScheduleAutoReadOnOpen();
+            hihigramScamWarning.check(this, dialog_id);
             getNotificationCenter().onAnimationFinish(transitionAnimationIndex);
             NotificationCenter.getGlobalInstance().onAnimationFinish(transitionAnimationGlobalIndex);
 //            if (Build.VERSION.SDK_INT >= 21) {
@@ -30585,6 +30864,9 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     protected void onDialogDismiss(Dialog dialog) {
+        hihigramRunPendingBotAction();
+        hihigramScheduleAutoReadOnOpen();
+        hihigramScamWarning.check(this, dialog_id);
         if (closeChatDialog != null && dialog == closeChatDialog) {
             getMessagesController().deleteDialog(dialog_id, 0);
             if (parentLayout != null && !parentLayout.getFragmentStack().isEmpty() && parentLayout.getFragmentStack().get(parentLayout.getFragmentStack().size() - 1) != this) {
@@ -31019,9 +31301,6 @@ public class ChatActivity extends BaseFragment implements
                     AndroidUtilities.hideKeyboard(getParentActivity().getCurrentFocus());
                 }
 
-                if (!messages.isEmpty() && currentUser != null && botUser.length() != 0) {
-                    sentBotStart = true;
-                }
             } else {
                 bottomOverlayChatText.setText(LocaleController.getString(R.string.DeleteThisChat));
             }
@@ -33164,6 +33443,9 @@ public class ChatActivity extends BaseFragment implements
         if (starReactionsOverlay != null) {
             starReactionsOverlay.bringToFront();
         }
+        hihigramRunPendingBotAction();
+        hihigramScheduleAutoReadOnOpen();
+        hihigramScamWarning.check(this, dialog_id);
     }
 
     public float getPullingDownOffset() {
@@ -33230,6 +33512,11 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         super.onPause();
+        hihigramBotActionGeneration++;
+        hihigramPendingBotAction = null;
+        hihigramStopWatchingBotAction();
+        AndroidUtilities.cancelRunOnUIThread(hihigramReadOnOpen);
+        hihigramScamWarning.cancel();
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);
@@ -34387,7 +34674,7 @@ public class ChatActivity extends BaseFragment implements
             List<TLRPC.TL_availableReaction> availableReacts = getMediaDataController().getEnabledReactionsList();
             final boolean isEphemeral = message != null && message.isEphemeral();
             final boolean nekoXShowReactionsView = !NaConfig.INSTANCE.getHideReactions().Bool() && (NaConfig.INSTANCE.getShowReactions().Bool() || onDoubleTapped); // Show reactions and hide them from tap
-            boolean isReactionsViewAvailable = nekoXShowReactionsView && !isEphemeral && !suggestEdit && !isSecretChat() && !isInScheduleMode() && currentUser == null && primaryMessage.hasReactions() && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && !ChatObject.isMonoForum(currentChat) && !availableReacts.isEmpty() && primaryMessage.messageOwner.reactions.can_see_list && !primaryMessage.isSecretMedia();
+            boolean isReactionsViewAvailable = !NaConfig.INSTANCE.getHideReactionList().Bool() && nekoXShowReactionsView && !isEphemeral && !suggestEdit && !isSecretChat() && !isInScheduleMode() && currentUser == null && primaryMessage.hasReactions() && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && !ChatObject.isMonoForum(currentChat) && !availableReacts.isEmpty() && primaryMessage.messageOwner.reactions.can_see_list && !primaryMessage.isSecretMedia();
             final boolean isReactionsAvailable;
             if (suggestEdit || isEphemeral) {
                 isReactionsAvailable = false;
@@ -35219,7 +35506,11 @@ public class ChatActivity extends BaseFragment implements
                     ActionBarMenuSubItem cell = new ActionBarMenuSubItem(getParentActivity(), a == 0, a == N - 1, themeDelegate);
                     cell.setMinimumWidth(AndroidUtilities.dp(200));
                     cell.setTextAndIcon(items.get(a), icons.get(a));
-
+                    if (NaConfig.INSTANCE.getCollapseMessageMenu().Bool() && !AndroidUtilities.isAccessibilityScreenReaderEnabled()) {
+                        cell.setMinimumWidth(AndroidUtilities.dp(180));
+                        cell.setItemHeight(44);
+                        cell.getTextView().setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+                    }
 
                     if (option == OPTION_WELCOME_REVERT) {
                         cell.setSubtext(getString(R.string.WelcomeMessageRevertInfo));
@@ -45561,8 +45852,24 @@ public class ChatActivity extends BaseFragment implements
                     fileState.downloadCancel();
                     cell.checkPollFileState();
                 } else if (!fileState.isExists()) {
-                    fileState.downloadStart();
-                    cell.checkPollFileState();
+                    final TLRPC.Document document = media.document;
+                    final int messageId = messageObject.getId();
+                    final long dialogId = messageObject.getDialogId();
+                    LargeDownloadGuard.runManualDownload(ChatActivity.this, currentAccount, document, messageObject, 0, () -> {
+                        // The cell or poll media may have been rebound/edited while the prompt was open.
+                        if (!cell.isAttachedToWindow() || cell.getMessageObject() != messageObject
+                                || messageObject.getId() != messageId || messageObject.getDialogId() != dialogId
+                                || MessageObject.getMedia(messageObject) != messageMediaPoll
+                                || PollAttachedMediaPack.getMedia(messageMediaPoll, unshuffledIndex) != media
+                                || media.document != document) {
+                            return;
+                        }
+                        fileState.checkState();
+                        if (!fileState.isExists() && !fileState.isLoading()) {
+                            fileState.downloadStart();
+                        }
+                        cell.checkPollFileState();
+                    });
                 } else {
                     final TLRPC.Message omsg = messageObject.messageOwner;
                     TLRPC.TL_message msg = copy(omsg);
@@ -50740,6 +51047,9 @@ public class ChatActivity extends BaseFragment implements
         if (getUserConfig().getClientUserId() == getDialogId() && messageObject.areTags() && !getUserConfig().isPremium()) {
             if (longpress) return;
             new PremiumFeatureBottomSheet(ChatActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_SAVED_TAGS, true).show();
+            return;
+        }
+        if (longpress && !messageObject.areTags() && NaConfig.INSTANCE.getHideReactionList().Bool()) {
             return;
         }
         if (longpress && reaction.reaction instanceof TLRPC.TL_reactionPaid) {

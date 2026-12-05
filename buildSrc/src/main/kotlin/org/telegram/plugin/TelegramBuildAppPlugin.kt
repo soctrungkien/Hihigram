@@ -26,19 +26,19 @@ class TelegramBuildAppPlugin : Plugin<Project> {
             ) {
                 stringsXml.from(
                     telegramModule.fileTree("src/main/res/values") {
-                        include("strings.xml", "strings_na.xml", "strings_nax.xml", "strings_naxf.xml", "strings_neko.xml", "strings_badge.xml", "strings_export.xml", "strings_port_extra.xml", "strings_port_light.xml", "strings_cherrygram.xml")
+                        include("strings.xml", "strings_na.xml", "strings_nax.xml", "strings_naxf.xml", "strings_neko.xml", "strings_badge.xml", "strings_export.xml", "strings_port_extra.xml", "strings_port_light.xml", "strings_cherrygram.xml", "extera_port_strings.xml", "extera_plugin_port_strings.xml", "hihigram_extras.xml", "hihigram_transfer.xml", "hihigram_utilities.xml", "hihigram_settings.xml", "hihigram_autoread.xml", "hihigram_notifications.xml")
                     },
                     project.fileTree("src/main/res/values") {
-                        include("strings.xml", "strings_na.xml", "strings_nax.xml", "strings_naxf.xml", "strings_neko.xml", "strings_badge.xml", "strings_export.xml", "strings_port_extra.xml", "strings_port_light.xml", "strings_cherrygram.xml")
+                        include("strings.xml", "strings_na.xml", "strings_nax.xml", "strings_naxf.xml", "strings_neko.xml", "strings_badge.xml", "strings_export.xml", "strings_port_extra.xml", "strings_port_light.xml", "strings_cherrygram.xml", "extera_port_strings.xml", "extera_plugin_port_strings.xml", "hihigram_extras.xml", "hihigram_transfer.xml", "hihigram_utilities.xml", "hihigram_settings.xml", "hihigram_autoread.xml", "hihigram_notifications.xml")
                     }
                 )
 
                 localizationFiles.from(
                     telegramModule.fileTree("src/main/res") {
-                        include("values-*/strings.xml", "values-*/strings_na.xml", "values-*/strings_nax.xml", "values-*/strings_naxf.xml", "values-*/strings_neko.xml", "values-*/strings_badge.xml", "values-*/strings_export.xml", "values-*/strings_port_extra.xml", "values-*/strings_port_light.xml", "values-*/strings_cherrygram.xml")
+                        include("values-*/strings.xml", "values-*/strings_na.xml", "values-*/strings_nax.xml", "values-*/strings_naxf.xml", "values-*/strings_neko.xml", "values-*/strings_badge.xml", "values-*/strings_export.xml", "values-*/strings_port_extra.xml", "values-*/strings_port_light.xml", "values-*/strings_cherrygram.xml", "values-*/extera_port_strings.xml", "values-*/extera_plugin_port_strings.xml", "values-*/hihigram_extras.xml", "values-*/hihigram_transfer.xml", "values-*/hihigram_utilities.xml", "values-*/hihigram_settings.xml", "values-*/hihigram_autoread.xml", "values-*/hihigram_notifications.xml")
                     },
                     project.fileTree("src/main/res") {
-                        include("values-*/strings.xml", "values-*/strings_na.xml", "values-*/strings_nax.xml", "values-*/strings_naxf.xml", "values-*/strings_neko.xml", "values-*/strings_badge.xml", "values-*/strings_export.xml", "values-*/strings_port_extra.xml", "values-*/strings_port_light.xml", "values-*/strings_cherrygram.xml")
+                        include("values-*/strings.xml", "values-*/strings_na.xml", "values-*/strings_nax.xml", "values-*/strings_naxf.xml", "values-*/strings_neko.xml", "values-*/strings_badge.xml", "values-*/strings_export.xml", "values-*/strings_port_extra.xml", "values-*/strings_port_light.xml", "values-*/strings_cherrygram.xml", "values-*/extera_port_strings.xml", "values-*/extera_plugin_port_strings.xml", "values-*/hihigram_extras.xml", "values-*/hihigram_transfer.xml", "values-*/hihigram_utilities.xml", "values-*/hihigram_settings.xml", "values-*/hihigram_autoread.xml", "values-*/hihigram_notifications.xml")
                     }
                 )
 

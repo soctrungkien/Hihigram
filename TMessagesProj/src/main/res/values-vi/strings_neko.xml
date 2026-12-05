@@ -113,11 +113,11 @@
     <string name="downloadSpeedBoost">Tăng tốc tải xuống</string>
     <string name="DownloadSpeedBoostNone">Tắt</string>
     <string name="DownloadSpeedBoostAverage">Vừa · phần 512 KB, 8 yêu cầu</string>
-    <string name="DownloadSpeedBoostExtreme">Cực cao · phần 1 MB, 12 yêu cầu</string>
+    <string name="DownloadSpeedBoostExtreme">Cực cao · phần 512 KB, 12 yêu cầu</string>
     <string name="uploadSpeedBoost">Tăng tốc tải lên</string>
     <string name="UploadSpeedBoostNone">Tắt</string>
     <string name="UploadSpeedBoostAverage">Vừa · phần 512 KB</string>
-    <string name="UploadSpeedBoostExtreme">Cực cao · phần 1 MB, gấp đôi yêu cầu</string>
+    <string name="UploadSpeedBoostExtreme">Cực cao · tối đa 1 MB, 12 yêu cầu</string>
     <string name="MapProviderOpenFreeMap">Dùng OpenFreeMap thay vì Google Maps</string>
     <string name="UnknownNekoSettingsOption">Không có tùy chọn cài đặt Hihigram này.</string>
     <string name="PasscodeNeeded">Bạn cần bật khóa bằng mã trước</string>

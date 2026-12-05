@@ -303,7 +303,9 @@ public class FileLoadOperation {
     private void updateParams() {
         final int boost = NekoConfig.downloadSpeedBoost.Int();
         if (boost == NekoConfig.BOOST_EXTREME && !forceSmallChunk) {
-            downloadChunkSizeBig = 1024 * 1024;
+            // 1 MB parts are rejected by upload.getFile with LIMIT_INVALID on some DCs.
+            // Keep the largest part size that is known to work and raise parallelism instead.
+            downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = 12;
             maxDownloadRequestsBig = 12;
         } else if ((boost == NekoConfig.BOOST_AVERAGE || preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams || NekoConfig.enhancedFileLoader.Bool()) && !forceSmallChunk) {
@@ -863,10 +865,16 @@ public class FileLoadOperation {
         useDownloadByteBudget = !MessagesController.getInstance(currentAccount).downloadImprovementKillswitch &&
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
+            final int configuredRequests = Math.max(1, currentMaxDownloadRequests);
             boolean premium = UserConfig.getInstance(currentAccount).isPremium();
             downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
             int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
-            currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
+            int budgetRequests = Math.max(1, byteBudget / currentDownloadChunkSize);
+            // The byte budget must not silently undo the selected speed boost: with big
+            // parts a 2 MB budget would otherwise cap a boosted download to 2-4 requests.
+            currentMaxDownloadRequests = NekoConfig.downloadSpeedBoost.Int() == NekoConfig.BOOST_NONE
+                    ? budgetRequests
+                    : Math.max(configuredRequests, budgetRequests);
         }
     }
 
@@ -2112,6 +2120,9 @@ public class FileLoadOperation {
                 if (requestInfo.whenCancelled != null) {
                     requestInfo.whenCancelled.run();
                 }
+                // The failed part is no longer in flight. Without this the byte counter
+                // stays inflated and the range is never requested again -> transfer stalls.
+                requestedBytesCount = Math.max(0, requestedBytesCount - requestInfo.chunkSize);
                 removePart(notRequestedBytesRanges, requestInfo.offset, requestInfo.offset + requestInfo.chunkSize);
                 if (!forceSmallChunk) {
                     forceSmallChunk = true;

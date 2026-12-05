@@ -353,9 +353,10 @@ public class FileUploadOperation {
                     maxUploadParts = MessagesController.getInstance(currentAccount).uploadMaxFilePartsPremium;
                 }
                 final int uploadBoostLevel = NekoConfig.uploadSpeedBoost.Int();
+                final boolean extremeBoost = uploadBoostLevel == NekoConfig.BOOST_EXTREME;
                 final int minChunkSize = slowNetwork ? minUploadChunkSlowNetworkSize
-                        : uploadBoostLevel == NekoConfig.BOOST_EXTREME ? minUploadChunkSizeExtreme
-                        : (uploadBoostLevel == NekoConfig.BOOST_AVERAGE || NekoConfig.uploadBoost.Bool()) ? minUploadChunkSizeBoost
+                        : extremeBoost && isBigFile ? minUploadChunkSizeExtreme
+                        : (uploadBoostLevel == NekoConfig.BOOST_AVERAGE || extremeBoost || NekoConfig.uploadBoost.Bool()) ? minUploadChunkSizeBoost
                         : isBigFile ? minUploadChunkSizeBig : minUploadChunkSize;
                 uploadChunkSize = (int) Math.max(minChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
@@ -365,9 +366,20 @@ public class FileUploadOperation {
                     }
                     uploadChunkSize = chunkSize;
                 }
+                // upload.saveFilePart accepts at most 512 KB per part; 1 MB is only
+                // valid for saveBigFilePart. Sending 1 MB for a normal file makes the
+                // server reject every part and the upload appears to stand still.
+                final int maxChunkSize = isBigFile ? minUploadChunkSizeExtreme : minUploadChunkSizeBoost;
+                if (uploadChunkSize > maxChunkSize) {
+                    uploadChunkSize = maxChunkSize;
+                }
                 final int maxUploadingLimit = slowNetwork ? maxUploadingSlowNetworkKBytes
-                        : uploadBoostLevel == NekoConfig.BOOST_EXTREME ? maxUploadingExtremeKBytes : maxUploadingKBytes;
+                        : extremeBoost ? maxUploadingExtremeKBytes : maxUploadingKBytes;
                 maxRequestsCount = Math.max(1, maxUploadingLimit / uploadChunkSize);
+                if (extremeBoost) {
+                    // 16+ parts in flight are throttled / dropped by the DC; keep it sane.
+                    maxRequestsCount = Math.min(maxRequestsCount, 12);
+                }
                 // TDLib uploads premium files over 8 sessions.
                 uploadConnectionsCount = AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() ? ConnectionsManager.UploadConnectionsCountPremium : 4;
 

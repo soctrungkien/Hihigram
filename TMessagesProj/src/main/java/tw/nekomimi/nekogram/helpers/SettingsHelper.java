@@ -201,7 +201,7 @@ public class SettingsHelper {
                     break;
                 case "autoread":
                 case "auto-read":
-                    fragment = neko_fragment = new HihigramAutoReadActivity(account);
+                    fragment = new HihigramAutoReadActivity(account);
                     break;
                 case "keywords":
                     fragment = new HihigramKeywordRemindersActivity(account);

@@ -23,7 +23,7 @@ Open **Settings → Hihigram settings → Experimental**, then scroll to the **H
 | Link-safe translation | Keep URLs, linked labels and link destinations intact rather than sending them through the text translation step. Manual input translation retains supported formatting when this option is on; stale or cancelled results do not replace an edited draft, and retries use the same captured input. |
 | Pinned search channels | Manage local channel shortcuts in recent search. Pinning does not join a channel or send messages. |
 | Security overview and scam warnings | Reach Telegram security controls from one overview and display warnings based on Telegram’s scam/fake flags. This is not an antivirus scan and cannot guarantee an account is trustworthy. |
-| Snowfall background | Toggle exteraGram’s built-in snowfall effect on the action bar, drawer and chat background regardless of the date. |
+| Snowfall background | Toggle exteraGram’s built-in snowfall effect on the action bar, drawer and chat background regardless of the date (chat background animations must be enabled). |
 
 These extras are independently implemented, with feature inspiration from **[Mango](https://github.com/2492866096/Mango)**. Mango source code and artwork are not imported. Auto-join, broadcast/mass sending, spam emoji/messages, automatic messaging, settings history/synchronization, and photo-to-sticker conversion are deliberately not included.
 

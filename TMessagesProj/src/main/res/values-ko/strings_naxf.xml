@@ -145,8 +145,8 @@
     <string name="JoinDateChat">**%1$s** 참여일: **%2$s**</string>
     <string name="CreationDateUserApproximately">**%1$s** 계정 생성일(추정): **%2$s**</string>
     <string name="CreationDateSelfApproximately">계정 생성일(추정): **%1$s**</string>
-    <string name="ForceSnowfall">눈 내림 효과 강제 적용</string>
-    <string name="ForceSnowfallInfo">날짜와 관계없이 제목 표시줄, 사이드 메뉴 및 채팅 배경에 눈 내림 효과를 항상 표시합니다.</string>
+    <string name="ForceSnow">눈 내림 효과 강제 적용</string>
+    <string name="ForceSnowInfo">날짜와 관계없이 제목 표시줄, 사이드 메뉴 및 채팅 배경에 눈 내림 효과를 항상 표시합니다.</string>
     <string name="CameraType">카메라 유형</string>
     <string name="AlwaysSendInHD">항상 HD로 보내기</string>
     <string name="ExtendedSettings">확장 설정</string>

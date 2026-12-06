@@ -44,6 +44,8 @@ public final class ExteraConfig {
     public static Set<String> pinnedPlugins = Collections.emptySet();
     public static boolean showFeedTab;
     public static boolean showFeedUnreadCounter = true;
+    public static boolean forceSnow;
+    public static int eventType;
 
     public static int iconPack = 1;
     public static String editingIconPackId;
@@ -82,6 +84,8 @@ public final class ExteraConfig {
             new BackupItem("sdkUpdateScheduleTimestamp", Long.class),
             new BackupItem("showFeedTab"),
             new BackupItem("showFeedUnreadCounter"),
+            new BackupItem("forceSnow"),
+            new BackupItem("eventType", Integer.class),
             new BackupItem("customSavePath", String.class),
             new BackupItem("newLoadingStyle"),
             new BackupItem("newChatHeaderStyle"),
@@ -145,6 +149,8 @@ public final class ExteraConfig {
             pinnedPlugins = new HashSet<>(preferences.getStringSet("pinnedPlugins", Collections.emptySet()));
             showFeedTab = preferences.getBoolean("showFeedTab", false);
             showFeedUnreadCounter = preferences.getBoolean("showFeedUnreadCounter", true);
+            forceSnow = preferences.getBoolean("forceSnow", false);
+            eventType = preferences.getInt("eventType", 0);
             iconPack = preferences.getInt("iconPack", 1);
             editingIconPackId = preferences.getString("editingIconPackId", null);
             exportTypes = preferences.getInt("exportTypes", ExportSettings.DefaultTypes);
@@ -264,6 +270,28 @@ public final class ExteraConfig {
         loadConfig();
         showFeedUnreadCounter = value;
         editor.putBoolean("showFeedUnreadCounter", value).apply();
+    }
+
+    public static boolean getForceSnow() {
+        loadConfig();
+        return forceSnow;
+    }
+
+    public static void setForceSnow(boolean value) {
+        loadConfig();
+        forceSnow = value;
+        editor.putBoolean("forceSnow", value).apply();
+    }
+
+    public static int getEventType() {
+        loadConfig();
+        return eventType;
+    }
+
+    public static void setEventType(int value) {
+        loadConfig();
+        eventType = value;
+        editor.putInt("eventType", value).apply();
     }
 
     private static int defaultCameraTypeIndex() {

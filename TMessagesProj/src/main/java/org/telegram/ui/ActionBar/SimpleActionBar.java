@@ -165,7 +165,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private void drawSnowfall(@NonNull Canvas canvas) {
-        if (NaConfig.INSTANCE.getForceSnowfall().Bool()) {
+        if (Theme.canStartHolidayAnimation()) {
             if (snowflakesEffect == null) {
                 snowflakesEffect = new SnowflakesEffect(0);
                 snowflakesEffect.occupyStatusBar = occupyStatusBar;

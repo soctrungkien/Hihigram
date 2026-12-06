@@ -342,12 +342,6 @@ object NaConfig {
             ConfigItem.configTypeInt,
             1
         )
-    val forceSnowfall =
-        addConfig(
-            "ForceSnowfall",
-            ConfigItem.configTypeBool,
-            false
-        )
     val doNotUnarchiveBySwipe =
         addConfig(
             "DoNotUnarchiveBySwipe",

@@ -58,6 +58,7 @@ import android.hardware.SensorManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
+import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.utils.ui.TextPaint;
 import android.text.TextUtils;
 import android.util.Base64;
@@ -4635,7 +4636,7 @@ public class Theme {
     }
 
     public static boolean canStartHolidayAnimation() {
-        return canStartHolidayAnimation;
+        return canStartHolidayAnimation || ExteraConfig.getForceSnow();
     }
 
     public static int getEventType() {
@@ -4647,12 +4648,23 @@ public class Theme {
         int hour = calendar.get(Calendar.HOUR_OF_DAY);
 
         int eventType = -1;
-        if (monthOfYear == 11 && dayOfMonth >= 24 && dayOfMonth <= 31 || monthOfYear == 0 && dayOfMonth == 1) {
-            eventType = 0;
-        } else if (monthOfYear == 1 && dayOfMonth == 14) {
-            eventType = 1;
-        } else if (monthOfYear == 9 && dayOfMonth >= 30 || monthOfYear == 10 && dayOfMonth == 1 && hour < 12) {
-            eventType = 2;
+        int configured = ExteraConfig.getEventType();
+        if (configured == 0) {
+            if (monthOfYear == Calendar.DECEMBER && dayOfMonth >= 24 || monthOfYear == Calendar.JANUARY && dayOfMonth == 1) {
+                eventType = 0;
+            } else if (monthOfYear == Calendar.FEBRUARY && dayOfMonth == 14) {
+                eventType = 1;
+            } else if (monthOfYear == Calendar.OCTOBER && dayOfMonth >= 30 || monthOfYear == Calendar.NOVEMBER && dayOfMonth == 1 && hour < 12) {
+                eventType = 2;
+            }
+        } else {
+            // exteraGram's forced holiday events: 1 = off, 2 = New Year, 3 = Valentine, 4 = Halloween.
+            eventType = switch (configured) {
+                case 2 -> 0;
+                case 3 -> 1;
+                case 4 -> 2;
+                default -> eventType;
+            };
         }
         return eventType;
     }
@@ -4669,7 +4681,7 @@ public class Theme {
             if (monthOfYear == 0 && dayOfMonth == 1 && hour <= 23) {
                 canStartHolidayAnimation = true;
             } else {
-                canStartHolidayAnimation = false;
+                canStartHolidayAnimation = ExteraConfig.getForceSnow();
             }
             if (dialogs_holidayDrawable == null) {
                 if (getEventType() == 0) {

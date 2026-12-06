@@ -151,8 +151,8 @@
     <string name="JoinDateChat">Ви приєдналися до **%1$s** **%2$s**.</string>
     <string name="CreationDateUserApproximately">Акаунт **%1$s** створено приблизно **%2$s**.</string>
     <string name="CreationDateSelfApproximately">Ви створили свій акаунт приблизно **%1$s**.</string>
-    <string name="ForceSnowfall">Примусовий снігопад</string>
-    <string name="ForceSnowfallInfo">Завжди показувати ефект снігопаду в заголовку, бічному меню та на тлі чату незалежно від дати.</string>
+    <string name="ForceSnow">Примусовий снігопад</string>
+    <string name="ForceSnowInfo">Завжди показувати ефект снігопаду в заголовку, бічному меню та на тлі чату незалежно від дати.</string>
     <string name="CameraType">Тип камери</string>
     <string name="AlwaysSendInHD">Завжди надсилати в HD</string>
     <string name="ExtendedSettings">Розширені налаштування</string>

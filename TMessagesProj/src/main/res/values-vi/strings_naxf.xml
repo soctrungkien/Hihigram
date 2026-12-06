@@ -177,8 +177,8 @@
     <string name="JoinDateChat">Bạn đã tham gia **%1$s** vào **%2$s**.</string>
     <string name="CreationDateUserApproximately">**%1$s** đã tạo tài khoản vào khoảng **%2$s**.</string>
     <string name="CreationDateSelfApproximately">Bạn đã tạo tài khoản vào khoảng **%1$s**.</string>
-    <string name="ForceSnowfall">Buộc hiệu ứng tuyết rơi</string>
-    <string name="ForceSnowfallInfo">Luôn hiển thị hiệu ứng tuyết rơi trên thanh tiêu đề, ngăn kéo bên và nền trò chuyện, bất kể ngày tháng.</string>
+    <string name="ForceSnow">Buộc hiệu ứng tuyết rơi</string>
+    <string name="ForceSnowInfo">Luôn hiển thị hiệu ứng tuyết rơi trên thanh tiêu đề, ngăn kéo bên và nền trò chuyện, bất kể ngày tháng.</string>
     <string name="CameraType">Loại camera</string>
     <string name="AlwaysSendInHD">Luôn gửi ở chất lượng HD</string>
     <string name="ExtendedSettings">Cài đặt mở rộng</string>

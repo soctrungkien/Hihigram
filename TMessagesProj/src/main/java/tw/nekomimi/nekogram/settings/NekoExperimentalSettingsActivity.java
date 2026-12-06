@@ -13,6 +13,8 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.exteragram.messenger.ExteraConfig;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -175,7 +177,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell pinnedSearchChannelsRow = cellGroup.appendCell(new ConfigCellCustom("HihigramPinnedSearchChannels", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
     private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellCustom("HihigramSecurityCheck", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
     private final AbstractConfigCell scamWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScamWarning()));
-    private final AbstractConfigCell snowfallRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceSnowfall(), getString(R.string.ForceSnowfallInfo), getString(R.string.ForceSnowfall)));
+    private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     private final AbstractConfigCell dividerHihigramExtras = cellGroup.appendCell(new ConfigCellDivider());
 
     public NekoExperimentalSettingsActivity() {
@@ -233,8 +235,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 getNotificationCenter().postNotificationName(NotificationCenter.updateSearchSettings);
             } else if (key.equals(NaConfig.INSTANCE.getShowOnlineBadge().getKey())) {
                 getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
-            } else if (key.equals(NaConfig.INSTANCE.getForceSnowfall().getKey())) {
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.invalidateMotionBackground);
             }
         };
 
@@ -284,6 +284,10 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             presentFragment(new HihigramPinnedChannelsActivity(currentAccount));
         } else if (position == cellGroup.rows.indexOf(securityCheckRow)) {
             presentFragment(new HihigramSecurityActivity(currentAccount));
+        } else if (position == cellGroup.rows.indexOf(forceSnowRow)) {
+            ExteraConfig.setForceSnow(!ExteraConfig.getForceSnow());
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.invalidateMotionBackground);
+            listAdapter.notifyItemChanged(position);
         } else if (position == cellGroup.rows.indexOf(largeFileGuardThresholdRow)) {
             LargeDownloadGuard.showThresholdPicker(this, () -> listAdapter.notifyItemChanged(position));
         } else if (position == cellGroup.rows.indexOf(customAudioBitrateRow)) {
@@ -384,6 +388,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
                     textCheckCell.setTextAndValueAndCheck(getString(R.string.SensitiveDisableFiltering), getString(R.string.SensitiveAbout), sensitiveEnabled, true, true);
                     textCheckCell.setEnabled(sensitiveCanChange, null);
+                } else if (position == cellGroup.rows.indexOf(forceSnowRow)) {
+                    textCheckCell.setTextAndValueAndCheck(getString(R.string.ForceSnow), getString(R.string.ForceSnowInfo), ExteraConfig.getForceSnow(), true, true);
                 }
             } else if (holder.itemView instanceof TextDetailSettingsCell detailCell) {
                 detailCell.setMultilineDetail(true);

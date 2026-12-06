@@ -361,7 +361,7 @@ public class DrawerProfileCell extends FrameLayout implements NotificationCenter
     }
 
     private void updateHeaderDecoration() {
-        if (NaConfig.INSTANCE.getForceSnowfall().Bool() || Theme.getEventType() == 0) {
+        if (Theme.getEventType() == 0 || Theme.canStartHolidayAnimation()) {
             if (snowflakesEffect == null) {
                 snowflakesEffect = new SnowflakesEffect(0);
             }

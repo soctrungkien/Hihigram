@@ -134,6 +134,8 @@
     <string name="HihigramPluginAnalysisCategoryEmpty">Không có dấu hiệu đã biết nào trong nhóm này được báo cáo. Đây không phải giới hạn quyền hay bảo đảm an toàn.</string>
     <string name="HihigramPluginAnalysisCategoryUnavailable">Không có báo cáo cho nhóm này. Chưa thể đánh giá khả năng và rủi ro của nhóm.</string>
     <string name="HihigramPluginAnalysisDetails">%1$s · Chi tiết</string>
+    <string name="HihigramPluginAnalysisShowDetails">Xem chi tiết dấu hiệu</string>
+    <string name="HihigramPluginAnalysisHideDetails">Ẩn chi tiết dấu hiệu</string>
     <string name="HihigramPluginAnalysisArtifactLine">%1$s — dòng %2$d</string>
     <string name="HihigramPluginAnalysisNoEvidence">Không có vị trí mã nguồn cho dấu hiệu này.</string>
     <string name="HihigramPluginSeverityUnknown">Chưa xác định mức độ</string>

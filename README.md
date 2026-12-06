@@ -49,7 +49,7 @@ Open an ordinary photo message in the photo viewer and choose **Copy text from p
 
 ## Plugins, analysis and badges
 
-The **Plugins** page includes exteraGram’s publisher catalog and user-added repositories. Reading the catalog does not join its channels. Before installation, a local static report groups possible capabilities into **App, Code, Messages, Network, Files and Device**, with severity labels and details. If the full analyzer is unavailable, supported UTF-8 source receives an explicitly limited text-only check. A missing, incomplete or heuristic report, or high-risk indicators, requires an extra confirmation; a file/checksum or metadata mismatch blocks installation.
+The **Plugins** page includes exteraGram’s publisher catalog and user-added repositories. Reading the catalog does not join its channels. Before installation, a local static report groups possible capabilities into **App, Code, Messages, Network, Files and Device**, with severity labels; detailed findings start collapsed and can be expanded in the sheet. If the full analyzer is unavailable, supported UTF-8 source receives an explicitly limited text-only check. A missing, incomplete or heuristic report, or high-risk indicators, requires an extra confirmation; a file/checksum or metadata mismatch blocks installation.
 
 **Enable after installation** starts unchecked for new plugins. Enabled updates keep their existing choice; disabled updates can be enabled explicitly, except in safe mode. Analysis and SHA-256 checks bind the review to the installed file, but do not sandbox plugins or certify safety. Installing dependencies may still download and run package-installation code even with that checkbox off.
 

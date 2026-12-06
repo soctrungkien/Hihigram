@@ -2,7 +2,7 @@
 
 ## Before installation
 
-The plugin installation sheet shows a static capability/threat report before enabling its install button. Findings are grouped into **App, Code, Messages, Network, Files, Device**, and, where present, **Account, Stealth, Packages, Other**. Categories and findings show a severity: **Info, Caution, High risk, Critical indicator**. Tap a finding for its explanation, limitations and available source-line references.
+The plugin installation sheet shows a static capability/threat report before enabling its install button. The overall severity, status and blocking warnings stay visible; the full findings are collapsed by default and a **Show detailed findings** row expands or hides them. Findings are grouped into **App, Code, Messages, Network, Files, Device**, and, where present, **Account, Stealth, Packages, Other**. Categories and findings show a severity: **Info, Caution, High risk, Critical indicator**. Tap a finding for its explanation, limitations and available source-line references.
 
 Analysis reads a snapshot of the selected file, with a 64 MiB review/installation limit. The sheet displays its SHA-256 and checks a catalog checksum when one is provided. Metadata shown in the sheet must also match the analyzed snapshot, including the expected plugin ID/version from a Git index when available. Installation checks the analyzed hash again before parsing staged metadata, preparing dependencies or activation. A checksum or metadata mismatch blocks that installation; select/download the intended file again and reopen the sheet if its details changed. A matching checksum proves only agreement with that file/index, not that the author or code is safe.
 

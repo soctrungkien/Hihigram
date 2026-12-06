@@ -24,6 +24,9 @@ import org.telegram.ui.Components.LayoutHelper
 
 /** No permission or safety verdict: these are static indicators in the selected file. */
 class PluginAnalysisSection(context: Context, private val provider: Theme.ResourcesProvider?) : LinearLayout(context) {
+    private var detailsExpanded = false
+    private var content: LinearLayout = this
+
     init {
         orientation = VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -33,6 +36,8 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
 
     fun showLoading() {
         removeAllViews()
+        detailsExpanded = false
+        content = this
         heading(PluginStrings.get(R.string.HihigramPluginAnalysisTitle))
         paragraph(PluginStrings.get(R.string.HihigramPluginAnalysisLoading))
     }
@@ -42,6 +47,8 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
 
     fun showResult(result: PluginAnalyzer.Result, integrityMatches: Boolean, metadataMatches: Boolean, retry: Runnable) {
         removeAllViews()
+        detailsExpanded = false
+        content = this
         heading(PluginStrings.get(R.string.HihigramPluginAnalysisTitle))
         if (!integrityMatches && result.sha256 != null) {
             paragraph(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch), Theme.key_text_RedRegular)
@@ -69,6 +76,20 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
         } else if (result.snapshot != null) {
             paragraph(PluginStrings.get(R.string.HihigramPluginAnalysisUnsupported))
         }
+        val maximumSeverity = report?.let {
+            maxOf(it.maxSeverity, it.statements.maxOfOrNull { statement -> statement.severity }
+                ?: AnalyzerReport.SEVERITY_NONE)
+        } ?: AnalyzerReport.SEVERITY_NONE
+        chip(maximumSeverity)?.let {
+            content.addView(it, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f))
+        }
+
+        // Findings are collapsed by default; tapping the row reveals the full report.
+        val details = LinearLayout(context).apply {
+            orientation = VERTICAL
+            visibility = View.GONE
+        }
+        content = details
         val required = listOf(AnalysisCatalog.Category.APP, AnalysisCatalog.Category.CODE,
             AnalysisCatalog.Category.MESSAGES, AnalysisCatalog.Category.NETWORK, AnalysisCatalog.Category.FILES,
             AnalysisCatalog.Category.DEVICE)
@@ -81,11 +102,6 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
             if (report.statements.isEmpty()) {
                 // Deliberately neutral: absence of known patterns does not mean low risk.
                 paragraph(PluginStrings.get(R.string.HihigramPluginAnalysisNoIndicators))
-            }
-            val maximumSeverity = maxOf(report.maxSeverity,
-                report.statements.maxOfOrNull { it.severity } ?: AnalyzerReport.SEVERITY_NONE)
-            chip(maximumSeverity)?.let {
-                addView(it, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f))
             }
             val ordered = required + listOf(AnalysisCatalog.Category.ACCOUNT, AnalysisCatalog.Category.STEALTH,
                 AnalysisCatalog.Category.PACKAGES, AnalysisCatalog.Category.OTHER)
@@ -106,7 +122,7 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
                     row.contentDescription = PluginStrings.format(R.string.HihigramPluginAnalysisDetails, row.text)
                     row.setPadding(dp(4), dp(8), dp(4), dp(8))
                     row.background = Theme.createSelectorDrawable(color(Theme.key_listSelector), 1, dp(8))
-                    addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+                    content.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
                 }
             }
             if (shown > MAX_ROWS) paragraph(PluginStrings.get(R.string.HihigramPluginAnalysisTruncated))
@@ -123,9 +139,25 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
         if (result.diffUnavailable) paragraph(PluginStrings.get(R.string.HihigramPluginAnalysisNoComparison))
         paragraph(PluginStrings.get(if (local) R.string.HihigramPluginHeuristicLimits else R.string.HihigramPluginStaticLimits))
         result.sha256?.let { hash ->
-            addView(label("SHA-256\n$hash", 12f).apply { setTextIsSelectable(true) },
+            content.addView(label("SHA-256\n$hash", 12f).apply { setTextIsSelectable(true) },
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 10f, 0f, 0f))
         }
+        content = this
+        addView(details, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+
+        val toggle = action(PluginStrings.get(R.string.HihigramPluginAnalysisShowDetails)) {}
+        toggle.typeface = AndroidUtilities.bold()
+        toggle.setTextColor(color(Theme.key_windowBackgroundWhiteBlueText))
+        toggle.setOnClickListener {
+            detailsExpanded = !detailsExpanded
+            details.visibility = if (detailsExpanded) View.VISIBLE else View.GONE
+            val label = PluginStrings.get(if (detailsExpanded) R.string.HihigramPluginAnalysisHideDetails
+                else R.string.HihigramPluginAnalysisShowDetails)
+            toggle.text = label
+            toggle.contentDescription = label
+        }
+        addView(toggle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+
         val retryLabel = action(PluginStrings.get(R.string.HihigramPluginAnalysisRetry)) { retry.run() }.apply {
             typeface = AndroidUtilities.bold()
             setTextColor(color(Theme.key_windowBackgroundWhiteBlueText))
@@ -181,13 +213,13 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
         }, LayoutHelper.createLinear(20, 20, 0f, 0f, 8f, 0f))
         header.addView(label(categoryName(category), 15f, true), LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f))
         severity?.let { chip(it)?.let { badge -> header.addView(badge) } }
-        addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 12f, 0f, 4f))
+        content.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 12f, 0f, 4f))
     }
 
-    private fun heading(text: String) = addView(label(text, 17f, true), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f))
+    private fun heading(text: String) = content.addView(label(text, 17f, true), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f))
 
     private fun paragraph(text: String, key: Int = Theme.key_windowBackgroundWhiteGrayText) {
-        addView(label(text, 13f).apply { setTextColor(color(key)) },
+        content.addView(label(text, 13f).apply { setTextColor(color(key)) },
             LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f))
     }
 

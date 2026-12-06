@@ -57,13 +57,28 @@ def alias = null
 def pwd = null
 
 Properties properties
-def base64 = System.getenv('LOCAL_PROPERTIES')
-if (base64 != null && !base64.isBlank()) {
+def localProperties = System.getenv('LOCAL_PROPERTIES')
+if (localProperties != null && !localProperties.isBlank()) {
     properties = new Properties()
-    properties.load(new ByteArrayInputStream(Base64.decoder.decode(base64)))
+    // Accept pasted properties or standard/URL-safe Base64, including wrapped lines.
+    // Match known property assignments so Base64 padding is not mistaken for a key/value pair.
+    def plainProperties = (localProperties =~ /(?m)^[ \t]*(?:TELEGRAM_APP_ID|TELEGRAM_APP_HASH|TG_BADGE_EMOJI_APIKEY|KEYSTORE_PASS|ALIAS_NAME|ALIAS_PASS|sdk\.dir|ndk\.dir)[ \t]*[:=]/).find()
+    try {
+        if (plainProperties) {
+            properties.load(new StringReader(localProperties))
+        } else {
+            def base64 = localProperties.replaceAll('\\s+', '').replace('-', '+').replace('_', '/')
+            properties.load(new ByteArrayInputStream(Base64.decoder.decode(base64)))
+        }
+    } catch (IllegalArgumentException ignored) {
+        // Do not attach the decoding/parsing exception or print secret-bearing input.
+        throw new GradleException('Invalid LOCAL_PROPERTIES: supply properties text or standard/URL-safe Base64 of local.properties.')
+    }
 } else if (project.rootProject.file('local.properties').exists()) {
     properties = new Properties()
-    properties.load(project.rootProject.file('local.properties').newDataInputStream())
+    project.rootProject.file('local.properties').withInputStream { stream ->
+        properties.load(stream)
+    }
 }
 
 if (properties != null) {

@@ -23,7 +23,7 @@ HihigramEmojiStatusHelper.onSettingsChanged(currentAccount);
 
 ## Packaging the publishing key
 
-Provide a non-empty `TG_BADGE_EMOJI_APIKEY` entry in the untracked root `local.properties`. The existing base64 `LOCAL_PROPERTIES` environment variable retains priority over the root file. If the entry is absent, publishing is a no-op; public reads still work. Do not add the real value to tracked files, diagnostics, URLs pasted into issue reports, or logs.
+Provide a non-empty `TG_BADGE_EMOJI_APIKEY` entry in the untracked root `local.properties`. A non-blank `LOCAL_PROPERTIES` environment variable retains priority over the root file and accepts standard or URL-safe Base64 (including wrapped lines), or plain properties text. CI workflows pass the secret through `env`; decoding/parsing failures use a generic error without logging the value or falling back silently. If the entry is absent, publishing is a no-op; public reads still work. Do not add the real value to tracked files, diagnostics, URLs pasted into issue reports, or logs.
 
 Packaging uses [MovTery/BuildKeys 1.0.0](https://github.com/MovTery/BuildKeys/tree/1.0.0), resolved from JitPack as `com.github.MovTery.BuildKeys:core:1.0.0` and applied as `com.movtery.buildkeys`. Its actual Groovy API is `string(name, value, true)` (the positional `hidden` parameter). It generates `xyz.nextalone.nagram.config.BuildKeys`, accessed in Kotlin as `BuildKeys.TG_BADGE_EMOJI_APIKEY`. No second plaintext `BuildConfig` field is generated.
 

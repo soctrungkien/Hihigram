@@ -99,7 +99,7 @@ Additional pages include `ai`, `keywords`, `notification-rules`, `reactions`, `p
     ALIAS_PASS=<key_password>
     ```
 
-    For GitHub Actions, base64-encode this file and save it as the `LOCAL_PROPERTIES` secret. `release.yml` also accepts optional `KEYSTORE_BASE64`, `KEYSTORE_PASS`, `ALIAS_NAME` and `ALIAS_PASS` secrets; without `KEYSTORE_BASE64` it uses `TMessagesProj/release.keystore` from the repo.
+    For GitHub Actions, save this file as the `LOCAL_PROPERTIES` secret, preferably Base64-encoded. Standard Base64, URL-safe Base64 (`-` / `_`), wrapped Base64 lines, and plain properties text are accepted. A non-blank `LOCAL_PROPERTIES` takes priority over the root file; invalid input fails with a generic error without logging the secret. Workflows pass it through `env`, not shell interpolation. `release.yml` also accepts optional `KEYSTORE_BASE64`, `KEYSTORE_PASS`, `ALIAS_NAME` and `ALIAS_PASS` secrets; without `KEYSTORE_BASE64` it uses `TMessagesProj/release.keystore` from the repo.
 
 3. For APK signing: replace `TMessagesProj/release.keystore` with your keystore (keytool command: `keytool -genkeypair -v -keystore release.keystore -alias androidkey -keyalg RSA -keysize 2048 -validity 10000`).
 

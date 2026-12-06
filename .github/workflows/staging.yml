@@ -81,9 +81,9 @@ jobs:
           cat gradle.properties
       - name: Staging Build
         env:
+          LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
           COMMIT_ID: ${{ github.event.head_commit.id }}
         run: |
-          export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           export BUILD_TIMESTAMP=$(date +%s)
           ./gradlew TMessagesProj:assemblePluginStaging
       # Chỉ build flavor `plugin`; đây là bản phát hành thông dụng duy nhất.

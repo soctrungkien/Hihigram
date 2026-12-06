@@ -27,7 +27,7 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
     init {
         orientation = VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
-        background = Theme.createRoundRectDrawable(dp(16).toFloat(), color(Theme.key_windowBackgroundWhite))
+        background = Theme.createRoundRectDrawable(dp(16), color(Theme.key_windowBackgroundWhite))
         showLoading()
     }
 
@@ -208,7 +208,7 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
         return label(severityName(severity), 12f, true).apply {
             setTextColor(tone)
             setPadding(dp(10), dp(5), dp(10), dp(5))
-            background = Theme.createRoundRectDrawable(dp(12).toFloat(), AndroidUtilities.multiplyAlphaComponent(tone, 0.1f))
+            background = Theme.createRoundRectDrawable(dp(12), AndroidUtilities.multiplyAlphaComponent(tone, 0.1f))
         }
     }
 

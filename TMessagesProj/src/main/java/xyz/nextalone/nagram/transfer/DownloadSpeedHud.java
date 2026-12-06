@@ -43,6 +43,7 @@ public final class DownloadSpeedHud extends FrameLayout implements
     private boolean hostResumed;
     private boolean observing;
     private boolean tickerScheduled;
+    private static final long FADE_DURATION_MS = 180L;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -187,9 +188,30 @@ public final class DownloadSpeedHud extends FrameLayout implements
         }
         tracker.clear();
         stopTicker();
-        if (label != null) {
-            label.setVisibility(GONE);
+        hideLabel();
+    }
+
+    /** Fade in without restarting an in-progress fade; the HUD stays measurable while animating. */
+    private void showLabel() {
+        if (label == null || (label.getVisibility() == VISIBLE && label.getAlpha() == 1f)) {
+            return;
         }
+        label.animate().cancel();
+        label.setVisibility(VISIBLE);
+        label.animate().alpha(1f).setDuration(FADE_DURATION_MS).start();
+    }
+
+    /** Fade out, then collapse the view so it does not occupy layout space while idle. */
+    private void hideLabel() {
+        if (label == null || label.getVisibility() == GONE) {
+            return;
+        }
+        label.animate().cancel();
+        label.animate().alpha(0f).setDuration(FADE_DURATION_MS).withEndAction(() -> {
+            if (label.getAlpha() == 0f) {
+                label.setVisibility(GONE);
+            }
+        }).start();
     }
 
     private void stopTicker() {
@@ -230,7 +252,7 @@ public final class DownloadSpeedHud extends FrameLayout implements
     private void renderAndSchedule() {
         DownloadProgressTracker.Snapshot snapshot = tracker.snapshot(SystemClock.elapsedRealtime());
         if (snapshot.activeCount == 0) {
-            label.setVisibility(GONE);
+            hideLabel();
             stopTicker();
             return;
         }
@@ -244,7 +266,7 @@ public final class DownloadSpeedHud extends FrameLayout implements
         }
         label.setText(text);
         label.setContentDescription(LocaleController.formatString(R.string.HihigramTransferHudAccessibility, text));
-        label.setVisibility(VISIBLE);
+        showLabel();
         if (!tickerScheduled) {
             tickerScheduled = true;
             AndroidUtilities.runOnUIThread(ticker, 1000);

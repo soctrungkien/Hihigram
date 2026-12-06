@@ -45,19 +45,4 @@
     <string name="HihigramScamWarningBoth">Telegram đã đánh dấu tài khoản hoặc kênh này là LỪA ĐẢO và GIẢ MẠO.</string>
     <string name="HihigramScamWarningAdvice">Hãy thận trọng với yêu cầu chuyển tiền, mã đăng nhập hoặc thông tin cá nhân. Thông báo này dùng dấu hiệu Telegram đã có trên thiết bị; không liên hệ dịch vụ cảnh báo bên thứ ba. Không có cảnh báo không đồng nghĩa với tài khoản an toàn.</string>
 
-    <string name="HihigramAppearanceTitle">Giao diện có sẵn</string>
-    <string name="HihigramAppearanceInfo">Áp dụng chủ đề tích hợp, hoặc dùng các công cụ hình nền và biểu tượng của ứng dụng. Màn hình này không tải gói chủ đề hay hình ảnh bên ngoài.</string>
-    <string name="HihigramThemeBlue">Xanh cổ điển</string>
-    <string name="HihigramThemeDay">Ban ngày</string>
-    <string name="HihigramThemeArctic">Xanh Bắc Cực</string>
-    <string name="HihigramThemeDarkBlue">Xanh đậm</string>
-    <string name="HihigramThemeNight">Ban đêm</string>
-    <string name="HihigramAppearanceCurrent">Chủ đề hiện tại · chạm để áp dụng lại</string>
-    <string name="HihigramAppearanceApply">Chạm để áp dụng chủ đề tích hợp này</string>
-    <string name="HihigramAppearanceThemeInfo">Chọn chủ đề sẽ áp dụng cho toàn ứng dụng với màu nhấn đã lưu và tắt tự chuyển sang chế độ đêm, giống trình chọn chủ đề chính. Hình nền và biểu tượng được quản lý riêng bên dưới.</string>
-    <string name="HihigramAppearanceWallpaperDetail">Chọn hình nền bằng trình chọn nền hiện có</string>
-    <string name="HihigramAppearanceIconDetail">Mở trình chọn biểu tượng ứng dụng hiện có</string>
-    <string name="HihigramAppearanceAll">Tất cả cài đặt giao diện</string>
-    <string name="HihigramAppearanceAllDetail">Chủ đề, màu sắc, cỡ chữ, bố cục trò chuyện và hơn thế nữa</string>
-    <string name="HihigramAppearanceFooter">Đây là lối tắt đến tính năng sẵn có, không phải giao diện sao chép từ bên thứ ba hay bộ biểu tượng mới.</string>
 </resources>

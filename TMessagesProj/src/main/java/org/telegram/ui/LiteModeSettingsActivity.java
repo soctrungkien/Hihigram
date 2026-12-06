@@ -273,20 +273,20 @@ public class LiteModeSettingsActivity extends BaseFragment {
         }
         items.add(Item.asSwitch(R.drawable.msg2_ask_question, LocaleController.getString(R.string.LiteOptionsChat), FLAGS_CHAT));
         if (expanded[2]) {
-            items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsBackground"), LiteMode.FLAG_CHAT_BACKGROUND));
+            items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsBackground", R.string.LiteOptionsBackground), LiteMode.FLAG_CHAT_BACKGROUND));
             if (!AndroidUtilities.isTablet()) {
-                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsTopics"), LiteMode.FLAG_CHAT_FORUM_TWOCOLUMN));
+                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsTopics", R.string.LiteOptionsTopics), LiteMode.FLAG_CHAT_FORUM_TWOCOLUMN));
             }
-            items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsSpoiler"), LiteMode.FLAG_CHAT_SPOILER));
+            items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsSpoiler", R.string.LiteOptionsSpoiler), LiteMode.FLAG_CHAT_SPOILER));
             if (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE || BuildVars.DEBUG_PRIVATE_VERSION) {
-                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsBlur2"), LiteMode.FLAG_CHAT_BLUR));
+                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsBlur2", R.string.LiteOptionsBlur2), LiteMode.FLAG_CHAT_BLUR));
             }
             if (Build.VERSION.SDK_INT >= 33 && (SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_AVERAGE || BuildVars.DEBUG_PRIVATE_VERSION)) {
-                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsLiquidGlass"), LiteMode.FLAG_LIQUID_GLASS));
+                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsLiquidGlass", R.string.LiteOptionsLiquidGlass), LiteMode.FLAG_LIQUID_GLASS));
             }
-            items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsScale"), LiteMode.FLAG_CHAT_SCALE));
+            items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsScale", R.string.LiteOptionsScale), LiteMode.FLAG_CHAT_SCALE));
             if (ThanosEffect.supports()) {
-                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsThanos"), LiteMode.FLAG_CHAT_THANOS));
+                items.add(Item.asCheckbox(LocaleController.getString("LiteOptionsThanos", R.string.LiteOptionsThanos), LiteMode.FLAG_CHAT_THANOS));
             }
         }
         items.add(Item.asSwitch(R.drawable.msg2_call_earpiece, LocaleController.getString(R.string.LiteOptionsCalls), LiteMode.FLAG_CALLS_ANIMATIONS));
@@ -296,7 +296,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
         items.add(Item.asInfo(""));
 
         items.add(Item.asSwitch(LocaleController.getString(R.string.LiteSmoothTransitions), SWITCH_TYPE_SMOOTH_TRANSITIONS));
-        items.add(Item.asInfo(LocaleController.getString("LiteSmoothTransitionsInfo")));
+        items.add(Item.asInfo(LocaleController.getString("LiteSmoothTransitionsInfo", R.string.LiteSmoothTransitionsInfo)));
 
         adapter.setItems(oldItems, items);
     }
@@ -724,7 +724,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
             headerTextView.setTypeface(AndroidUtilities.bold());
             ThemeBind.textColor(headerTextView, Theme.key_windowBackgroundWhiteBlueHeader);
             headerTextView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-            headerTextView.setText(LocaleController.getString("LiteBatteryTitle"));
+            headerTextView.setText(LocaleController.getString("LiteBatteryTitle", R.string.LiteBatteryTitle));
             headerLayout.addView(headerTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
 
             headerOnView = new AnimatedTextView(context, true, false, false) {

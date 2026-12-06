@@ -31,7 +31,6 @@ import tw.nekomimi.nekogram.config.cell.AbstractConfigCell;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
 import tw.nekomimi.nekogram.settings.GhostModeActivity;
-import tw.nekomimi.nekogram.settings.HihigramAppearanceActivity;
 import tw.nekomimi.nekogram.settings.HihigramAutoReadActivity;
 import tw.nekomimi.nekogram.settings.HihigramLocalStarsActivity;
 import tw.nekomimi.nekogram.settings.HihigramPinnedChannelsActivity;
@@ -218,9 +217,6 @@ public class SettingsHelper {
                     break;
                 case "security":
                     fragment = neko_fragment = new HihigramSecurityActivity(account);
-                    break;
-                case "appearance-shortcuts":
-                    fragment = neko_fragment = new HihigramAppearanceActivity(account);
                     break;
                 case "performance":
                     fragment = new PerformanceMonitorActivity();

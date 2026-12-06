@@ -45,19 +45,4 @@
     <string name="HihigramScamWarningBoth">Telegram has marked this account or channel as SCAM and FAKE.</string>
     <string name="HihigramScamWarningAdvice">Be cautious with requests for money, login codes or personal information. This notice uses Telegram flags already available on your device; no third-party warning service was contacted. The absence of a warning does not prove an account is safe.</string>
 
-    <string name="HihigramAppearanceTitle">Appearance presets</string>
-    <string name="HihigramAppearanceInfo">Apply an existing built-in theme, or use the app\'s wallpaper and icon controls. No external theme pack or artwork is downloaded by this screen.</string>
-    <string name="HihigramThemeBlue">Classic blue</string>
-    <string name="HihigramThemeDay">Day</string>
-    <string name="HihigramThemeArctic">Arctic blue</string>
-    <string name="HihigramThemeDarkBlue">Dark blue</string>
-    <string name="HihigramThemeNight">Night</string>
-    <string name="HihigramAppearanceCurrent">Current theme · tap to reapply</string>
-    <string name="HihigramAppearanceApply">Tap to apply this built-in theme</string>
-    <string name="HihigramAppearanceThemeInfo">Selecting a theme applies it app-wide using its saved accent and turns off automatic night switching, just like the main theme selector. Wallpapers and app icons are managed separately below.</string>
-    <string name="HihigramAppearanceWallpaperDetail">Choose a wallpaper using the existing background picker</string>
-    <string name="HihigramAppearanceIconDetail">Open the existing app icon selector</string>
-    <string name="HihigramAppearanceAll">All appearance settings</string>
-    <string name="HihigramAppearanceAllDetail">Themes, colors, text size, chat layout and more</string>
-    <string name="HihigramAppearanceFooter">These are shortcuts to existing app features, not copied third-party skins or a new icon collection.</string>
 </resources>

@@ -19,11 +19,11 @@ Open **Settings → Hihigram settings → Experimental**, then scroll to the **H
 | Chat interaction | Hide the reacted-users list and close the keyboard after sending. Use the existing incoming/outgoing double-tap action settings to disable reactions, and Notifications → Reactions to mute reaction alerts. Saved Messages tags remain available. |
 | Display controls | Hide the proxy menu shortcut, disable pull-down home search while keeping explicit search, use compact message-menu rows, and show/hide chat-list online dots. Sticker timestamps remain under the existing Chat settings control. Online dots use only Telegram-provided status data. |
 | Keyword alerts and notification rules | Open the account-specific editors to enable and manage local keywords and per-chat notification rules independently. Keyword matches label eligible incoming notifications; they do not create an extra alert. Rules can filter notifications, not message delivery, and do not unmute chats or bypass Telegram/Android notification permissions. |
-| Download tools | Show a foreground download-speed HUD, open the CPU/memory/app-network performance monitor, and warn before large user-initiated downloads. Choose 50 MB, 100 MB, 500 MB, or 1 GB (decimal units). Cancelling a guarded action does not enqueue the download. Automatic downloads, streaming and playback behavior are unchanged. |
+| Download tools | Show a foreground download-speed HUD that fades in and out, open the CPU/memory/app-network performance monitor, and warn before large user-initiated downloads. Choose 50 MB, 100 MB, 500 MB, or 1 GB (decimal units). Cancelling a guarded action does not enqueue the download. Automatic downloads, streaming and playback behavior are unchanged. |
 | Link-safe translation | Keep URLs, linked labels and link destinations intact rather than sending them through the text translation step. Manual input translation retains supported formatting when this option is on; stale or cancelled results do not replace an edited draft, and retries use the same captured input. |
 | Pinned search channels | Manage local channel shortcuts in recent search. Pinning does not join a channel or send messages. |
 | Security overview and scam warnings | Reach Telegram security controls from one overview and display warnings based on Telegram’s scam/fake flags. This is not an antivirus scan and cannot guarantee an account is trustworthy. |
-| Appearance shortcuts | Reach the app’s built-in appearance options without downloading themes or assets from another client. |
+| Snowfall background | Toggle exteraGram’s built-in snowfall effect on the action bar, drawer and chat background regardless of the date. |
 
 These extras are independently implemented, with feature inspiration from **[Mango](https://github.com/2492866096/Mango)**. Mango source code and artwork are not imported. Auto-join, broadcast/mass sending, spam emoji/messages, automatic messaging, settings history/synchronization, and photo-to-sticker conversion are deliberately not included.
 
@@ -72,7 +72,7 @@ Examples (both incoming forms are supported):
 - `exterasettings://local-stars`
 - `https://t.me/nasettings/auto-read`
 
-Additional pages include `ai`, `keywords`, `notification-rules`, `reactions`, `pinned-channels`, `security`, `appearance-shortcuts`, and `performance`. Unknown routes show the existing unknown-option notice; links do not silently enable features. Legacy Extras links for recording confirmation, sticker timestamps, double-tap reactions and reaction notifications lead to their existing upstream controls.
+Additional pages include `ai`, `keywords`, `notification-rules`, `reactions`, `pinned-channels`, `security`, and `performance`. Unknown routes show the existing unknown-option notice; links do not silently enable features. Legacy Extras links for recording confirmation, sticker timestamps, double-tap reactions and reaction notifications lead to their existing upstream controls.
 
 ## Compilation Guide
 

@@ -56,7 +56,6 @@ public class SettingsHelper {
 
     public static boolean isSettingsPath(String path) {
         return "nasettings".equalsIgnoreCase(path)
-                || "hihigramsettings".equalsIgnoreCase(path)
                 || "exterasettings".equalsIgnoreCase(path);
     }
 

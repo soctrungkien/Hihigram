@@ -41,7 +41,7 @@ Tag rendering preserves the original text and entity offsets, including links af
 
 Under **Hihigram settings → AyuGram moments**, enable **Local Premium** and **Hihigram emoji status** (**Trạng thái emoji Hihigram**) to share an emoji status for an account without real Telegram Premium. Publishing is off by default. Only that account’s own status is published. A real Telegram status takes precedence. Turning either switch off stops publishing; saved statuses of other users are still displayed. The badge API does not document deletion, so disabling does not promise to erase an already published status.
 
-The service is `https://project-33dtd.vercel.app/api/tg-badge`. Public lookups send the displayed user’s numeric Telegram ID to this third-party endpoint, independently of the publishing switch. Builds read `TG_BADGE_EMOJI_APIKEY` from `local.properties` (or the base64 `LOCAL_PROPERTIES` CI secret) and hide the packaged string with [BuildKeys](https://github.com/MovTery/BuildKeys). Without a key, publishing is unavailable but public lookups still work. Do not commit credentials. APK string hiding is obfuscation, not a guarantee that a shared client-side key cannot be extracted. See [protocol, privacy and service limitations](docs/hihigram-emoji-status.md).
+The service is `https://project-33dtd.vercel.app/api/tg-badge`. Public lookups send the displayed user’s numeric Telegram ID to this third-party endpoint, independently of the publishing switch. Builds read `TG_BADGE_EMOJI_APIKEY` from `local.properties` (or the base64 `LOCAL_PROPERTIES` CI secret) and hide the packaged string with [BuildKeys](https://github.com/MovTery/BuildKeys). Without a key, publishing is unavailable but public lookups still work. Do not commit credentials. APK string hiding is obfuscation, not a guarantee that a shared client-side key cannot be extracted. See [setup instructions (Vietnamese), protocol, privacy and service limitations](docs/hihigram-emoji-status.md).
 
 ## Copy text from images
 
@@ -61,13 +61,13 @@ Open **Hihigram settings → AyuGram moments → Local Stars display** to opt in
 
 ## Settings links
 
-Newly copied settings links always use `nasettings`, including plugin settings links (`https://t.me/nasettings?p=...&s=...`). Incoming links accept both `nasettings` and `exteraSettings` (case-insensitively), and retain the `hihigramsettings` compatibility alias. These route to Hihigram’s existing settings, not separate copies of exteraGram screens. Row links (`?r=...` / `?row=...`) and confirmed settings imports (`?v=...` / `?value=...`) remain supported. Copied links encode row names, plugin paths, and values, including spaces and reserved URL characters.
+Newly copied settings links always use `nasettings`, including plugin settings links (`https://t.me/nasettings?p=...&s=...`). Incoming settings links accept only `nasettings` and `exteraSettings` (case-insensitively). These route to Hihigram’s existing settings, not separate copies of exteraGram screens. Row links (`?r=...` / `?row=...`) and confirmed settings imports (`?v=...` / `?value=...`) remain supported. Copied links encode row names, plugin paths, and values, including spaces and reserved URL characters.
 
 Examples (both incoming forms are supported):
 
 - `https://t.me/nasettings/plugins` (generated form)
 - `https://t.me/exteraSettings/plugins` (accepted alias)
-- `tg://hihigramsettings/extras`
+- `tg://nasettings/extras`
 - `tg://settings/exteraSettings/ayumoments`
 - `exterasettings://local-stars`
 - `https://t.me/nasettings/auto-read`

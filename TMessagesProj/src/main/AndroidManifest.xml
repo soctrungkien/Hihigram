@@ -444,8 +444,6 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="nasettings" />
-                <data android:scheme="hihigramsettings" />
-                <data android:scheme="hihigramSettings" />
                 <data android:scheme="exterasettings" />
                 <data android:scheme="exteraSettings" />
             </intent-filter>

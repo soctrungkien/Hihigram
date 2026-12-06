@@ -1583,7 +1583,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         if (topicsEmptyView == null || topicsEmptyView.subtitle == null) {
             return;
         }
-        if (isTopicStatusFiltered()) {
+        if (isTopicStatusFiltered() && !(forumTopics.size() == 1 && forumTopics.get(0).topic != null && forumTopics.get(0).topic.id == 1)) {
             topicsEmptyView.title.setText(getString(topicStatusFilter == topic_status_open ? R.string.HihigramTopicsNoOpenTopics : R.string.HihigramTopicsNoClosedTopics));
             topicsEmptyView.subtitle.setVisibility(View.GONE);
             emptyViewContainer.textView.setVisibility(View.GONE);
@@ -2531,6 +2531,11 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         }
 
         @Override
+        public boolean isItemViewSwipeEnabled() {
+            return !isTopicStatusFiltered();
+        }
+
+        @Override
         public int getMovementFlags(@NonNull RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
             int position = viewHolder.getAdapterPosition();
             if (isTopicStatusFiltered() || position < 0 || position >= forumTopics.size() || forumTopics.get(position).topic == null || !ChatObject.canManageTopics(getCurrentChat())) {
@@ -2848,7 +2853,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             }
             for (int i = 0; i < topics.size(); i++) {
                 TLRPC.TL_forumTopic topic = topics.get(i);
-                if (excludeTopics != null && excludeTopics.contains(topic.id) || !matchesTopicStatus(topic)) {
+                if ((excludeTopics != null && excludeTopics.contains(topic.id)) || !matchesTopicStatus(topic)) {
                     continue;
                 }
                 forumTopics.add(new Item(VIEW_TYPE_TOPIC, topic));

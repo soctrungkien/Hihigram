@@ -1,29 +1,5 @@
 # Hihigram shared emoji status
 
-## Thiết lập nhanh (Tiếng Việt)
-
-### Chỉ hiển thị cục bộ trên máy bạn
-
-1. Chọn đúng tài khoản, mở **Cài đặt Hihigram → Khoảnh khắc AyuGram (AyuGram moments)**, hoặc `https://t.me/nasettings/ayumoments`.
-2. Bật **Local Premium**. Nếu chỉ muốn lưu trên máy, để **Trạng thái emoji Hihigram** tắt; không cần khóa API cho lựa chọn cục bộ.
-3. Quay lại danh sách chat, chạm ngôi sao Premium/emoji cạnh tiêu đề phía trên và chọn một emoji trạng thái thông thường. Nếu thanh stories đang thu gọn, mở rộng nó trước rồi chọn lại.
-4. Với tài khoản không có Premium thật, lựa chọn được lưu cục bộ theo UID. Đây không phải Telegram Premium thật và không đặt trạng thái lên máy chủ Telegram. Trạng thái Telegram thật được ưu tiên hiển thị.
-
-### Chia sẻ để người dùng Hihigram khác thấy
-
-1. Người đóng gói APK cần khóa được dịch vụ `https://project-33dtd.vercel.app/api/tg-badge` chấp nhận; không tự đặt một giá trị bất kỳ. Thêm vào `local.properties` ở thư mục gốc (file này không được commit):
-
-   ```properties
-   TG_BADGE_EMOJI_APIKEY=<khóa gửi trạng thái của dịch vụ>
-   ```
-
-2. Nếu đóng gói bằng GitHub Actions, cập nhật secret **LOCAL_PROPERTIES** của repository: giữ nguyên các mục Telegram/signing đang dùng và thêm dòng khóa trên. Secret này chứa toàn bộ nội dung properties, dạng văn bản nhiều dòng hoặc Base64 chuẩn/URL-safe. Khi secret không trống, nó được ưu tiên thay cho file gốc; chỉ sửa file trên máy không cập nhật secret CI. Không thay secret bằng riêng giá trị khóa emoji.
-3. Tạo và cài bản APK mới có khóa đã đóng gói. Không nhập hoặc dán khóa trong ứng dụng, chat, ảnh chụp hay log. BuildKeys chỉ làm rối chuỗi trong APK, không bảo đảm bí mật không thể bị trích xuất.
-4. Trên tài khoản **không có Telegram Premium thật**, bật cả **Local Premium** và **Trạng thái emoji Hihigram**, rồi chọn emoji như trên. Link tới công tắc: `https://t.me/nasettings/ayumoments?r=HihigramEmojiStatus`. Có kết nối mạng và cho phép khoảng trễ gửi/tra cứu cache; không cần gửi ID emoji hoặc gọi API thủ công.
-5. Nếu hiện thông báo bản ứng dụng chưa có khóa gửi, kiểm tra lại secret/file được dùng cho APK đó và đóng gói lại. Việc xem trạng thái đã chia sẻ của người khác không đòi hỏi khóa gửi hay bật hai công tắc này.
-
-**Giới hạn:** chỉ các client hỗ trợ dịch vụ này mới có thể hiển thị bản chia sẻ; Telegram chính thức không nhận trạng thái này. Tra cứu công khai gửi UID số của người được hiển thị tới dịch vụ bên thứ ba. Tắt công tắc, xóa lựa chọn hoặc hết hạn chỉ dừng gửi/ảnh hưởng cục bộ: API hiện chưa có thao tác xóa hay hạn dùng phía máy chủ, nên máy khác vẫn có thể thấy bản đã lưu.
-
 ## Settings integration
 
 The switch is available beside **Local Premium** under **Hihigram settings → AyuGram moments**, in English and Vietnamese. It is searchable and addressable with `https://t.me/nasettings/ayumoments?r=HihigramEmojiStatus`. Enabling it in a build without a packaged key shows a setup notice; it never asks users to paste a secret into the app.

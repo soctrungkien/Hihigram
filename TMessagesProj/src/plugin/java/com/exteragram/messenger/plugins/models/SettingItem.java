@@ -1,5 +1,6 @@
 package com.exteragram.messenger.plugins.models;
 
+import android.net.Uri;
 import android.text.TextUtils;
 
 import com.chaquo.python.PyObject;
@@ -72,6 +73,9 @@ public abstract class SettingItem {
             return null;
         }
         String settingPath = prefix == null ? linkAlias : prefix + ':' + linkAlias;
-        return String.format("https://t.me/%s?%s=%s&%s=%s", "exteraSettings", "p", pluginId, "s", settingPath);
+        return new Uri.Builder().scheme("https").authority("t.me").appendPath("nasettings")
+                .appendQueryParameter("p", pluginId)
+                .appendQueryParameter("s", settingPath)
+                .build().toString();
     }
 }

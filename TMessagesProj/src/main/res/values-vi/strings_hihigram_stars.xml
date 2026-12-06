@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramLocalStarsTitle">Hiển thị Sao cục bộ</string>
+    <string name="HihigramLocalStarsInfo">Hiển thị số dư Sao giả lập trên trang tổng quan Sao của tài khoản này, chỉ trên thiết bị này. Đây chỉ là giao diện trang trí, không phải số dư Telegram.</string>
+    <string name="HihigramLocalStarsEnable">Hiển thị số dư Sao cục bộ</string>
+    <string name="HihigramLocalStarsEnableInfo">Mặc định tắt. Chỉ thay đổi con số trên trang tổng quan Sao.</string>
+    <string name="HihigramLocalStarsAmount">Số Sao hiển thị cục bộ</string>
+    <string name="HihigramLocalStarsAmountHelp">Nhập số từ 0 đến 9999999999 với tối đa 9 chữ số thập phân. Dùng dấu chấm (.) cho phần thập phân, không có khoảng trắng, dấu phân cách hàng nghìn hay dạng số mũ. Lưu số không tự bật tính năng.</string>
+    <string name="HihigramLocalStarsInvalidAmount">Số không hợp lệ. Nhập từ 0 đến 9999999999, dùng dấu chấm cho phần thập phân và tối đa 9 chữ số thập phân. Không chấp nhận số âm, NaN hay Infinity.</string>
+    <string name="HihigramLocalStarsFooter">Số Sao cục bộ không thể dùng để chi tiêu, tặng, rút hay chuyển. Việc mua, tặng quà, thả cảm xúc, gửi tin nhắn trả phí, lịch sử giao dịch và mọi thanh toán luôn dùng số dư Sao thật. Cài đặt này chỉ dành cho tài khoản này và bị xóa khi đăng xuất. Không thay đổi số dư TON.</string>
+    <string name="HihigramLocalStarsAccountChanged">Tài khoản đã thay đổi hoặc đăng xuất. Hãy mở lại mục Hiển thị Sao cục bộ từ tài khoản bạn muốn thiết lập.</string>
+    <string name="HihigramLocalStarsDisplayLabel">Sao cục bộ · không phải số dư thật</string>
+    <string name="HihigramLocalStarsRealBalance">Số dư Sao thật: %1$s</string>
+    <string name="HihigramLocalStarsNotSpendable">Không thể chi tiêu Sao cục bộ. Mọi thanh toán đều dùng số dư thật.</string>
+</resources>

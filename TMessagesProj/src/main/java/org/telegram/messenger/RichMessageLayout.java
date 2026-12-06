@@ -2549,6 +2549,7 @@ public class RichMessageLayout {
                 }
             }
             text = Emoji.replaceEmoji(text, emojiMetrics, false, heading ? .85f : 1f);
+            text = MessageObject.replaceHihigramEmojiTags(text, null, emojiMetrics);
             text = configureEmojiLineHeights(text, root.textPaint);
             emojiOnlyCount = RichTextStyle.emojiOnlyCount(text);
             if (emojiOnlyCount == 0 && text instanceof Spanned) {

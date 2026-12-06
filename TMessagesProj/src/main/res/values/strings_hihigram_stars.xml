@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramLocalStarsTitle">Local Stars display</string>
+    <string name="HihigramLocalStarsInfo">Show a pretend Stars balance on this account’s Stars overview, only on this device. This is a cosmetic display, not a Telegram balance.</string>
+    <string name="HihigramLocalStarsEnable">Show local Stars balance</string>
+    <string name="HihigramLocalStarsEnableInfo">Off by default. Only the Stars overview number changes.</string>
+    <string name="HihigramLocalStarsAmount">Local display amount</string>
+    <string name="HihigramLocalStarsAmountHelp">Enter a number from 0 to 9999999999 with up to 9 decimal places. Use a dot (.) for decimals, with no spaces, grouping separators or exponent. Saving does not turn the feature on.</string>
+    <string name="HihigramLocalStarsInvalidAmount">Invalid amount. Use 0–9999999999, a dot for decimals and at most 9 decimal places. Negative values, NaN and Infinity are not allowed.</string>
+    <string name="HihigramLocalStarsFooter">The local amount cannot be spent, gifted, withdrawn or transferred. Purchases, gifts, reactions, paid messages, transaction history and every payment always use your real Stars balance. This preference belongs to this account and is removed on logout. No TON balance is changed.</string>
+    <string name="HihigramLocalStarsAccountChanged">The account changed or logged out. Reopen Local Stars display from the account you want to configure.</string>
+    <string name="HihigramLocalStarsDisplayLabel">Local-only Stars display · not real</string>
+    <string name="HihigramLocalStarsRealBalance">Real Stars balance: %1$s</string>
+    <string name="HihigramLocalStarsNotSpendable">Local Stars cannot be spent. All payments use the real balance.</string>
+</resources>

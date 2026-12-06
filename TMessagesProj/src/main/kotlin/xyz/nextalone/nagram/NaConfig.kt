@@ -3,10 +3,13 @@ package xyz.nextalone.nagram
 import android.content.SharedPreferences
 import android.util.Base64
 import androidx.core.content.edit
+import org.telegram.messenger.AccountInstance
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.BuildVars
+import org.telegram.messenger.NotificationsController
 import org.telegram.messenger.SharedConfig
+import org.telegram.messenger.UserConfig
 import tw.nekomimi.nekogram.NekoConfig
 import tw.nekomimi.nekogram.config.ConfigItem
 import tw.nekomimi.nekogram.config.ConfigItemKeyLinked
@@ -586,6 +589,13 @@ object NaConfig {
             "useLocalEmojiStatusData",
             ConfigItem.configTypeString,
             ""
+        )
+    // Publishing only; reading other users' shared statuses is independent of this switch.
+    val hihigramEmojiStatus =
+        addConfig(
+            "HihigramEmojiStatus",
+            ConfigItem.configTypeBool,
+            false
         )
     val disableMarkdown =
         addConfig(
@@ -2011,6 +2021,49 @@ object NaConfig {
     private fun fixConfig() {
         if (ApplicationLoader.applicationContext == null) {
             return
+        }
+        val preferences = getPreferences()
+        if (!preferences.getBoolean("HihigramDuplicateExtrasMigrated", false)) {
+            if (confirmVoice.Bool()) {
+                NekoConfig.confirmAVMessage.setConfigBool(true)
+            }
+            if (hideStickerTime.Bool()) {
+                NekoConfig.hideTimeForSticker.setConfigBool(true)
+            }
+            if (disableDoubleTapReaction.Bool()) {
+                // SEND_REACTIONS / SHOW_REACTIONS -> NONE; keep every unrelated action.
+                if (doubleTapAction.Int() in 1..2) doubleTapAction.setConfigInt(0)
+                if (doubleTapActionOut.Int() in 1..2) doubleTapActionOut.setConfigInt(0)
+            }
+            if (hideReactionNotifications.Bool()) {
+                for (account in 0 until UserConfig.MAX_ACCOUNT_COUNT) {
+                    val config = UserConfig.getInstance(account)
+                    if (!config.isClientActivated) continue
+                    val uid = config.getClientUserId()
+                    val loginTime = config.loginTime
+                    // Persist locally before marking migration complete; the upstream RPC
+                    // runs once on UI and cannot affect a subsequently reused account slot.
+                    AccountInstance.getInstance(account).notificationsSettings.edit {
+                        putBoolean("EnableReactionsMessages", false)
+                        putBoolean("EnableReactionsStories", false)
+                    }
+                    AndroidUtilities.runOnUIThread {
+                        val current = UserConfig.getInstance(account)
+                        if (current.isClientActivated && current.getClientUserId() == uid &&
+                            current.loginTime == loginTime
+                        ) {
+                            NotificationsController.getInstance(account).updateServerNotificationsSettings(
+                                NotificationsController.TYPE_REACTIONS_MESSAGES
+                            )
+                        }
+                    }
+                }
+            }
+            confirmVoice.setConfigBool(false)
+            hideStickerTime.setConfigBool(false)
+            disableDoubleTapReaction.setConfigBool(false)
+            hideReactionNotifications.setConfigBool(false)
+            preferences.edit { putBoolean("HihigramDuplicateExtrasMigrated", true) }
         }
         // Old builds had a single "send locked emoji as sticker" switch.
         if (!getPreferences().contains(customEmojiSendMode.key) &&

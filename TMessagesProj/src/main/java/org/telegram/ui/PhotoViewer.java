@@ -189,6 +189,7 @@ import org.telegram.messenger.MessageSuggestionParams;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.PhotoTextRecognizer;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SecureDocument;
 import org.telegram.messenger.SendMessagesHelper;
@@ -932,6 +933,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private TextView docInfoTextView;
     private TextView doneButtonFullWidth;
     private ActionBarMenuItem menuItem;
+    private ActionBarMenuSubItem copyPhotoTextItem;
+    private PhotoTextRecognizer.Request photoTextRequest;
+    private AlertDialog photoTextProgressDialog;
+    private int photoTextGeneration;
+    private boolean photoTextPaused;
     private ActionBarMenuItem videoItem;
     private ActionBarMenuSubItem allMediaItem;
     private ActionBarMenuSlider.SpeedSlider speedItem;
@@ -2237,6 +2243,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private final static int gallery_menu_set_photo = 203;
     private final static int gallery_menu_send_noquote = 204;
     private final static int gallery_menu_copy_frame = 205;
+    private final static int gallery_menu_copy_text = 206;
 
     private static DecelerateInterpolator decelerateInterpolator;
     private static Paint progressPaint;
@@ -4190,6 +4197,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.activeAccountChanged || id == NotificationCenter.appDidLogout) {
+            cancelPhotoTextRecognition();
+            updateCopyPhotoTextItem();
+            return;
+        }
         if (id == NotificationCenter.fileLoadFailed) {
             String location = (String) args[0];
             for (int a = 0; a < 3; a++) {
@@ -4770,6 +4782,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void setParentActivity(Activity inActivity, BaseFragment fragment, Theme.ResourcesProvider resourcesProvider) {
+        cancelPhotoTextRecognition();
         if (activityVisibilityController != null) {
             activityVisibilityController.destroy();
             activityVisibilityController = null;
@@ -5822,6 +5835,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         thumb = null;
                     }
                     placeProvider.openPhotoForEdit(f.getAbsolutePath(), thumb, isVideo);
+                } else if (id == gallery_menu_copy_text) {
+                    copyTextFromCurrentPhoto();
                 } else if (id == gallery_menu_copy) {
                     File f = null;
                     if (currentMessageObject != null) {
@@ -6032,6 +6047,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (currentMessageObject != null && currentMessageObject.isSponsored()) {
                 openAdsMenu();
             } else if (actionBar.actionBarMenuOnItemClick.canOpenMenu()) {
+                updateCopyPhotoTextItem();
                 menuItem.toggleSubMenu();
             }
         });
@@ -6130,6 +6146,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         //menuItem.addSubItem(gallery_menu_edit_avatar, R.drawable.photo_paint, LocaleController.getString(R.string.EditPhoto)).setColors(0xfffafafa, 0xfffafafa);
 
         if (NaConfig.INSTANCE.getMediaViewerMenuItemCopyPhoto().Bool()) menuItem.addSubItem(gallery_menu_copy, R.drawable.msg_copy_photo, getString(R.string.CopyPhoto)).setColors(0xfffafafa, 0xfffafafa);
+        copyPhotoTextItem = menuItem.addSubItem(gallery_menu_copy_text, R.drawable.msg_copy, getString(R.string.HihigramOcrCopyText)).setColors(0xfffafafa, 0xfffafafa);
+        copyPhotoTextItem.setVisibility(View.GONE);
+        copyPhotoTextItem.setEnabled(false);
         if (NaConfig.INSTANCE.getMediaViewerMenuItemCopyFrame().Bool()) menuItem.addSubItem(gallery_menu_copy_frame, R.drawable.msg_copy_photo, getString(R.string.CopyVideoFrame)).setColors(0xfffafafa, 0xfffafafa);
         if (NaConfig.INSTANCE.getMediaViewerMenuItemSetProfilePhoto().Bool()) menuItem.addSubItem(gallery_menu_set_photo, R.drawable.msg_openprofile, getString(R.string.SetProfilePhoto)).setColors(0xfffafafa, 0xfffafafa);
         if (NaConfig.INSTANCE.getMediaViewerMenuItemScanQRCode().Bool()) menuItem.addSubItem(gallery_menu_scan, R.drawable.msg_qrcode, getString(R.string.ScanQRCode)).setColors(0xfffafafa, 0xfffafafa);
@@ -6148,6 +6167,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         menuItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
             @Override
             public void onShowSubMenu() {
+                updateCopyPhotoTextItem();
                 if (videoPlayerControlVisible && isPlaying) {
                     AndroidUtilities.cancelRunOnUIThread(hideActionBarRunnable);
                 }
@@ -9938,6 +9958,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void onHideView() {
+        cancelPhotoTextRecognition();
         if (parentActivity instanceof LaunchActivity) {
             LaunchActivity launchActivity = (LaunchActivity) parentActivity;
             launchActivity.removeOnUserLeaveHintListener(onUserLeaveHintListener);
@@ -9957,6 +9978,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void onUserLeaveHint() {
+        cancelPhotoTextRecognition();
         if (!pipItem.isEnabled() || !AndroidUtilities.checkInlinePermissions(parentActivity) || PipCoordinator.getInstance().findFloating() != null || !isPlaying) {
             return;
         }
@@ -12388,6 +12410,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (currentEditMode == mode || (isCurrentVideo && photoProgressViews[0].backgroundState != 3) && !isCurrentVideo && (centerImage.getBitmap() == null || photoProgressViews[0].backgroundState != -1) || changeModeAnimation != null || imageMoveAnimation != null || isCaptionOpen()) {
             return;
         }
+        cancelPhotoTextRecognition();
         if (placeProvider != null && (currentEditMode == EDIT_MODE_NONE || mode == EDIT_MODE_NONE)) {
             placeProvider.onEditModeChanged(mode != EDIT_MODE_NONE);
         }
@@ -14269,6 +14292,207 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         return f;
     }
 
+    private boolean isPhotoTextPeerProtected(long dialogId) {
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            return true;
+        }
+        MessagesController controller = MessagesController.getInstance(currentAccount);
+        if (controller.isPeerNoForwards(dialogId)) {
+            return true;
+        }
+        // Check the original flags too: some fork settings relax the general forwarding helpers.
+        if (dialogId < 0) {
+            TLRPC.Chat chat = controller.getChat(-dialogId);
+            if (chat == null || chat.noforwards) {
+                return true;
+            }
+            if (chat.migrated_to != null) {
+                TLRPC.Chat migratedChat = controller.getChat(chat.migrated_to.channel_id);
+                return migratedChat == null || migratedChat.noforwards;
+            }
+        } else if (dialogId > 0) {
+            TLRPC.UserFull userFull = controller.getUserFull(dialogId);
+            return userFull != null && (userFull.noforwards_peer_enabled || userFull.noforwards_my_enabled);
+        }
+        return false;
+    }
+
+    private boolean canCopyTextFromCurrentPhoto() {
+        if (this != Instance || !isVisible || !isVisibleOrAnimating || isInline || placeProvider == null ||
+                photoTextPaused || ApplicationLoader.mainInterfacePaused || SharedConfig.appLocked || SharedConfig.isWaitingForPasscodeEnter ||
+                parentActivity == null || !AndroidUtilities.isActivityRunning(parentActivity) || windowView == null || !windowView.isAttachedToWindow() ||
+                currentAccount != UserConfig.selectedAccount || !UserConfig.getInstance(currentAccount).isClientActivated() ||
+                currentEditMode != EDIT_MODE_NONE || switchingToMode > EDIT_MODE_NONE || changeModeAnimation != null ||
+                animationInProgress != 0 || imageMoveAnimation != null || changingPage || moving || draggingDown || zooming || switchImageAfterAnimation != 0 ||
+                currentIndex != switchingToIndex || currentIndex < 0 || currentIndex >= imagesArr.size() ||
+                currentMessageObject == null || imagesArr.get(currentIndex) != currentMessageObject || currentMessageObject.currentAccount != currentAccount ||
+                currentSecureDocument != null || !secureDocuments.isEmpty() || !imagesArrLocals.isEmpty() || pageBlocksAdapter != null || currentAnimation != null || isEmbedVideo) {
+            return false;
+        }
+        if ((windowLayoutParams != null && (windowLayoutParams.flags & WindowManager.LayoutParams.FLAG_SECURE) != 0) ||
+                (parentActivity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_SECURE) != 0 ||
+                (!TextUtils.isEmpty(SharedConfig.passcodeHash) && !SharedConfig.allowScreenCapture)) {
+            return false;
+        }
+        if (parentChatActivity != null && (parentChatActivity.isSecretChat() ||
+                parentChatActivity.getCurrentChat() != null && parentChatActivity.getCurrentChat().noforwards)) {
+            return false;
+        }
+        MessageObject messageObject = currentMessageObject;
+        TLRPC.Message message = messageObject.messageOwner;
+        // Limit OCR to ordinary message photos, never documents, previews, avatars, paid or ephemeral media.
+        if (message == null || !(message.media instanceof TLRPC.TL_messageMediaPhoto) ||
+                !(message.media.photo instanceof TLRPC.TL_photo) || !message.media.photo.video_sizes.isEmpty() ||
+                !messageObject.isPhoto() || messageObject.isLivePhoto() || messageObject.isVideo() || messageObject.isGif() ||
+                messageObject.isSponsored() || messageObject.isSecret() || messageObject.isSecretMedia() ||
+                message.ttl != 0 || message.media.ttl_seconds != 0 || message.noforwards ||
+                messageObject.hasExtendedMediaPreview() || messageObject.hasRevealedExtendedMedia() || messageObject.isHiddenSensitive() ||
+                messageObject.needDrawBluredPreview(true) || isPhotoTextPeerProtected(messageObject.getDialogId()) ||
+                isPhotoTextPeerProtected(currentDialogId)) {
+            return false;
+        }
+        return TextUtils.isEmpty(MessagesController.getInstance(currentAccount).getRestrictionReason(message.restriction_reason));
+    }
+
+    private boolean isLocalPhotoTextFile(File file) {
+        return file != null && !file.getName().endsWith(".enc") && file.isFile() && file.canRead() && file.length() > 0;
+    }
+
+    private File getLocalPhotoTextFile() {
+        if (!canCopyTextFromCurrentPhoto()) {
+            return null;
+        }
+        if (!TextUtils.isEmpty(currentMessageObject.messageOwner.attachPath)) {
+            File file = new File(currentMessageObject.messageOwner.attachPath);
+            if (isLocalPhotoTextFile(file)) {
+                return file;
+            }
+        }
+        FileLoader fileLoader = FileLoader.getInstance(currentAccount);
+        File file = fileLoader.getPathToMessage(currentMessageObject.messageOwner);
+        if (isLocalPhotoTextFile(file)) {
+            return file;
+        }
+        TLObject location = getFileLocation(currentIndex, null);
+        if (location != null) {
+            file = fileLoader.getPathToAttach(location, true);
+            if (isLocalPhotoTextFile(file)) {
+                return file;
+            }
+        }
+        return null;
+    }
+
+    private void updateCopyPhotoTextItem() {
+        if (copyPhotoTextItem == null) {
+            return;
+        }
+        boolean visible = canCopyTextFromCurrentPhoto();
+        boolean enabled = visible && photoTextRequest == null && getLocalPhotoTextFile() != null;
+        copyPhotoTextItem.setVisibility(visible ? View.VISIBLE : View.GONE);
+        copyPhotoTextItem.setEnabled(enabled);
+        copyPhotoTextItem.setColors(enabled ? 0xfffafafa : 0x80fafafa, enabled ? 0xfffafafa : 0x80fafafa);
+        copyPhotoTextItem.setText(getString(photoTextRequest == null ? R.string.HihigramOcrCopyText : R.string.HihigramOcrRecognizing));
+    }
+
+    private void dismissPhotoTextProgress() {
+        AlertDialog dialog = photoTextProgressDialog;
+        photoTextProgressDialog = null;
+        if (dialog != null) {
+            dialog.dismiss();
+        }
+    }
+
+    private void cancelPhotoTextRecognition() {
+        photoTextGeneration++;
+        if (photoTextRequest != null) {
+            photoTextRequest.cancel();
+            photoTextRequest = null;
+        }
+        dismissPhotoTextProgress();
+        if (copyPhotoTextItem != null) {
+            copyPhotoTextItem.setEnabled(false);
+        }
+    }
+
+    private void copyTextFromCurrentPhoto() {
+        if (photoTextRequest != null) {
+            return;
+        }
+        final File file = getLocalPhotoTextFile();
+        if (file == null) {
+            updateCopyPhotoTextItem();
+            return;
+        }
+        final int generation = ++photoTextGeneration;
+        final int account = currentAccount;
+        final long clientUserId = UserConfig.getInstance(account).getClientUserId();
+        final int guid = classGuid;
+        final int index = currentIndex;
+        final MessageObject messageObject = currentMessageObject;
+        final TLRPC.Message message = messageObject.messageOwner;
+        final TLRPC.Photo photo = message.media.photo;
+        final long photoId = photo.id;
+        final int messageId = messageObject.getId();
+        final long dialogId = messageObject.getDialogId();
+        final Activity activity = parentActivity;
+        final BaseFragment fragment = parentFragment;
+        final PhotoViewerProvider provider = placeProvider;
+        final FrameLayout bulletinContainer = containerView;
+        final long fileSize = file.length();
+        final long fileModified = file.lastModified();
+
+        final AlertDialog progress = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER, resourcesProvider);
+        photoTextProgressDialog = progress;
+        progress.setMessage(getString(R.string.HihigramOcrRecognizing));
+        progress.setOnCancelListener(dialog -> {
+            if (photoTextGeneration == generation) {
+                cancelPhotoTextRecognition();
+                updateCopyPhotoTextItem();
+            }
+        });
+        progress.setOnDismissListener(dialog -> {
+            if (photoTextProgressDialog == progress && photoTextGeneration == generation) {
+                cancelPhotoTextRecognition();
+                updateCopyPhotoTextItem();
+            }
+        });
+        photoTextRequest = PhotoTextRecognizer.recognize(file, (request, result) -> {
+            if (photoTextRequest != request || photoTextGeneration != generation) {
+                return;
+            }
+            final boolean current = currentAccount == account && UserConfig.selectedAccount == account &&
+                    UserConfig.getInstance(account).getClientUserId() == clientUserId && classGuid == guid &&
+                    currentIndex == index && currentMessageObject == messageObject && messageObject.messageOwner == message &&
+                    messageObject.getId() == messageId && messageObject.getDialogId() == dialogId &&
+                    message.media != null && message.media.photo == photo && photo.id == photoId &&
+                    parentActivity == activity && parentFragment == fragment && placeProvider == provider && containerView == bulletinContainer &&
+                    canCopyTextFromCurrentPhoto() && file.equals(getLocalPhotoTextFile()) &&
+                    file.length() == fileSize && file.lastModified() == fileModified;
+            photoTextRequest = null;
+            dismissPhotoTextProgress();
+            updateCopyPhotoTextItem();
+            if (!current) {
+                return;
+            }
+            BulletinFactory factory = BulletinFactory.of(bulletinContainer, resourcesProvider);
+            if (result.status == PhotoTextRecognizer.Status.SUCCESS && !TextUtils.isEmpty(result.text)) {
+                // The clipboard write is deliberately last, after all owner, privacy and lifecycle checks.
+                if (AndroidUtilities.addToClipboard(result.text)) {
+                    factory.createSimpleBulletin(R.raw.copy, getString(R.string.HihigramOcrCopied)).show();
+                } else {
+                    factory.createSimpleBulletin(R.raw.error, getString(R.string.HihigramOcrError)).show();
+                }
+            } else {
+                final int textId = result.status == PhotoTextRecognizer.Status.NO_TEXT ? R.string.HihigramOcrNoText :
+                        result.status == PhotoTextRecognizer.Status.UNAVAILABLE ? R.string.HihigramOcrUnavailable : R.string.HihigramOcrError;
+                factory.createSimpleBulletin(R.raw.error, getString(textId)).show();
+            }
+        });
+        updateCopyPhotoTextItem();
+        progress.showDelayed(150);
+    }
+
     private TLObject getFileLocation(int index, long[] size) {
         if (index < 0) {
             return null;
@@ -14445,6 +14669,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void onPhotoShow(final MessageObject messageObject, final TLRPC.FileLocation fileLocation, ImageLocation imageLocation, ImageLocation videoLocation, final ArrayList<MessageObject> messages, final ArrayList<SecureDocument> documents, final List<Object> photos, int index, final PlaceProviderObject object) {
+        cancelPhotoTextRecognition();
+        photoTextPaused = false;
+        if (copyPhotoTextItem != null) {
+            copyPhotoTextItem.setVisibility(View.GONE);
+        }
         classGuid = ConnectionsManager.generateClassGuid();
         customTitle = null;
         disableSelection = false;
@@ -15065,6 +15294,10 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     private void setIsAboutToSwitchToIndex(int index, boolean init, boolean animated, boolean force) {
         if (!init && switchingToIndex == index && !force) {
             return;
+        }
+        cancelPhotoTextRecognition();
+        if (copyPhotoTextItem != null) {
+            copyPhotoTextItem.setVisibility(View.GONE);
         }
         boolean animateCaption = animated;
         final boolean forward = index >= switchingToIndex;
@@ -16277,6 +16510,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (!force && currentIndex == index || placeProvider == null) {
             return;
         }
+        cancelPhotoTextRecognition();
         if (!init) {
             if (currentThumb != null) {
                 currentThumb.release();
@@ -17215,6 +17449,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
                     if (a == 0) {
                         canZoom = !isEmbedVideo && (!imagesArrLocals.isEmpty() || (currentFileNames[0] != null && photoProgressViews[0].backgroundState != 0));
+                        updateCopyPhotoTextItem();
                     }
                 });
             });
@@ -18175,6 +18410,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         observersGroup = NotificationCenter.getInstance(currentAccount)
             .createWeakObserversGroup(this)
             .addGlobal(NotificationCenter.emojiLoaded)
+            .addGlobal(NotificationCenter.activeAccountChanged)
+            .add(NotificationCenter.appDidLogout)
             .add(NotificationCenter.fileLoadFailed)
             .add(NotificationCenter.fileLoaded)
             .add(NotificationCenter.customStickerCreated)
@@ -18732,6 +18969,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void closePhoto(boolean animated, boolean fromEditMode) {
+        cancelPhotoTextRecognition();
         if (stickerMakerView != null) {
             stickerMakerView.isThanosInProgress = false;
             if (cutOutBtn.isCancelState()) {
@@ -19282,6 +19520,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void destroyPhotoViewer() {
+        cancelPhotoTextRecognition();
         if (parentActivity == null || windowView == null) {
             return;
         }
@@ -19432,6 +19671,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void onResume() {
+        photoTextPaused = false;
+        updateCopyPhotoTextItem();
         redraw(0); //workaround for camera bug
         updateWindowHdrColorMode();
         if (videoPlayer != null) {
@@ -19452,6 +19693,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     public void onConfigurationChanged(Configuration newConfig) {}
 
     public void onPause() {
+        photoTextPaused = true;
+        cancelPhotoTextRecognition();
         setWindowHdrColorMode(false);
         if (currentAnimation != null) {
             closePhoto(false, false);
@@ -19474,6 +19717,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void onStop() {
+        photoTextPaused = true;
+        cancelPhotoTextRecognition();
         // the app went to the background without picture-in-picture: the video must not keep playing there
         if (AndroidUtilities.isInPictureInPictureMode(parentActivity)) {
             return;
@@ -24777,6 +25022,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         @Override
         protected void onDetachedFromWindow() {
+            cancelPhotoTextRecognition();
             super.onDetachedFromWindow();
             centerImage.onDetachedFromWindow();
             leftImage.onDetachedFromWindow();

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ApiBadge">Show Hihigram badge</string>
-    <string name="ApiBadgeDesc">Show a badge next to the name when the badge service confirms the user.</string>
+    <string name="ApiBadge">Show Hihigram and exteraGram badges</string>
+    <string name="ApiBadgeDesc">Look up displayed numeric account IDs with the Hihigram and exteraGram badge services. Show badges when available; account badges and recognized plugin publishers do not prove that a plugin is safe.</string>
     <string name="HihigramBadge">Hihigram badge</string>
+    <string name="HihigramExteraBadge">exteraGram profile badge</string>
+    <string name="HihigramPluginPublisherBadge">Recognized plugin publisher, not a plugin safety verdict</string>
 </resources>

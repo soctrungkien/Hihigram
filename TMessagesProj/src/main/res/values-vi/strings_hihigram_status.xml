@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramEmojiStatus">Trạng thái emoji Hihigram</string>
+    <string name="HihigramEmojiStatusAbout">Chia sẻ trạng thái emoji cục bộ qua dịch vụ huy hiệu Hihigram khi bật Local Premium và tài khoản này không có Telegram Premium thật. Tắt chỉ dừng gửi, không xóa được trạng thái dịch vụ đã lưu. Trạng thái đã chia sẻ của người khác vẫn hiển thị; việc tra cứu gửi ID số của họ đến dịch vụ.</string>
+    <string name="HihigramEmojiStatusNotConfigured">Bản ứng dụng này chưa có khóa gửi trạng thái. Lựa chọn của bạn vẫn được lưu cục bộ và vẫn xem được trạng thái đã chia sẻ của người khác. Cấu hình TG_BADGE_EMOJI_APIKEY trong local.properties cho lần build sau; không dán khóa vào chat hay báo cáo lỗi.</string>
+</resources>

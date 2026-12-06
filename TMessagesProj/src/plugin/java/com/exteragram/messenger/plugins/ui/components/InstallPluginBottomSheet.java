@@ -20,8 +20,9 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.exteragram.messenger.ExteraConfig;
-import com.exteragram.messenger.badges.BadgesController;
 import com.exteragram.messenger.plugins.Plugin;
+import com.exteragram.messenger.plugins.PluginStrings;
+import com.exteragram.messenger.plugins.analyzer.PluginAnalyzer;
 import com.exteragram.messenger.plugins.PluginsConstants;
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.PythonPluginsEngine;
@@ -82,7 +83,17 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
     private boolean startingTranslation;
     private HintView2 currentHint;
     private String displayedDescription;
-    private boolean enableAfterInstallation;
+    private boolean enableAfterInstallation = false;
+    private PluginAnalysisSection analysisSection;
+    private PluginAnalyzer.Task analysisTask;
+    private PluginAnalyzer.Result analysisResult;
+    private boolean analysisReady;
+    private boolean analysisIntegrityMatches;
+    private boolean analysisAcknowledged;
+    private boolean installing;
+    private AtomicBoolean installationCancelled;
+    private AlertDialog installationProgressDialog;
+    private int analysisGeneration;
 
     @NonNull
     @Override
@@ -159,7 +170,7 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             imageView.getImageReceiver().setAutoRepeat(1);
             imageView.getImageReceiver().setAutoRepeatCount(1);
             content.addView(imageView, LayoutHelper.createLinear(78, 78, Gravity.CENTER_HORIZONTAL, 0, 28, 0, 0));
-            MediaDataController.getInstance(UserConfig.selectedAccount).setPlaceholderImageByIndex(imageView, validationResult.plugin.getPack(), validationResult.plugin.getIndex(), "150_150");
+            MediaDataController.getInstance(fragment.getCurrentAccount()).setPlaceholderImageByIndex(imageView, validationResult.plugin.getPack(), validationResult.plugin.getIndex(), "150_150");
         } else {
             ImageView imageView = new ImageView(activity);
             imageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -203,7 +214,8 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
         final LinearLayout sourceBadge = new LinearLayout(activity);
         sourceBadge.setOrientation(LinearLayout.HORIZONTAL);
         sourceBadge.setGravity(Gravity.CENTER);
-        final int sourceColor = Theme.getColor(params.trusted ? Theme.key_windowBackgroundWhiteGreenText : Theme.key_text_RedRegular, resourcesProvider);
+        // Recognition is provenance, never a safety verdict or a green security seal.
+        final int sourceColor = Theme.getColor(params.trusted ? Theme.key_windowBackgroundWhiteBlueText : Theme.key_windowBackgroundWhiteGrayText, resourcesProvider);
         sourceBadge.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(20), AndroidUtilities.multiplyAlphaComponent(sourceColor, 26f / 255f)));
         sourceBadge.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(6), AndroidUtilities.dp(16), AndroidUtilities.dp(6));
         ScaleStateListAnimator.apply(sourceBadge, 0.05f, 1.5f);
@@ -215,12 +227,12 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
         sourceText.setTextColor(sourceColor);
         sourceText.setTypeface(AndroidUtilities.regular());
         sourceText.setTextSize(1, 13);
-        sourceText.setText(LocaleController.getString(params.trusted ? R.string.PluginSourceTrusted : R.string.PluginSourceUnknown));
+        sourceText.setText(PluginStrings.get(params.trusted ? R.string.HihigramPluginSourceRecognized : R.string.HihigramPluginSourceUnknown));
         sourceBadge.addView(sourceText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
         sourceBadge.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showSourceHint(sourceBadge, params.trusted);
+                showSourceHint(sourceBadge, params);
             }
         });
         content.addView(sourceBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
@@ -248,6 +260,21 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             rows.add(requirementsRow);
         }
 
+        analysisSection = new PluginAnalysisSection(activity, resourcesProvider);
+        FrameLayout analysisRow = new FrameLayout(activity);
+        analysisRow.addView(analysisSection, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 8, 16, 8, 4));
+        rows.add(analysisRow);
+
+        TextView stateInfo = new TextView(activity);
+        stateInfo.setText(PluginStrings.get(updating ? R.string.HihigramPluginUpdateStateInfo
+                : ExteraConfig.pluginsSafeMode ? R.string.HihigramPluginInstallSafeModeInfo
+                : R.string.HihigramPluginInstallDisabledInfo));
+        stateInfo.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+        stateInfo.setTypeface(AndroidUtilities.regular());
+        stateInfo.setTextSize(1, 13);
+        stateInfo.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(8), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+        rows.add(stateInfo);
+
         LinearLayout footer = new LinearLayout(activity);
         footer.setOrientation(LinearLayout.VERTICAL);
         ThemeBind.backgroundColor(footer, Theme.key_windowBackgroundGray, resourcesProvider);
@@ -260,31 +287,56 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             }
         });
         installButton.setText(LocaleController.getString(updating ? R.string.UpdatePlugin : R.string.InstallPlugin), false);
+        installButton.setEnabled(false);
+        installButton.setAlpha(0.5f);
+        installButton.setSubText(PluginStrings.get(R.string.HihigramPluginAnalysisLoading), false);
         installButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (installButton.isLoading()) {
+                if (installButton.isLoading() || installing || !analysisReady || analysisResult == null || !analysisIntegrityMatches) {
                     return;
                 }
                 PluginsController.PluginsEngine engine = PluginsController.engines.get(PluginsConstants.PYTHON);
                 if (!(engine instanceof PythonPluginsEngine)) {
                     return;
                 }
-                final boolean enableOnSuccess = enableAfterInstallation;
+                if (!analysisAcknowledged && (analysisResult.getStatus() != PluginAnalyzer.STATUS_DONE
+                        || analysisResult.getDiffUnavailable()
+                        || analysisResult.getReport() == null
+                        || analysisResult.getReport().getVersion().startsWith("local-")
+                        || analysisResult.getReport().getMaxSeverity() >= 2
+                        || analysisResult.getReport().getStatements().stream().anyMatch(statement -> statement.getSeverity() >= 2)
+                        || !analysisResult.getReport().getLimits().isEmpty())) {
+                    new AlertDialog.Builder(activity, resourcesProvider)
+                            .setTitle(PluginStrings.get(R.string.HihigramPluginConfirmTitle))
+                            .setMessage(PluginStrings.get(R.string.HihigramPluginConfirmInfo))
+                            .setPositiveButton(LocaleController.getString(R.string.Continue), (dialog, which) -> {
+                                analysisAcknowledged = true;
+                                installButton.performClick();
+                            })
+                            .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                            .show();
+                    return;
+                }
+                final PluginAnalyzer.Result analyzed = analysisResult;
+                final boolean enableOnSuccess = enableAfterInstallation && !ExteraConfig.pluginsSafeMode;
+                installing = true;
                 final AtomicBoolean cancelled = new AtomicBoolean(false);
+                installationCancelled = cancelled;
                 final AlertDialog progressDialog = new AlertDialog.Builder(activity, resourcesProvider)
                         .setTitle(LocaleController.getString(updating ? R.string.UpdatePlugin : R.string.InstallPlugin))
                         .setMessage(LocaleController.getString(R.string.PluginDependencyPreparing))
                         .setNegativeButton(LocaleController.getString(R.string.Cancel), (dialog, which) -> cancelled.set(true))
                         .setOnCancelListener(dialog -> cancelled.set(true))
                         .create();
+                installationProgressDialog = progressDialog;
                 progressDialog.setCanceledOnTouchOutside(false);
                 installButton.setLoading(true);
                 installButton.setSubText(LocaleController.getString(R.string.PluginDependencyPreparing), false);
                 setAllowNestedScroll(false);
                 setCanDismissWithTouchOutside(false);
                 progressDialog.show();
-                ((PythonPluginsEngine) engine).loadPluginFromFile(params.filePath, validationResult.plugin, new com.exteragram.messenger.plugins.pip.PipController.InstallerDelegate() {
+                final com.exteragram.messenger.plugins.pip.PipController.InstallerDelegate dependencyDelegate = new com.exteragram.messenger.plugins.pip.PipController.InstallerDelegate() {
                     @Override
                     public boolean isCancelled() {
                         return cancelled.get();
@@ -293,59 +345,38 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
                     @Override
                     public void onProgress(String text) {
                         AndroidUtilities.runOnUIThread(() -> {
-                            if (!TextUtils.isEmpty(text)) {
+                            if (!isDismissed() && !cancelled.get() && !TextUtils.isEmpty(text)) {
                                 installButton.setSubText(text, false);
                                 progressDialog.setMessage(text);
                             }
                         });
                     }
-                }, enableOnSuccess, new Utilities.Callback<String>() {
+                };
+                final Utilities.Callback<String> completed = new Utilities.Callback<String>() {
                     @Override
                     public void run(final String error) {
                         AndroidUtilities.runOnUIThread(new Runnable() {
                             @Override
                             public void run() {
+                                installing = false;
+                                installationCancelled = null;
+                                installationProgressDialog = null;
+                                if (progressDialog.isShowing()) {
+                                    progressDialog.dismiss();
+                                }
+                                if (isDismissed()) {
+                                    releaseSnapshot();
+                                    return;
+                                }
                                 installButton.setLoading(false);
                                 installButton.setSubText(null, true);
                                 setAllowNestedScroll(true);
                                 setCanDismissWithTouchOutside(true);
-                                if (progressDialog.isShowing()) {
-                                    progressDialog.dismiss();
-                                }
                                 if (error == null) {
                                     dismiss();
-                                    if (!updating && enableOnSuccess && !ExteraConfig.pluginsSafeMode) {
-                                        PluginsController.getInstance().setPluginEnabled(validationResult.plugin.getId(), true, new Utilities.Callback<String>() {
-                                            @Override
-                                            public void run(final String enableError) {
-                                                AndroidUtilities.runOnUIThread(new Runnable() {
-                                                    @Override
-                                                    public void run() {
-                                                        if (enableError == null) {
-                                                            showSuccessBulletin(fragment, validationResult.plugin, updating);
-                                                        } else {
-                                                            BulletinFactory.of(fragment)
-                                                                    .createSimpleBulletin(
-                                                                            R.raw.error,
-                                                                            LocaleController.formatString(R.string.PluginInstalledButFailedToEnable, validationResult.plugin.getName()),
-                                                                            LocaleUtils.createCopySpan(fragment),
-                                                                            new Runnable() {
-                                                                                @Override
-                                                                                public void run() {
-                                                                                    if (AndroidUtilities.addToClipboard(enableError)) {
-                                                                                        BulletinFactory.of(fragment).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
-                                                                                    }
-                                                                                }
-                                                                            })
-                                                                    .show();
-                                                        }
-                                                    }
-                                                });
-                                            }
-                                        });
-                                    } else {
-                                        showSuccessBulletin(fragment, validationResult.plugin, updating);
-                                    }
+                                    // Explicit activation is part of the hash-checked engine transaction.
+                                    // Do not re-enable later on a separate queue turn using unchecked bytes.
+                                    showSuccessBulletin(fragment, validationResult.plugin, updating);
                                 } else if (!PythonPluginsEngine.INSTALL_CANCELLED.equals(error)) {
                                     BulletinFactory.of(topBulletinContainer, resourcesProvider)
                                             .createSimpleBulletin(
@@ -365,12 +396,45 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
                             }
                         });
                     }
+                };
+                // Hashing/copying never blocks the UI. Staging verifies the hash once more
+                // before metadata parsing, dependency installation, or plugin activation.
+                PluginsController.runOnPluginsQueue(() -> {
+                    File copy = cancelled.get() ? null : PluginAnalyzer.INSTANCE.installCopy(
+                            analyzed.getSnapshot(), params.filePath, analyzed.getSha256());
+                    if (copy == null) {
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (!isDismissed() && !cancelled.get()) {
+                                analysisReady = false;
+                                analysisIntegrityMatches = false;
+                                installButton.setEnabled(false);
+                                installButton.setAlpha(0.5f);
+                                analysisSection.showResult(analyzed, false,
+                                        () -> startAnalysis(params, validationResult.plugin, installButton));
+                                adapter.update(false);
+                            }
+                        });
+                        completed.run(cancelled.get() ? PythonPluginsEngine.INSTALL_CANCELLED
+                                : PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+                        return;
+                    }
+                    ((PythonPluginsEngine) engine).loadPluginFromFile(copy.getAbsolutePath(), validationResult.plugin,
+                            dependencyDelegate, enableOnSuccess, analyzed.getSha256(), error -> {
+                                if (!copy.equals(analyzed.getSnapshot())) {
+                                    PluginsController.runOnPluginsQueue(copy::delete);
+                                }
+                                completed.run(error);
+                            });
                 });
             }
         });
         footer.addView(installButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 12, 12, 12, 12));
 
-        if (!validationResult.plugin.isEnabled() && !ExteraConfig.pluginsSafeMode) {
+        // A new install always starts unchecked, even if an old preference survives.
+        // Existing enabled updates preserve their choice without showing a false opt-out.
+        boolean alreadyEnabled = updating && PluginsController.getInstance().preferences.getBoolean(
+                PluginsController.PREF_PLUGIN_ENABLED_KEY_PREFIX + validationResult.plugin.getId(), existingPlugin.isEnabled());
+        if (!alreadyEnabled && !ExteraConfig.pluginsSafeMode) {
             final CheckBox2 checkBox = new CheckBox2(activity, 21, resourcesProvider);
             checkBox.setColor(Theme.key_radioBackgroundChecked, Theme.key_checkboxDisabled, Theme.key_checkboxCheck);
             checkBox.setDrawUnchecked(true);
@@ -379,7 +443,7 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             TextView textView = new TextView(activity);
             textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             textView.setTextSize(1, 14);
-            textView.setText(LocaleController.getString(R.string.EnableAfterInstallation));
+            textView.setText(PluginStrings.get(R.string.HihigramPluginEnableAfterInstallation));
             FrameLayout checkWrap = new FrameLayout(activity);
             checkWrap.addView(checkBox, LayoutHelper.createFrame(21, 21, Gravity.CENTER));
             LinearLayout row = new LinearLayout(activity);
@@ -389,9 +453,14 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             ScaleStateListAnimator.apply(row, 0.05f, 1.2f);
             row.addView(checkWrap, LayoutHelper.createLinear(24, 24, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
             row.addView(textView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+            row.setFocusable(true);
+            row.setContentDescription(PluginStrings.get(R.string.HihigramPluginEnableAfterInstallation));
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
+                    if (installing) {
+                        return;
+                    }
                     checkBox.setChecked(!checkBox.isChecked(), true);
                     enableAfterInstallation = checkBox.isChecked();
                 }
@@ -456,16 +525,91 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
         adapter.update(false);
         layoutManager.scrollToPositionWithOffset(0, 0);
 
-        if (ExteraConfig.preferences != null && !ExteraConfig.preferences.getBoolean(params.trusted ? "trusted_source_hint" : "unknown_source_hint", false)) {
+        startAnalysis(params, validationResult.plugin, installButton);
+
+        if (ExteraConfig.preferences != null && !ExteraConfig.preferences.getBoolean(params.trusted ? "recognized_source_hint_v2" : "unknown_source_hint_v2", false)) {
             AndroidUtilities.runOnUIThread(new Runnable() {
                 @Override
                 public void run() {
                     if (!isDismissed() && sourceBadge.isAttachedToWindow() && sourceBadge.isShown()) {
                         sourceBadge.performClick();
-                        ExteraConfig.editor.putBoolean(params.trusted ? "trusted_source_hint" : "unknown_source_hint", true).apply();
+                        ExteraConfig.editor.putBoolean(params.trusted ? "recognized_source_hint_v2" : "unknown_source_hint_v2", true).apply();
                     }
                 }
             }, 600L);
+        }
+    }
+
+    private void startAnalysis(PluginInstallParams params, Plugin plugin, ButtonWithCounterView installButton) {
+        if (installing || isDismissed()) {
+            return;
+        }
+        final int generation = ++analysisGeneration;
+        if (analysisTask != null) {
+            analysisTask.cancel();
+            analysisTask = null;
+        }
+        releaseSnapshot();
+        analysisReady = false;
+        analysisAcknowledged = false;
+        analysisIntegrityMatches = false;
+        installButton.setEnabled(false);
+        installButton.setAlpha(0.5f);
+        installButton.setSubText(PluginStrings.get(R.string.HihigramPluginAnalysisLoading), false);
+        analysisSection.showLoading();
+        adapter.update(false);
+        String previousPath = PluginsController.getInstance().getPluginPath(plugin.getId());
+        analysisTask = PluginAnalyzer.INSTANCE.analyze(new PluginAnalyzer.Request(
+                params.filePath, new File(params.filePath).getName(), previousPath, false), result -> {
+            if (isDismissed() || generation != analysisGeneration) {
+                deleteSnapshot(result);
+                return kotlin.Unit.INSTANCE;
+            }
+            analysisTask = null;
+            // Parse the analyzed bytes off the UI thread, without importing plugin source.
+            // Metadata read before snapshotting must not describe a different candidate.
+            PluginsController.runOnPluginsQueue(() -> {
+                boolean metadataMatches = false;
+                PluginsController.PluginsEngine engine = PluginsController.engines.get(PluginsConstants.PYTHON);
+                if (engine instanceof PythonPluginsEngine && result.getSnapshot() != null) {
+                    PluginsController.PluginValidationResult parsed = ((PythonPluginsEngine) engine)
+                            .validatePluginFromFile(result.getSnapshot().getAbsolutePath());
+                    metadataMatches = parsed != null && parsed.error == null
+                            && PythonPluginsEngine.matchesInstallMetadata(plugin, parsed.plugin)
+                            && (params.expectedPluginId == null || TextUtils.equals(params.expectedPluginId, parsed.plugin.getId()))
+                            && (params.expectedVersion == null || TextUtils.equals(params.expectedVersion, parsed.plugin.getVersion()));
+                }
+                final boolean matches = metadataMatches;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (isDismissed() || generation != analysisGeneration) {
+                        deleteSnapshot(result);
+                        return;
+                    }
+                    analysisResult = result;
+                    analysisIntegrityMatches = result.getSha256() != null && result.getSnapshot() != null
+                            && (params.expectedSha256 == null || params.expectedSha256.equalsIgnoreCase(result.getSha256()));
+                    analysisReady = analysisIntegrityMatches && matches;
+                    installButton.setEnabled(analysisReady);
+                    installButton.setAlpha(analysisReady ? 1f : 0.5f);
+                    installButton.setSubText(analysisReady ? null : PluginStrings.get(analysisIntegrityMatches
+                            ? R.string.HihigramPluginMetadataMismatch : R.string.HihigramPluginIntegrityMismatch), false);
+                    analysisSection.showResult(result, analysisIntegrityMatches, matches,
+                            () -> startAnalysis(params, plugin, installButton));
+                    adapter.update(false);
+                });
+            });
+            return kotlin.Unit.INSTANCE;
+        });
+    }
+
+    private void releaseSnapshot() {
+        deleteSnapshot(analysisResult);
+        analysisResult = null;
+    }
+
+    private static void deleteSnapshot(PluginAnalyzer.Result result) {
+        if (result != null && result.getSnapshot() != null) {
+            PluginsController.runOnPluginsQueue(() -> result.getSnapshot().delete());
         }
     }
 
@@ -585,7 +729,7 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
         expandedTranslateItem.setContentDescription(label);
     }
 
-    private void showSourceHint(final View anchor, boolean trusted) {
+    private void showSourceHint(final View anchor, PluginInstallParams params) {
         if (container == null || getContext() == null) {
             return;
         }
@@ -593,7 +737,13 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             currentHint.hide();
             currentHint = null;
         }
-        CharSequence text = AndroidUtilities.replaceTags(LocaleController.getString(trusted ? R.string.PluginSourceTrustedInfo : R.string.PluginSourceUnknownInfo));
+        String provenance = params.sourceId > 0
+                ? PluginStrings.format(R.string.HihigramPluginSourceChannel, params.sourceId,
+                        TextUtils.isEmpty(params.sourceRecognizedBy) ? PluginStrings.get(R.string.HihigramPluginSourceNoListing) : params.sourceRecognizedBy)
+                : PluginStrings.get(R.string.HihigramPluginSourceNoChannel);
+        CharSequence text = provenance + "\n\n" + PluginStrings.get(R.string.HihigramPluginSourceLimits)
+                + "\n\n" + PluginStrings.get(params.expectedSha256 != null
+                        ? R.string.HihigramPluginSourceIndexIntegrity : R.string.HihigramPluginSourceNoChecksum);
         final HintView2 hintView = new HintView2(getContext(), 3)
                 .setMultilineText(true)
                 .setBgColor(Theme.getColor(Theme.key_undo_background, resourcesProvider))
@@ -647,7 +797,7 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
 
         TLRPC.TL_inputStickerSetShortName inputStickerSet = new TLRPC.TL_inputStickerSetShortName();
         inputStickerSet.short_name = plugin.getPack();
-        MediaDataController.getInstance(UserConfig.selectedAccount).getStickerSet(inputStickerSet, 0, false, new Utilities.Callback<TLRPC.TL_messages_stickerSet>() {
+        MediaDataController.getInstance(fragment.getCurrentAccount()).getStickerSet(inputStickerSet, 0, false, new Utilities.Callback<TLRPC.TL_messages_stickerSet>() {
             @Override
             public void run(TLRPC.TL_messages_stickerSet set) {
                 AndroidUtilities.runOnUIThread(new Runnable() {
@@ -673,6 +823,22 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
 
     @Override
     public void onDismissAnimationStart() {
+        ++analysisGeneration;
+        if (analysisTask != null) {
+            analysisTask.cancel();
+            analysisTask = null;
+        }
+        if (installationCancelled != null) {
+            installationCancelled.set(true);
+        }
+        if (installationProgressDialog != null) {
+            installationProgressDialog.dismiss();
+            installationProgressDialog = null;
+        }
+        if (!installing) {
+            releaseSnapshot();
+        }
+        // An active installer owns this snapshot until its completion callback.
         translation.removeListener(translationListener);
         hideSourceHint();
     }
@@ -691,29 +857,61 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
 
     public static class PluginInstallParams {
         public final String filePath;
+        /** Compatibility name: recognized channel provenance, NOT a safety assertion. */
         public final boolean trusted;
+        public final long sourceId;
+        public final String sourceRecognizedBy;
+        public final String expectedSha256;
+        public final String expectedPluginId;
+        public final String expectedVersion;
 
         public PluginInstallParams(String filePath, boolean trusted) {
+            // A caller-supplied boolean has no verifiable provenance. Keep the signature for
+            // existing callers, but do not turn it into a recognized-channel security badge.
+            this(filePath, 0, null, null, null, null);
+        }
+
+        public PluginInstallParams(String filePath, long sourceId, String sourceRecognizedBy,
+                                   String expectedSha256, String expectedPluginId, String expectedVersion) {
             this.filePath = filePath;
-            this.trusted = trusted;
+            this.sourceId = sourceId;
+            this.sourceRecognizedBy = sourceRecognizedBy;
+            this.trusted = sourceId > 0 && !TextUtils.isEmpty(sourceRecognizedBy);
+            this.expectedSha256 = expectedSha256;
+            this.expectedPluginId = expectedPluginId;
+            this.expectedVersion = expectedVersion;
+        }
+
+        public PluginInstallParams withFilePath(String path) {
+            return new PluginInstallParams(path, sourceId, sourceRecognizedBy, expectedSha256, expectedPluginId, expectedVersion);
         }
 
         public static PluginInstallParams of(MessageObject messageObject) {
+            return messageObject == null ? null : of(messageObject, MessageHelper.getPathToMessage(messageObject));
+        }
+
+        public static PluginInstallParams of(MessageObject messageObject, String filePath) {
             if (messageObject == null) {
-                return null;
+                return new PluginInstallParams(filePath, false);
             }
-            boolean trusted = false;
+            long sourceId = 0;
             if (messageObject.isForwarded()) {
                 Long forwardedFromId = messageObject.getForwardedFromId();
-                if (forwardedFromId != null) {
-                    long sourceId = -forwardedFromId;
-                    trusted = BadgesController.INSTANCE.isTrusted(sourceId);
+                if (forwardedFromId != null && forwardedFromId < 0) {
+                    sourceId = -forwardedFromId;
                 }
-            } else if (messageObject.isFromChannel() && !messageObject.isFromChat()) {
-                long sourceId = -messageObject.getDialogId();
-                trusted = BadgesController.INSTANCE.isTrusted(sourceId);
+            } else if (messageObject.isFromChannel() && !messageObject.isFromChat() && messageObject.getDialogId() < 0) {
+                sourceId = -messageObject.getDialogId();
             }
-            return new PluginInstallParams(MessageHelper.getPathToMessage(messageObject), trusted);
+            String[] parts = tw.nekomimi.nekogram.helpers.remote.TrustedPluginsRemoteHelper.getInstance()
+                    .recognitionParts(sourceId, messageObject.currentAccount);
+            String recognizedBy = TextUtils.isEmpty(parts[0]) ? null
+                    : PluginStrings.format(R.string.HihigramPluginSourceCachedLists, parts[0]);
+            if (!TextUtils.isEmpty(parts[1])) {
+                String fallback = PluginStrings.format(R.string.HihigramPluginSourceBundledIds, parts[1]);
+                recognizedBy = recognizedBy == null ? fallback : recognizedBy + "; " + fallback;
+            }
+            return new PluginInstallParams(filePath, sourceId, recognizedBy, null, null, null);
         }
     }
 }

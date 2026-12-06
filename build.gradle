@@ -1,3 +1,17 @@
+buildscript {
+    repositories {
+        maven {
+            url 'https://jitpack.io'
+            content { includeGroup 'com.github.MovTery.BuildKeys' }
+        }
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.github.MovTery.BuildKeys:core:1.0.0'
+    }
+}
+
 plugins {
     // AGP is provided by buildSrc; do not declare it twice on the plugin classpath.
     id 'com.android.application' apply false

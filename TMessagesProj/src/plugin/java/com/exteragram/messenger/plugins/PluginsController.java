@@ -499,9 +499,17 @@ public class PluginsController implements PluginsHooks {
     }
 
     public static void openPluginSetting(String pluginId, String settingId) {
-        BaseFragment lastFragment = LaunchActivity.getLastFragment();
-        if (TextUtils.isEmpty(pluginId) || lastFragment == null) {
-            return;
+        BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+        if (lastFragment != null) {
+            openPluginSetting(pluginId, settingId, lastFragment.getCurrentAccount());
+        }
+    }
+
+    public static boolean openPluginSetting(String pluginId, String settingId, int account) {
+        BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
+        if (TextUtils.isEmpty(pluginId) || lastFragment == null || lastFragment.isFinishing()
+                || lastFragment.getCurrentAccount() != account || !isPluginEngineSupported()) {
+            return false;
         }
         if (!ExteraConfig.pluginsEngine) {
             BulletinFactory.of(lastFragment)
@@ -510,27 +518,41 @@ public class PluginsController implements PluginsHooks {
                             LocaleController.formatString(R.string.PluginEngineNotEnabled, pluginId),
                             LocaleController.getString(R.string.Enable),
                             2750,
-                            () -> lastFragment.presentFragment(new PluginsActivity()))
+                            () -> {
+                                if (!lastFragment.isFinishing() && lastFragment.getCurrentAccount() == account) {
+                                    PluginsActivity settings = new PluginsActivity();
+                                    settings.setCurrentAccount(account);
+                                    lastFragment.presentFragment(settings);
+                                }
+                            })
                     .show();
-            return;
+            return true;
+        }
+        if (ExteraConfig.pluginsSafeMode) {
+            BulletinFactory.of(lastFragment)
+                    .createSimpleBulletin(R.raw.error, getSafeModeStatusText())
+                    .show();
+            return true;
         }
         Plugin plugin = getInstance().plugins.get(pluginId);
         if (plugin == null) {
             BulletinFactory.of(lastFragment)
                     .createSimpleBulletin(R.raw.error, LocaleController.formatString(R.string.PluginNotFound, pluginId))
                     .show();
-            return;
+            return true;
         }
         if (!getInstance().hasPluginSettings(pluginId)) {
             BulletinFactory.of(lastFragment)
                     .createSimpleBulletin(R.raw.error, LocaleController.formatString(R.string.PluginHasNoSettings, plugin.getName()))
                     .show();
-            return;
+            return true;
         }
         PluginsEngine engine = getInstance().getPluginEngine(pluginId);
-        if (engine != null) {
-            engine.openPluginSetting(pluginId, settingId, lastFragment);
+        if (engine == null) {
+            return false;
         }
+        engine.openPluginSetting(pluginId, settingId, lastFragment);
+        return true;
     }
 
     public static void openPluginSettings(String pluginId) {
@@ -854,7 +876,7 @@ public class PluginsController implements PluginsHooks {
         }
     }
 
-    private void showInstallDialog(BaseFragment baseFragment, InstallPluginBottomSheet.PluginInstallParams params) {
+    public void showInstallDialog(BaseFragment baseFragment, InstallPluginBottomSheet.PluginInstallParams params) {
         if (baseFragment == null || params == null || TextUtils.isEmpty(params.filePath) || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
             return;
         }

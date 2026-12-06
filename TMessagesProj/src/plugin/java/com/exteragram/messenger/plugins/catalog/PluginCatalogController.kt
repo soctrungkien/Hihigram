@@ -80,8 +80,24 @@ class PluginCatalogController private constructor(private val account: Int) :
         }
     }
 
+    // Seed on the catalog queue before either direct opening or repository listing. Never
+    // replace custom repositories, and keep this entry during folder refresh/pruning.
+    private fun ensureDefaultRepository() {
+        if (dao.getRepository(DEFAULT_REPOSITORY_ID) == null) {
+            dao.upsertRepositories(listOf(PluginRepositoryEntity(
+                repositoryId = DEFAULT_REPOSITORY_ID,
+                username = "exteraPlugins",
+                title = "exteraGram Plugins",
+                source = PluginRepositoryEntity.SOURCE_FOLDER,
+                sortOrder = -1,
+                addedAt = System.currentTimeMillis(),
+            )))
+        }
+    }
+
     fun loadRepositories(callback: (List<PluginRepositoryEntity>) -> Unit) {
         catalogQueue.postRunnable {
+            ensureDefaultRepository()
             val repositories = dao.getRepositories()
             val missing = repositories.filter { !it.isGit }.map { it.repositoryId }.filter { messagesController.getChat(it) == null }
             if (missing.isEmpty()) {
@@ -176,6 +192,7 @@ class PluginCatalogController private constructor(private val account: Int) :
                     chatsById[peer.channel_id]?.takeIf { peer.channel_id != 0L && ChatObject.isChannel(it) }
                 }
                 catalogQueue.postRunnable {
+                    ensureDefaultRepository()
                     val existing = dao.getRepositories().associateBy { it.repositoryId }
                     val now = System.currentTimeMillis()
                     val repositories = folderChats.mapIndexedNotNull { index, chat ->
@@ -194,7 +211,12 @@ class PluginCatalogController private constructor(private val account: Int) :
                             pluginsCount = current?.pluginsCount ?: 0,
                         )
                     }
-                    dao.replaceFolderRepositories(repositories)
+                    val defaultRepository = existing[DEFAULT_REPOSITORY_ID]
+                    val preserved = if (defaultRepository?.source == PluginRepositoryEntity.SOURCE_FOLDER
+                        && repositories.none { it.repositoryId == DEFAULT_REPOSITORY_ID }) {
+                        repositories + defaultRepository
+                    } else repositories
+                    dao.replaceFolderRepositories(preserved)
                     preferences.edit { putLong(KEY_FOLDER_RESOLVED_AT, now) }
                     AndroidUtilities.runOnUIThread {
                         resolvingFolder = false
@@ -313,6 +335,7 @@ class PluginCatalogController private constructor(private val account: Int) :
         postUpdate(repositoryId)
         val topMessage = getTopMessage(repositoryId)
         catalogQueue.postRunnable {
+            ensureDefaultRepository()
             val repository = dao.getRepository(repositoryId)
             val hasNewPosts = topMessage > preferences.getInt(syncedTopMessageKey(repositoryId), 0)
             if (repository == null || !force && !hasNewPosts && System.currentTimeMillis() - repository.syncedAt < SYNC_INTERVAL) {
@@ -716,14 +739,22 @@ class PluginCatalogController private constructor(private val account: Int) :
     fun downloadPlugin(plugin: CatalogPlugin, callback: (File?, MessageObject?) -> Unit) {
         catalogQueue.postRunnable {
             val entry = dao.getEntry(plugin.repositoryId, plugin.entryId)
-            val fileUrl = entry?.fileUrl
-            val sha256 = entry?.sha256
+            // A refresh may replace the row after it was shown. Never silently download a
+            // new document/hash/version under the old confirmation card.
+            if (entry == null || entry.documentId != plugin.documentId || entry.updatedAt != plugin.updatedAt
+                || entry.fileName != plugin.fileName || entry.size != plugin.size
+                || entry.fileUrl != plugin.fileUrl || entry.sha256 != plugin.sha256) {
+                AndroidUtilities.runOnUIThread { callback(null, null) }
+                return@postRunnable
+            }
+            val fileUrl = entry.fileUrl
+            val sha256 = entry.sha256
             if (fileUrl != null && sha256 != null) {
                 downloadGitFile(entry, fileUrl, sha256, plugin.metadata) { file -> callback(file, null) }
                 return@postRunnable
             }
             AndroidUtilities.runOnUIThread {
-                val messageObject = entry?.let { createMessageObject(plugin.repositoryId, it) }
+                val messageObject = createMessageObject(plugin.repositoryId, entry)
                 if (messageObject?.document == null) {
                     callback(null, null)
                 } else {
@@ -878,6 +909,7 @@ class PluginCatalogController private constructor(private val account: Int) :
     companion object {
         const val TRUSTED_FOLDER_SLUG = "pPhOtEq00KhjYTc6"
         const val ALL_REPOSITORIES = 0L
+        const val DEFAULT_REPOSITORY_ID = 2562664432L
 
         const val ADD_OK = 0
         const val ADD_EXISTS = 1

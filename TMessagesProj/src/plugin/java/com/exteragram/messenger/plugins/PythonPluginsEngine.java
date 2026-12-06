@@ -90,6 +90,8 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     private static final String[] SDK_REQUIRED_MODULES = {"_sdk_version", "base_plugin", "plugin_settings"};
     private static final long MAX_SDK_VERSION_BYTES = 65536;
+    // Keep staging and metadata reads within the same limit as PluginAnalyzer snapshots.
+    private static final long MAX_PLUGIN_FILE_BYTES = 64L * 1024 * 1024;
     private static final String SDK_SHIMS_DIR = "python_shims";
     public static final String INSTALL_CANCELLED = "__plugin_install_cancelled__";
 
@@ -564,8 +566,14 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         }
     }
 
-    private List<String> installPluginDependencies(String pluginId, Plugin pluginMetadata, PipController.InstallerDelegate delegate) throws Exception {
+    private List<String> installPluginDependencies(String pluginId, Plugin pluginMetadata, PipController.InstallerDelegate delegate,
+                                                    String expectedSha256) throws Exception {
         List<String> paths = resolveDependencyPaths(pluginId, pluginMetadata, delegate);
+        if (delegate != null && delegate.isCancelled()) {
+            throw new PipController.InstallationCancelledException();
+        }
+        // Resolving/downloading can take time. Recheck before attaching dependency paths.
+        verifyPluginHash(new File(getPluginsController().pluginsDir, pluginId + ".py"), expectedSha256);
         activatePluginDependencies(pluginId, paths);
         return paths;
     }
@@ -1174,14 +1182,21 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     private void loadPlugin(String pluginId, String filePath, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
                             boolean shouldEnable, boolean prepareDependencies, List<String> dependencyPaths) throws Exception {
+        loadPlugin(pluginId, filePath, plugin, dependencyDelegate, shouldEnable, prepareDependencies, dependencyPaths, null);
+    }
+
+    private void loadPlugin(String pluginId, String filePath, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
+                            boolean shouldEnable, boolean prepareDependencies, List<String> dependencyPaths,
+                            String expectedSha256) throws Exception {
         File file = new File(filePath);
         if (!file.exists() || !file.isFile()) {
             throw new Exception("Plugin file not found: " + filePath);
         }
         if (plugin == null) {
             PluginsController.PluginValidationResult validationResult = validatePluginFromFile(filePath);
-            if (validationResult.error != null) {
-                throw new Exception(validationResult.error);
+            if (validationResult == null || validationResult.error != null || validationResult.plugin == null) {
+                throw new IOException(validationResult != null && validationResult.error != null
+                        ? validationResult.error : "Cannot validate plugin metadata");
             }
             plugin = validationResult.plugin;
         }
@@ -1195,25 +1210,40 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         plugin.setEnabled(false);
         plugin.setError(null);
         getPluginsController().plugins.put(pluginId, plugin);
+        // The staged file was checked before replacement. Recheck the actual target
+        // even in safe mode, and before any dependency preparation or activation.
+        verifyPluginHash(file, expectedSha256);
+        if (dependencyDelegate != null && dependencyDelegate.isCancelled()) {
+            throw new PipController.InstallationCancelledException();
+        }
         if (ExteraConfig.pluginsSafeMode) {
             return;
         }
         if (shouldEnable) {
-            enablePlugin(pluginId, plugin, dependencyDelegate, dependencyPaths);
+            enablePlugin(pluginId, plugin, dependencyDelegate, dependencyPaths, expectedSha256);
         } else if (prepareDependencies) {
             preparePluginDependencies(pluginId, plugin, dependencyDelegate);
+            verifyPluginHash(file, expectedSha256);
         }
     }
 
     private void createPluginInstance(String pluginId, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
-                                      List<String> dependencyPaths) throws Exception {
+                                      List<String> dependencyPaths, String expectedSha256) throws Exception {
         try {
+            File target = new File(getPluginsController().pluginsDir, pluginId + ".py");
+            verifyPluginHash(target, expectedSha256);
             if (dependencyPaths != null) {
                 activatePluginDependencies(pluginId, dependencyPaths);
             } else {
-                installPluginDependencies(pluginId, plugin, dependencyDelegate);
+                installPluginDependencies(pluginId, plugin, dependencyDelegate, expectedSha256);
             }
-            refreshImportCaches(pluginId, new File(getPluginsController().pluginsDir, pluginId + ".py").getParentFile());
+            if (dependencyDelegate != null && dependencyDelegate.isCancelled()) {
+                throw new PipController.InstallationCancelledException();
+            }
+            // Dependencies can take time to download; check the target again immediately
+            // before importing plugin code. This is integrity checking, not a sandbox.
+            verifyPluginHash(target, expectedSha256);
+            refreshImportCaches(pluginId, target.getParentFile());
             Python python = getPython();
             if (python == null) {
                 throw new Exception("Failed to import plugin module: " + pluginId);
@@ -1409,9 +1439,14 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     private void enablePlugin(String pluginId, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
                               List<String> dependencyPaths) throws Exception {
+        enablePlugin(pluginId, plugin, dependencyDelegate, dependencyPaths, null);
+    }
+
+    private void enablePlugin(String pluginId, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
+                              List<String> dependencyPaths, String expectedSha256) throws Exception {
         PyObject instance = pluginInstances.get(pluginId);
         if (instance == null) {
-            createPluginInstance(pluginId, plugin, dependencyDelegate, dependencyPaths);
+            createPluginInstance(pluginId, plugin, dependencyDelegate, dependencyPaths, expectedSha256);
             instance = pluginInstances.get(pluginId);
             if (instance == null) {
                 throw new Exception("Failed to create plugin instance: " + pluginId);
@@ -1457,7 +1492,12 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     }
 
     public void loadPluginFromFile(String sourceFilePath, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
-                                   boolean enableAfterUpdate, Utilities.Callback<String> callback) {
+                                   boolean enableAfterInstallation, Utilities.Callback<String> callback) {
+        loadPluginFromFile(sourceFilePath, plugin, dependencyDelegate, enableAfterInstallation, null, callback);
+    }
+
+    public void loadPluginFromFile(String sourceFilePath, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
+                                   boolean enableAfterInstallation, String expectedSha256, Utilities.Callback<String> callback) {
         PluginsController.runOnPluginsQueue(() -> {
             PluginsController controller = getPluginsController();
             String pluginId = null;
@@ -1481,14 +1521,19 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 File directory = controller.pluginsDir;
                 stagedFile = File.createTempFile("plugin-", ".tmp", directory);
                 copyPluginFile(new File(sourceFilePath), stagedFile);
+                final String stagedSha256 = pluginSha256(stagedFile);
+                if (expectedSha256 != null && !expectedSha256.equalsIgnoreCase(stagedSha256)) {
+                    throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+                }
                 PluginsController.PluginValidationResult validation = validatePluginFromFile(stagedFile.getAbsolutePath());
-                if (validation.error != null || validation.plugin == null) {
-                    throw new IOException(validation.error != null ? validation.error : "Cannot validate plugin metadata");
+                if (validation == null || validation.error != null || validation.plugin == null) {
+                    throw new IOException(validation != null && validation.error != null
+                            ? validation.error : "Cannot validate plugin metadata");
                 }
                 resolvedPlugin = validation.plugin;
                 pluginId = resolvedPlugin.getId();
-                if (plugin != null && !pluginId.equals(plugin.getId())) {
-                    throw new IOException("Plugin ID changed before installation: " + plugin.getId());
+                if (plugin != null && !matchesInstallMetadata(plugin, resolvedPlugin)) {
+                    throw new IOException(PluginStrings.get(R.string.HihigramPluginMetadataMismatch));
                 }
                 enabledKey = PluginsController.PREF_PLUGIN_ENABLED_KEY_PREFIX + pluginId;
                 hadEnabledPreference = controller.preferences.contains(enabledKey);
@@ -1498,7 +1543,12 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     throw new PipController.InstallationCancelledException();
                 }
 
-                if (targetFile.exists()) {
+                // Only an installed file may inherit its enabled preference. A preference
+                // left behind by a deleted plugin must not opt a new installation in.
+                boolean updating = targetFile.isFile();
+                boolean shouldEnable = (updating && wasEnabled)
+                        || (enableAfterInstallation && !ExteraConfig.pluginsSafeMode);
+                if (updating) {
                     previousPlugin = controller.plugins.get(pluginId);
                     wasActive = previousPlugin != null && previousPlugin.isEnabled();
                     previousError = previousPlugin != null ? previousPlugin.getError() : null;
@@ -1506,8 +1556,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     if (previousPaths != null) {
                         previousPaths = new ArrayList<>(previousPaths);
                     }
-                    boolean willEnable = wasEnabled || enableAfterUpdate;
-                    if (willEnable && !ExteraConfig.pluginsSafeMode) {
+                    if (shouldEnable && !ExteraConfig.pluginsSafeMode) {
                         PyObject settings = getPython().getModule("plugin_settings").callAttr("get_all_settings", pluginId);
                         previousSettings = getPython().getModule("copy").callAttr("deepcopy", settings);
                     }
@@ -1524,14 +1573,14 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 }
                 Os.rename(stagedFile.getAbsolutePath(), targetFile.getAbsolutePath());
                 targetReplaced = true;
-                boolean shouldEnable = wasEnabled || (backupFile != null && enableAfterUpdate && !ExteraConfig.pluginsSafeMode);
-                loadPlugin(pluginId, targetFile.getAbsolutePath(), resolvedPlugin, dependencyDelegate, shouldEnable, true, null);
+                loadPlugin(pluginId, targetFile.getAbsolutePath(), resolvedPlugin, dependencyDelegate,
+                        shouldEnable, true, null, stagedSha256);
                 if (dependencyDelegate != null && dependencyDelegate.isCancelled()) {
                     throw new PipController.InstallationCancelledException();
                 }
-                if (shouldEnable && !wasEnabled) {
-                    controller.preferences.edit().putBoolean(enabledKey, true).apply();
-                }
+                // Persist false for new installs too, including safe mode and any stale
+                // preference from a previously deleted plugin with the same ID.
+                controller.preferences.edit().putBoolean(enabledKey, shouldEnable).apply();
                 PipController.INSTANCE.finishPluginUpdate(pluginId, true);
                 dependencyUpdateStarted = false;
             } catch (Throwable t) {
@@ -1595,6 +1644,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                         deleteFileIfExists(targetFile);
                         controller.clearPluginSettingsPreferences(pluginId);
                     } else {
+                        controller.preferences.edit().putBoolean(enabledKey, false).apply();
                         resolvedPlugin.setEnabled(false);
                         resolvedPlugin.setError(t);
                         controller.plugins.put(pluginId, resolvedPlugin);
@@ -1627,12 +1677,70 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         });
     }
 
+    /** Compare the confirmation sheet's metadata with a non-executing parse of the snapshot/stage. */
+    public static boolean matchesInstallMetadata(Plugin displayed, Plugin parsed) {
+        return displayed != null && parsed != null
+                && TextUtils.equals(displayed.getId(), parsed.getId())
+                && TextUtils.equals(displayed.getName(), parsed.getName())
+                && TextUtils.equals(displayed.getVersion(), parsed.getVersion())
+                && TextUtils.equals(displayed.getAuthor(), parsed.getAuthor())
+                && TextUtils.equals(displayed.getDescription(), parsed.getDescription())
+                && TextUtils.equals(displayed.getPack(), parsed.getPack())
+                && displayed.getIndex() == parsed.getIndex()
+                && TextUtils.equals(displayed.getAppVersion(), parsed.getAppVersion())
+                && TextUtils.equals(displayed.getSdkVersion(), parsed.getSdkVersion())
+                && TextUtils.equals(displayed.getMinVersion(), parsed.getMinVersion())
+                && displayed.getRequirements().equals(parsed.getRequirements());
+    }
+
+    private static void verifyPluginHash(File file, String expectedSha256) throws Exception {
+        if (expectedSha256 != null && !expectedSha256.equalsIgnoreCase(pluginSha256(file))) {
+            throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+        }
+    }
+
+    private static String pluginSha256(File file) throws Exception {
+        if (!file.isFile() || file.length() > MAX_PLUGIN_FILE_BYTES) {
+            throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+        }
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (FileInputStream input = new FileInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int count;
+            long total = 0;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_PLUGIN_FILE_BYTES) {
+                    throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+                }
+                digest.update(buffer, 0, count);
+            }
+        }
+        StringBuilder result = new StringBuilder(64);
+        for (byte value : digest.digest()) {
+            result.append(Character.forDigit((value & 0xff) >>> 4, 16));
+            result.append(Character.forDigit(value & 0xf, 16));
+        }
+        return result.toString();
+    }
+
     private static void copyPluginFile(File source, File target) throws IOException {
+        if (!source.isFile()) {
+            throw new IOException("Plugin file not found: " + source);
+        }
+        if (source.length() > MAX_PLUGIN_FILE_BYTES) {
+            throw new IOException(PluginStrings.get(R.string.HihigramPluginAnalysisTooLarge));
+        }
         try (FileInputStream input = new FileInputStream(source);
              FileOutputStream output = new FileOutputStream(target)) {
             byte[] buffer = new byte[8192];
             int read;
+            long total = 0;
             while ((read = input.read(buffer)) != -1) {
+                total += read;
+                if (total > MAX_PLUGIN_FILE_BYTES) {
+                    throw new IOException(PluginStrings.get(R.string.HihigramPluginAnalysisTooLarge));
+                }
                 output.write(buffer, 0, read);
             }
             output.getFD().sync();
@@ -1650,8 +1758,12 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     }
 
     public PluginsController.PluginValidationResult validatePluginFromFile(String filePath) {
-        if (!new File(filePath).exists()) {
+        File file = new File(filePath);
+        if (!file.isFile()) {
             return new PluginsController.PluginValidationResult(null, "Plugin file not found.");
+        }
+        if (file.length() > MAX_PLUGIN_FILE_BYTES) {
+            return new PluginsController.PluginValidationResult(null, PluginStrings.get(R.string.HihigramPluginAnalysisTooLarge));
         }
         if (getPython() == null) {
             String err = lastPythonError;
@@ -2066,8 +2178,11 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             return result;
         }
         File file = new File(filePath);
-        if (!file.exists() || !file.isFile()) {
+        if (!file.isFile()) {
             return result;
+        }
+        if (file.length() > MAX_PLUGIN_FILE_BYTES) {
+            throw new IllegalArgumentException(PluginStrings.get(R.string.HihigramPluginAnalysisTooLarge));
         }
         if (getPython() == null) {
             FileLog.e("Python engine not initialized, cannot parse metadata for " + filePath);
@@ -2357,16 +2472,18 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 if (baseFragment == null || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
                     return;
                 }
-                if (validationResult.plugin != null) {
+                if (validationResult != null && validationResult.error == null && validationResult.plugin != null) {
                     new InstallPluginBottomSheet(baseFragment, validationResult, pluginInstallParams).show();
                 } else {
+                    final String validationError = validationResult != null && validationResult.error != null
+                            ? validationResult.error : "Cannot validate plugin metadata";
                     BulletinFactory.of(baseFragment)
                             .createSimpleBulletin(
                                     R.raw.error,
                                     LocaleController.formatString(R.string.PluginInstallError, finalPluginName),
                                     LocaleController.getString(R.string.Copy),
                                     () -> {
-                                        if (AndroidUtilities.addToClipboard(validationResult.error)) {
+                                        if (AndroidUtilities.addToClipboard(validationError)) {
                                             BulletinFactory.of(baseFragment).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
                                         }
                                     })
@@ -2394,10 +2511,17 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     @Override
     public void openPluginSetting(Plugin plugin, String settingId, BaseFragment baseFragment) {
-        if (plugin == null) {
+        if (plugin == null || baseFragment == null || baseFragment.isFinishing()) {
             return;
         }
+        final int account = baseFragment.getCurrentAccount();
+        final long ownerId = UserConfig.getInstance(account).getClientUserId();
         PluginsController.runOnPluginsQueue(() -> {
+            if (baseFragment.isFinishing() || baseFragment.getCurrentAccount() != account
+                    || UserConfig.getInstance(account).getClientUserId() != ownerId
+                    || !ExteraConfig.pluginsEngine || ExteraConfig.pluginsSafeMode) {
+                return;
+            }
             FileLog.d("Opening plugin setting: " + plugin.getId() + "/" + settingId);
             PluginSettingsActivity activity;
             if (settingId == null || !settingId.contains(":")) {
@@ -2407,38 +2531,53 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 if (definitions == null) {
                     return;
                 }
-                String[] path = settingId.split(":");
+                String[] path = settingId.split(":", -1);
                 TextSetting matchedTextSetting = null;
                 List<SettingItem> currentDefinitions = definitions;
                 for (int i = 0; i < path.length - 1; i++) {
                     String link = path[i];
+                    matchedTextSetting = null;
+                    List<SettingItem> nextDefinitions = null;
                     for (SettingItem item : currentDefinitions) {
-                        if (item instanceof TextSetting textSetting && TextUtils.equals(link, textSetting.linkAlias)) {
-                            matchedTextSetting = textSetting;
+                        if (!TextUtils.isEmpty(link) && item instanceof TextSetting textSetting && TextUtils.equals(link, textSetting.linkAlias)) {
                             try {
                                 PyObject subFragment = textSetting.createSubFragmentCallback != null ? textSetting.createSubFragmentCallback.call() : null;
                                 if (subFragment != null) {
-                                    currentDefinitions = parsePySettingDefinitions(subFragment.asList());
+                                    nextDefinitions = parsePySettingDefinitions(subFragment.asList());
+                                    matchedTextSetting = textSetting;
                                 }
                             } catch (Exception ignored) {
                             }
                             break;
                         }
                     }
-                    if (matchedTextSetting == null && currentDefinitions.isEmpty()) {
-                        AndroidUtilities.runOnUIThread(() -> BulletinFactory.of(baseFragment).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.PluginSettingNotFound)).show());
+                    if (matchedTextSetting == null || nextDefinitions == null || TextUtils.isEmpty(path[path.length - 1])) {
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (!baseFragment.isFinishing() && baseFragment.getCurrentAccount() == account
+                                    && UserConfig.getInstance(account).getClientUserId() == ownerId) {
+                                BulletinFactory.of(baseFragment).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.PluginSettingNotFound)).show();
+                            }
+                        });
                         return;
                     }
-                }
-                if (matchedTextSetting == null) {
-                    return;
+                    currentDefinitions = nextDefinitions;
                 }
                 activity = new PluginSettingsActivity(plugin, matchedTextSetting.text, currentDefinitions, matchedTextSetting.createSubFragmentCallback, path[path.length - 1])
                         .setSettingsLinkPrefix(String.join(":", Arrays.copyOf(path, path.length - 1)));
             }
             PluginSettingsActivity finalActivity = activity;
-            AndroidUtilities.runOnUIThread(() -> baseFragment.presentFragment(finalActivity));
-            AndroidUtilities.runOnUIThread(finalActivity::checkTargetSetting);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (baseFragment.isFinishing() || baseFragment.getCurrentAccount() != account
+                        || UserConfig.getInstance(account).getClientUserId() != ownerId
+                        || LaunchActivity.getSafeLastFragment() != baseFragment
+                        || !ExteraConfig.pluginsEngine || ExteraConfig.pluginsSafeMode) {
+                    return;
+                }
+                finalActivity.setCurrentAccount(account);
+                if (baseFragment.presentFragment(finalActivity)) {
+                    finalActivity.checkTargetSetting();
+                }
+            });
         });
     }
 

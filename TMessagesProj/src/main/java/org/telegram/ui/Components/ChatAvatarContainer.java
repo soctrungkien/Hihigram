@@ -40,6 +40,8 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 
 import com.radolyn.ayugram.utils.LastSeenHelper;
+import com.exteragram.messenger.api.dto.BadgeDTO;
+import com.exteragram.messenger.badges.BadgesController;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -165,6 +167,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable emojiStatusDrawable;
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable botVerificationDrawable;
+    private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable profileBadgeDrawable;
 
     protected boolean useAnimatedSubtitle() {
         return false;
@@ -218,6 +221,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public ChatAvatarContainer(Context context, BaseFragment baseFragment, boolean needTime, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        if (baseFragment != null) {
+            currentAccount = baseFragment.getCurrentAccount();
+        }
         if (baseFragment instanceof ChatActivity) {
             parentFragment = (ChatActivity) baseFragment;
         }
@@ -510,7 +516,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
 
         emojiStatusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleTextView, dp(24));
+        emojiStatusDrawable.setCurrentAccount(currentAccount);
         botVerificationDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleTextView, dp(17));
+        botVerificationDrawable.setCurrentAccount(currentAccount);
+        profileBadgeDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleTextView, dp(22));
+        profileBadgeDrawable.setCurrentAccount(currentAccount);
     }
 
     public void setAvatarOptionsMenuItem(ActionBarMenuItem menuItem) {
@@ -1093,16 +1103,16 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private String rightDrawableContentDescription = null;
     private String rightDrawable2ContentDescription = null;
 
+    private Drawable mutedTitleIcon;
+
     public void setTitleIcons(Drawable leftIcon, Drawable mutedIcon) {
         titleTextView.setLeftDrawable(leftIcon);
+        mutedTitleIcon = mutedIcon;
         if (!rightDrawableIsScamOrVerified) {
-            if (mutedIcon != null) {
-                rightDrawable2ContentDescription = getString(R.string.NotificationsMuted);
-            } else {
-                rightDrawable2ContentDescription = null;
-            }
+            rightDrawable2ContentDescription = mutedIcon != null ? getString(R.string.NotificationsMuted) : null;
             titleTextView.setRightDrawable2(mutedIcon);
         }
+        placeOptionalBadges();
         checkActionBar(true);
     }
 
@@ -1124,15 +1134,17 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         setTitle(value, scam, fake, verified, premium, emojiStatus, animated, false);
     }
 
-    /**
-     * Hihigram: overload dùng bởi plugin catalog đã port từ exteraGram.
-     * Badge được xử lý ở lớp view của profile; ở đây chỉ nhận tham số để tương thích nguồn.
-     */
-    public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, com.exteragram.messenger.api.dto.BadgeDTO badge, TLRPC.EmojiStatus emojiStatus, boolean animated) {
+    /** Catalog/profile metadata badges never replace Telegram status or safety indicators. */
+    public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, BadgeDTO badge, TLRPC.EmojiStatus emojiStatus, boolean animated) {
         setTitle(value, scam, fake, verified, premium, emojiStatus, animated, false);
+        setProfileBadge(badge);
     }
 
     public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, TLRPC.EmojiStatus emojiStatus, boolean animated, boolean scrollable) {
+        clearOptionalBadgeSlots();
+        apiBadgeDrawable = null;
+        profileBadge = null;
+        profileBadgeDrawable.set((Drawable) null, false);
         if (value != null) {
             value = MessageHelper.zalgoFilter(value);
             value = Emoji.replaceEmoji(value, titleTextView.getPaint().getFontMetricsInt(), false);
@@ -1142,14 +1154,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         titleTextView.setScrollNonFitText(scrollable || isCentered());
 
         if (scam || fake) {
-            if (!(titleTextView.getRightDrawable() instanceof ScamDrawable)) {
-                ScamDrawable drawable = new ScamDrawable(11, scam ? 0 : 1);
-                drawable.setColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
-                titleTextView.setRightDrawable2(drawable);
-//                titleTextView.setRightPadding(0);
-                rightDrawable2ContentDescription = getString(R.string.ScamMessage);
-                rightDrawableIsScamOrVerified = true;
-            }
+            ScamDrawable drawable = new ScamDrawable(11, scam ? 0 : 1);
+            drawable.setColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
+            titleTextView.setRightDrawable2(drawable);
+            rightDrawable2ContentDescription = getString(R.string.ScamMessage);
+            rightDrawableIsScamOrVerified = true;
         } else if (verified) {
             verifiedBackground = getResources().getDrawable(R.drawable.verified_area).mutate();
             ThemeBind.drawableColorFilter(this, verifiedBackground, Theme.key_profile_verifiedBackground, resourcesProvider, PorterDuff.Mode.MULTIPLY);
@@ -1159,10 +1168,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             titleTextView.setRightDrawable2(verifiedDrawable);
             rightDrawableIsScamOrVerified = true;
             rightDrawable2ContentDescription = getString(R.string.AccDescrVerified);
-        } else if (titleTextView.getRightDrawable() instanceof ScamDrawable) {
-            titleTextView.setRightDrawable2(null);
+        } else {
+            titleTextView.setRightDrawable2(mutedTitleIcon);
             rightDrawableIsScamOrVerified = false;
-            rightDrawable2ContentDescription = null;
+            rightDrawable2ContentDescription = mutedTitleIcon != null ? getString(R.string.NotificationsMuted) : null;
         }
         if (premium || DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0) {
             if (titleTextView.getRightDrawable() instanceof AnimatedEmojiDrawable.WrapSizeDrawable &&
@@ -1180,11 +1189,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             }
             emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
             titleTextView.setRightDrawable(emojiStatusDrawable);
-            rightDrawableIsScamOrVerified = false;
-            rightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
-            if (isCentered()) {
-                titleTextView.setRightDrawable2(null);
-            }
+            rightDrawableContentDescription = getString(DialogObject.getEmojiStatusDocumentId(emojiStatus) != 0
+                    ? R.string.PremiumPreviewEmojiStatus : R.string.AccDescrPremium);
         } else {
             titleTextView.setRightDrawable(null);
             rightDrawableContentDescription = null;
@@ -1197,37 +1203,60 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private Drawable verifiedCheck;
 
     private Drawable apiBadgeDrawable;
+    private BadgeDTO profileBadge;
 
-    /**
-     * Hihigram: draws the badge confirmed by the badge service next to the chat title.
-     * The main slot carries the premium / emoji status icon and the secondary slot the
-     * scam / verified mark, so the badge takes whichever of them is still free.
-     */
+    /** Optional badges use only free slots; Telegram status, verification and mute win. */
     public void setApiBadge(Drawable badge) {
-        if (titleTextView == null) {
-            return;
-        }
-        if (apiBadgeDrawable != null) {
-            if (titleTextView.getRightDrawable() == apiBadgeDrawable) {
-                titleTextView.setRightDrawable(null);
-                rightDrawableContentDescription = null;
-            }
-            if (titleTextView.getRightDrawable2() == apiBadgeDrawable) {
-                titleTextView.setRightDrawable2(null);
-                rightDrawable2ContentDescription = null;
-            }
-        }
+        clearOptionalBadgeSlots();
         apiBadgeDrawable = badge;
-        if (badge != null) {
-            if (titleTextView.getRightDrawable() == null) {
-                titleTextView.setRightDrawable(badge);
-                rightDrawableContentDescription = getString(R.string.HihigramBadge);
-            } else if (titleTextView.getRightDrawable2() == null) {
-                titleTextView.setRightDrawable2(badge);
-                rightDrawable2ContentDescription = getString(R.string.HihigramBadge);
-            }
-        }
+        placeOptionalBadges();
         checkActionBar(false);
+    }
+
+    public void setProfileBadge(BadgeDTO badge) {
+        clearOptionalBadgeSlots();
+        profileBadge = badge != null && badge.documentId > 0 ? badge : null;
+        if (profileBadge != null) {
+            profileBadgeDrawable.set(profileBadge.documentId, false);
+            profileBadgeDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
+        } else {
+            profileBadgeDrawable.set((Drawable) null, false);
+        }
+        placeOptionalBadges();
+        checkActionBar(false);
+    }
+
+    private void clearOptionalBadgeSlots() {
+        if (titleTextView.getRightDrawable() == profileBadgeDrawable
+                || apiBadgeDrawable != null && titleTextView.getRightDrawable() == apiBadgeDrawable) {
+            titleTextView.setRightDrawable(null);
+            rightDrawableContentDescription = null;
+        }
+        if (titleTextView.getRightDrawable2() == profileBadgeDrawable
+                || apiBadgeDrawable != null && titleTextView.getRightDrawable2() == apiBadgeDrawable) {
+            titleTextView.setRightDrawable2(null);
+            rightDrawable2ContentDescription = null;
+        }
+    }
+
+    private void placeOptionalBadges() {
+        clearOptionalBadgeSlots();
+        if (apiBadgeDrawable != null) {
+            placeOptionalBadge(apiBadgeDrawable, getString(R.string.HihigramBadge));
+        }
+        if (profileBadge != null) {
+            placeOptionalBadge(profileBadgeDrawable, BadgesController.getBadgeContentDescription(profileBadge));
+        }
+    }
+
+    private void placeOptionalBadge(Drawable badge, String description) {
+        if (titleTextView.getRightDrawable() == null) {
+            titleTextView.setRightDrawable(badge);
+            rightDrawableContentDescription = description;
+        } else if (titleTextView.getRightDrawable2() == null) {
+            titleTextView.setRightDrawable2(badge);
+            rightDrawable2ContentDescription = description;
+        }
     }
 
 
@@ -1782,6 +1811,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (botVerificationDrawable != null) {
             botVerificationDrawable.attach();
         }
+        profileBadgeDrawable.attach();
     }
 
     @Override
@@ -1800,6 +1830,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (botVerificationDrawable != null) {
             botVerificationDrawable.detach();
         }
+        profileBadgeDrawable.detach();
     }
 
     @Override
@@ -1947,6 +1978,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         if (emojiStatusDrawable != null) {
             emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
+        }
+        if (profileBadgeDrawable != null) {
+            profileBadgeDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
         }
         if (verifiedBackground != null) {
             verifiedBackground.setColorFilter(verifiedBackgroundFilter());

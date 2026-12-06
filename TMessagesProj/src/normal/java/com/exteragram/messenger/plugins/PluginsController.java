@@ -43,6 +43,10 @@ public class PluginsController {
         return false;
     }
 
+    public static boolean openPluginSetting(String pluginId, String settingId, int account) {
+        return false;
+    }
+
     public static boolean isPlugin(MessageObject messageObject) {
         return false;
     }

@@ -29,6 +29,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.exteragram.messenger.getSectionRadiusDp
+import com.exteragram.messenger.plugins.PluginStrings
 import com.exteragram.messenger.plugins.catalog.CatalogPlugin
 import com.exteragram.messenger.utils.text.LocaleUtils
 import org.telegram.messenger.AndroidUtilities
@@ -86,7 +87,7 @@ class CatalogPluginCell(
         isSingleLine = true
         gravity = Gravity.CENTER
         setPadding(dp(6f), 0, dp(6f), 0)
-        text = LocaleController.getString(R.string.PluginCatalogNew)
+        text = PluginStrings.get(R.string.HihigramPluginCatalogNew)
         visibility = GONE
     }
     private val titleRow = TitleRow(context)
@@ -196,9 +197,9 @@ class CatalogPluginCell(
                 metadata.description?.take(MAX_DESCRIPTION_LENGTH)?.dropLastWhile { it.isHighSurrogate() }
                     ?: LocaleController.getString(R.string.PluginNoDescription)
             )
-            plugin.isFailed -> LocaleController.getString(R.string.PluginCatalogInfoFailed)
-            !detailsAvailable -> LocaleController.getString(R.string.PluginCatalogInfoUnavailable)
-            else -> LocaleController.getString(R.string.PluginCatalogInfoLoading)
+            plugin.isFailed -> PluginStrings.get(R.string.HihigramPluginCatalogInfoFailed)
+            !detailsAvailable -> PluginStrings.get(R.string.HihigramPluginCatalogInfoUnavailable)
+            else -> PluginStrings.get(R.string.HihigramPluginCatalogInfoLoading)
         }
         val categories = plugin.categories
         tagsView.setCategories(categories)

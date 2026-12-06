@@ -14,6 +14,7 @@
 
 package com.exteragram.messenger.plugins.analyzer
 
+import com.exteragram.messenger.plugins.PluginStrings
 import org.json.JSONObject
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.FileLog
@@ -23,16 +24,16 @@ import org.telegram.messenger.R
 class AnalysisCatalog private constructor(loadEntries: () -> Map<String, Entry>) {
 
     enum class Category(val iconRes: Int, val titleRes: Int) {
-        CODE(R.drawable.plugin_analysis_code, R.string.PluginAnalysisCategoryCode),
-        STEALTH(R.drawable.plugin_analysis_stealth, R.string.PluginAnalysisCategoryStealth),
-        ACCOUNT(R.drawable.plugin_analysis_account, R.string.PluginAnalysisCategoryAccount),
-        MESSAGES(R.drawable.plugin_analysis_messages, R.string.PluginAnalysisCategoryMessages),
-        NETWORK(R.drawable.plugin_analysis_network, R.string.PluginAnalysisCategoryNetwork),
-        FILES(R.drawable.plugin_analysis_files, R.string.PluginAnalysisCategoryFiles),
-        DEVICE(R.drawable.plugin_analysis_device, R.string.PluginAnalysisCategoryDevice),
-        APP(R.drawable.plugin_analysis_app, R.string.PluginAnalysisCategoryApp),
-        PACKAGES(R.drawable.plugin_analysis_packages, R.string.PluginAnalysisCategoryPackages),
-        OTHER(R.drawable.plugin_analysis_info, R.string.PluginAnalysisCategoryOther),
+        CODE(R.drawable.plugin_analysis_code, R.string.HihigramPluginCategoryCode),
+        STEALTH(R.drawable.plugin_analysis_stealth, R.string.HihigramPluginCategoryStealth),
+        ACCOUNT(R.drawable.plugin_analysis_account, R.string.HihigramPluginCategoryAccount),
+        MESSAGES(R.drawable.plugin_analysis_messages, R.string.HihigramPluginCategoryMessages),
+        NETWORK(R.drawable.plugin_analysis_network, R.string.HihigramPluginCategoryNetwork),
+        FILES(R.drawable.plugin_analysis_files, R.string.HihigramPluginCategoryFiles),
+        DEVICE(R.drawable.plugin_analysis_device, R.string.HihigramPluginCategoryDevice),
+        APP(R.drawable.plugin_analysis_app, R.string.HihigramPluginCategoryApp),
+        PACKAGES(R.drawable.plugin_analysis_packages, R.string.HihigramPluginCategoryPackages),
+        OTHER(R.drawable.plugin_analysis_info, R.string.HihigramPluginCategoryOther),
     }
 
     private class Entry(val category: Category, val texts: Map<String, Pair<String, String>>, val flows: Set<String>?)
@@ -94,13 +95,22 @@ class AnalysisCatalog private constructor(loadEntries: () -> Map<String, Entry>)
         return texts[language] ?: FALLBACK_LOCALES[language]?.let(texts::get) ?: texts["en"]
     }
 
-    fun category(statement: AnalyzerReport.Statement): Category = entries[statement.id]?.category ?: Category.OTHER
+    fun category(statement: AnalyzerReport.Statement): Category {
+        // The bounded local fallback uses explicit category IDs, not the optional native catalog.
+        if (statement.id.startsWith("local.")) {
+            return Category.entries.firstOrNull { it.name.equals(statement.id.split('.').getOrNull(1), ignoreCase = true) }
+                ?: Category.OTHER
+        }
+        return entries[statement.id]?.category ?: Category.OTHER
+    }
 
     fun icon(statement: AnalyzerReport.Statement): Int = ICONS[statement.id] ?: category(statement).iconRes
 
-    fun name(statement: AnalyzerReport.Statement): String = texts(statement)?.first ?: statement.title
+    fun name(statement: AnalyzerReport.Statement): String =
+        LocalPluginHeuristics.title(statement.id) ?: texts(statement)?.first ?: statement.title
 
-    fun description(statement: AnalyzerReport.Statement): String? = texts(statement)?.second
+    fun description(statement: AnalyzerReport.Statement): String? =
+        LocalPluginHeuristics.description(statement.id) ?: texts(statement)?.second
 
     fun isCombination(statement: AnalyzerReport.Statement): Boolean = entries[statement.id]?.flows != null
 
@@ -126,9 +136,9 @@ class AnalysisCatalog private constructor(loadEntries: () -> Map<String, Entry>)
         }.filter { it.isNotEmpty() }.distinct()
 
     fun notes(statement: AnalyzerReport.Statement): List<String> = listOfNotNull(
-        if ("tl.unresolved_request" in statement.rules) LocaleController.getString(R.string.PluginAnalysisUnresolvedRequests) else null,
+        if ("tl.unresolved_request" in statement.rules) PluginStrings.get(R.string.HihigramPluginAnalysisUnresolvedRequests) else null,
         if (statement.id == "java_hooks" && ("hooks.unresolved" in statement.rules || "hooks.external" in statement.rules)) {
-            LocaleController.getString(R.string.PluginAnalysisUnresolvedHooks)
+            PluginStrings.get(R.string.HihigramPluginAnalysisUnresolvedHooks)
         } else {
             null
         },
@@ -147,8 +157,8 @@ class AnalysisCatalog private constructor(loadEntries: () -> Map<String, Entry>)
             if (packages) {
                 Limit(
                     R.drawable.plugin_analysis_packages,
-                    LocaleController.getString(R.string.PluginAnalysisLimitPackages),
-                    LocaleController.getString(R.string.PluginAnalysisLimitPackagesInfo),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitPackages),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitPackagesInfo),
                 )
             } else {
                 null
@@ -156,8 +166,8 @@ class AnalysisCatalog private constructor(loadEntries: () -> Map<String, Entry>)
             if (native) {
                 Limit(
                     R.drawable.plugin_analysis_code,
-                    LocaleController.getString(R.string.PluginAnalysisLimitNative),
-                    LocaleController.getString(R.string.PluginAnalysisLimitNativeInfo),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitNative),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitNativeInfo),
                 )
             } else {
                 null
@@ -165,8 +175,8 @@ class AnalysisCatalog private constructor(loadEntries: () -> Map<String, Entry>)
             if (timedOut) {
                 Limit(
                     R.drawable.plugin_analysis_timer,
-                    LocaleController.getString(R.string.PluginAnalysisLimitTime),
-                    LocaleController.getString(R.string.PluginAnalysisLimitTimeInfo),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitTime),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitTimeInfo),
                 )
             } else {
                 null
@@ -174,8 +184,8 @@ class AnalysisCatalog private constructor(loadEntries: () -> Map<String, Entry>)
             if (incomplete) {
                 Limit(
                     R.drawable.plugin_analysis_question,
-                    LocaleController.getString(R.string.PluginAnalysisLimitIncomplete),
-                    LocaleController.getString(R.string.PluginAnalysisLimitIncompleteInfo),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitIncomplete),
+                    PluginStrings.get(R.string.HihigramPluginAnalysisLimitIncompleteInfo),
                 )
             } else {
                 null

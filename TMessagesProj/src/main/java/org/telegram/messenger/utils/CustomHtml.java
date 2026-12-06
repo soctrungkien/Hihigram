@@ -15,6 +15,7 @@ public class CustomHtml {
     private CustomHtml() { }
 
     public static String toHtml(Spanned text) {
+        text = (Spanned) AnimatedEmojiSpan.serializeHihigramEmoji(text);
         StringBuilder out = new StringBuilder();
         toHTML_0_wrapQuote(out, text, 0, text.length());
         return out.toString();

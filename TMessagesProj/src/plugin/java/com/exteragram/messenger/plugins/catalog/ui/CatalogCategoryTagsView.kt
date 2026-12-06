@@ -23,6 +23,7 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.drawable.Drawable
 import android.view.View
 import androidx.core.content.ContextCompat
+import com.exteragram.messenger.plugins.PluginStrings
 import com.exteragram.messenger.plugins.catalog.PluginCategory
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.AndroidUtilities.dp
@@ -54,7 +55,7 @@ class CatalogCategoryTagsView(
         tags = categories.map { category ->
             Tag(
                 category,
-                Text(LocaleController.getString(category.titleRes).uppercase(), 10f, AndroidUtilities.bold()),
+                Text(PluginStrings.get(category.titleRes).uppercase(), 10f, AndroidUtilities.bold()),
                 ContextCompat.getDrawable(context, category.iconRes)?.mutate(),
             )
         }

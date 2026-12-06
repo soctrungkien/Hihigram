@@ -108,6 +108,9 @@ public class LinkManager {
         if ("tg".equalsIgnoreCase(scheme))
             return handleTg(uri);
 
+        if (tw.nekomimi.nekogram.helpers.SettingsHelper.isSettingsScheme(scheme))
+            return handleAppSettings(uri);
+
         if ("ton".equalsIgnoreCase(scheme))
             return handleTon(uri);
         if ("tc".equalsIgnoreCase(scheme))
@@ -130,7 +133,7 @@ public class LinkManager {
             return false;
 
         if (isPrefix) {
-            uri = Uri.parse("https://t.me/" + prefixMatcher.group(1) + (TextUtils.isEmpty(uri.getPath()) ? "" : uri.getPath()) + (TextUtils.isEmpty(uri.getQuery()) ? "" : "?" + uri.getQuery()));
+            uri = Uri.parse("https://t.me/" + prefixMatcher.group(1) + (TextUtils.isEmpty(uri.getEncodedPath()) ? "" : uri.getEncodedPath()) + (TextUtils.isEmpty(uri.getEncodedQuery()) ? "" : "?" + uri.getEncodedQuery()));
         }
 
         String path = uri.getPath();
@@ -142,6 +145,9 @@ public class LinkManager {
 
         final String first = segments.get(0);
         final String second = segments.size() > 1 ? segments.get(1) : null;
+
+        if (tw.nekomimi.nekogram.helpers.SettingsHelper.isSettingsPath(first))
+            return handleAppSettings(uri);
 
         if ("sendgrams".equalsIgnoreCase(first))
             return handleSendGrams(uri);
@@ -175,7 +181,7 @@ public class LinkManager {
 
         if (uri.getAuthority() != null) return uri;
 
-        final String ssp = uri.getSchemeSpecificPart();
+        final String ssp = uri.getEncodedSchemeSpecificPart();
         if (ssp == null) return uri;
 
         return Uri.parse(scheme + "://" + ssp);
@@ -196,8 +202,19 @@ public class LinkManager {
         final String first = segments.get(0);
         final String second = segments.size() > 1 ? segments.get(1) : null;
 
+        if (tw.nekomimi.nekogram.helpers.SettingsHelper.isSettingsPath(first))
+            return handleAppSettings(uri);
+
         if ("sendgrams".equalsIgnoreCase(first))
             return handleSendGrams(uri);
+
+        if ("neko".equalsIgnoreCase(first)) {
+            Uri.Builder settingsUri = new Uri.Builder().scheme("https").authority("t.me").appendPath("nasettings");
+            for (int i = 1; i < segments.size(); i++) {
+                settingsUri.appendPath(segments.get(i));
+            }
+            return handleAppSettings(settingsUri.encodedQuery(uri.getEncodedQuery()).build());
+        }
 
         if ("newbot".equalsIgnoreCase(first))
             return handleNewBot(uri.getQueryParameter("manager"), uri.getQueryParameter("username"), uri.getQueryParameter("name"));
@@ -212,6 +229,13 @@ public class LinkManager {
             return handleOAuth(uri, uri.getQueryParameter("token"));
 
         if ("settings".equalsIgnoreCase(first)) {
+            if (tw.nekomimi.nekogram.helpers.SettingsHelper.isSettingsPath(second)) {
+                Uri.Builder settingsUri = new Uri.Builder().scheme("https").authority("t.me");
+                for (int i = 1; i < segments.size(); i++) {
+                    settingsUri.appendPath(segments.get(i));
+                }
+                return handleAppSettings(settingsUri.encodedQuery(uri.getEncodedQuery()).build());
+            }
             final String url = uri.toString();
             if (url.contains("?enablelogs") || url.contains("?sendlogs") || url.contains("?disablelogs")) {
                 return false;
@@ -314,6 +338,14 @@ public class LinkManager {
         final String domain = uri.getQueryParameter("domain");
         final String startapp = uri.getQueryParameter("startapp");
 
+        if (tw.nekomimi.nekogram.helpers.SettingsHelper.isSettingsPath(domain)) {
+            Uri.Builder settingsUri = new Uri.Builder().scheme("https").authority("t.me").appendPath(domain);
+            for (String segment : segments) {
+                settingsUri.appendPath(segment);
+            }
+            return handleAppSettings(settingsUri.encodedQuery(uri.getEncodedQuery()).build());
+        }
+
         if ("sendgrams".equalsIgnoreCase(domain))
             return handleSendGrams(uri);
 
@@ -321,6 +353,13 @@ public class LinkManager {
             return handleOAuth(uri, startapp);
 
         return false;
+    }
+
+    private boolean handleAppSettings(Uri uri) {
+        tw.nekomimi.nekogram.helpers.SettingsHelper.processDeepLink(activity, currentAccount, uri,
+                this::presentFragment,
+                () -> getBulletinFactory().createErrorBulletin(getString(R.string.UnknownNekoSettingsOption)).show());
+        return true;
     }
 
     // tg://settings/*

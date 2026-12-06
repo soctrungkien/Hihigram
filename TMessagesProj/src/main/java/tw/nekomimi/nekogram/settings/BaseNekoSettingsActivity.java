@@ -8,6 +8,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.view.View;
@@ -169,7 +170,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     options.setScrimViewBackground(listView.getClipBackground(view));
                 }
                 options.add(R.drawable.msg_link2, getString(R.string.CopyLink), () -> {
-                    AndroidUtilities.addToClipboard(String.format(Locale.getDefault(), "https://%s/nasettings/%s?r=%s", getMessagesController().linkPrefix, getKey(), rowMapReverse.get(position)));
+                    AndroidUtilities.addToClipboard(String.format(Locale.ROOT, "https://%s/nasettings/%s?r=%s", getMessagesController().linkPrefix, Uri.encode(getKey()), Uri.encode(rowMapReverse.get(position))));
                     BulletinFactory.of(BaseNekoSettingsActivity.this).createCopyLinkBulletin().show();
                 });
                 options.show();

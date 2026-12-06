@@ -7261,35 +7261,21 @@ public class MediaDataController extends BaseController {
     public static final int MAX_LINKS_COUNT = 250;
 
     public static void addAnimatedEmojiSpans(ArrayList<TLRPC.MessageEntity> entities, CharSequence messageText, Paint.FontMetricsInt fontMetricsInt) {
-        if (!(messageText instanceof Spannable) || entities == null) {
+        if (!(messageText instanceof Spannable)) {
             return;
         }
         Spannable spannable = (Spannable) messageText;
-        AnimatedEmojiSpan[] emojiSpans = spannable.getSpans(0, spannable.length(), AnimatedEmojiSpan.class);
-        for (int j = 0; j < emojiSpans.length; ++j) {
-            AnimatedEmojiSpan span = emojiSpans[j];
-            if (span != null) {
+        if (entities == null) {
+            MessageObject.replaceHihigramEmojiTags(spannable, null, fontMetricsInt);
+            return;
+        }
+        for (AnimatedEmojiSpan span : spannable.getSpans(0, spannable.length(), AnimatedEmojiSpan.class)) {
+            if (!(span instanceof AnimatedEmojiSpan.HihigramEmojiSpan) || ((AnimatedEmojiSpan.HihigramEmojiSpan) span).fromTag) {
                 spannable.removeSpan(span);
             }
         }
-        for (int i = 0; i < entities.size(); ++i) {
-            TLRPC.MessageEntity messageEntity = entities.get(i);
-            if (messageEntity instanceof TLRPC.TL_messageEntityCustomEmoji) {
-                TLRPC.TL_messageEntityCustomEmoji entity = (TLRPC.TL_messageEntityCustomEmoji) messageEntity;
-
-                int start = messageEntity.offset;
-                int end = messageEntity.offset + messageEntity.length;
-                if (start < end && end <= spannable.length()) {
-                    AnimatedEmojiSpan span;
-                    if (entity.document != null) {
-                        span = new AnimatedEmojiSpan(entity.document, fontMetricsInt);
-                    } else {
-                        span = new AnimatedEmojiSpan(entity.document_id, fontMetricsInt);
-                    }
-                    spannable.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                }
-            }
-        }
+        // Previews use the same native-first budget and literal code/link handling as messages.
+        MessageObject.replaceAnimatedEmoji(spannable, entities, fontMetricsInt);
     }
 
     public static ArrayList<TextStyleSpan.TextStyleRun> getTextStyleRuns(ArrayList<TLRPC.MessageEntity> entities, CharSequence text, int allowedFlags) {
@@ -7602,6 +7588,9 @@ public class MediaDataController extends BaseController {
         if (message == null || message[0] == null) {
             return null;
         }
+        // Tagged emoji are local rendering spans, not Telegram custom_emoji entities.
+        // Do this before markdown/entity offsets are calculated, always on a copy.
+        message[0] = AnimatedEmojiSpan.serializeHihigramEmoji(message[0]);
         ArrayList<TLRPC.MessageEntity> entities = null;
         int index;
         int start = -1;
@@ -7761,7 +7750,7 @@ public class MediaDataController extends BaseController {
                 }
                 for (int b = 0; b < animatedEmojiSpans.length; ++b) {
                     AnimatedEmojiSpan span = animatedEmojiSpans[b];
-                    if (span != null) {
+                    if (span != null && !(span instanceof AnimatedEmojiSpan.HihigramEmojiSpan)) {
                         try {
                             TLRPC.TL_messageEntityCustomEmoji entity = new TLRPC.TL_messageEntityCustomEmoji();
                             entity.offset = spannable.getSpanStart(span);

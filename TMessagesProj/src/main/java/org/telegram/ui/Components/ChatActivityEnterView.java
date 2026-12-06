@@ -759,13 +759,15 @@ public class ChatActivityEnterView extends FrameLayout implements
         final boolean notify;
         final int scheduleDate;
         final int scheduleRepeatPeriod;
+        final HihigramSendSnapshot snapshot;
 
-        private PendingCustomEmojiStickerSend(TLRPC.Document document, String emoticon, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+        private PendingCustomEmojiStickerSend(TLRPC.Document document, String emoticon, boolean notify, int scheduleDate, int scheduleRepeatPeriod, HihigramSendSnapshot snapshot) {
             this.document = document;
             this.emoticon = emoticon;
             this.notify = notify;
             this.scheduleDate = scheduleDate;
             this.scheduleRepeatPeriod = scheduleRepeatPeriod;
+            this.snapshot = snapshot;
         }
     }
 
@@ -3934,13 +3936,29 @@ public class ChatActivityEnterView extends FrameLayout implements
             count += parentFragment.messagePreviewParams.getForwardedMessagesCount();
         }
         if (messageEditText != null && !TextUtils.isEmpty(messageEditText.getText())) {
-            String textFinal = SendMessagesHelper.getTrimmedString(messageEditText.getText().toString());
-            final int limit = accountInstance.getMessagesController().getMaxMessageLength();
-            if (textFinal.length() != 0) {
-                count += (int) Math.ceil(textFinal.length() / (float) limit);
-            } else {
-                count++;
+            CharSequence text = messageEditText.getTextToUse();
+            int[] emojiOnly = new int[1];
+            Emoji.parseEmojis(text, emojiOnly);
+            boolean hasOnlyEmoji = emojiOnly[0] > 0 || MessageObject.getHihigramEmojiOnlyCount(text) > 0;
+            text = AnimatedEmojiSpan.serializeHihigramEmoji(text);
+            if (!hasOnlyEmoji) {
+                text = AndroidUtilities.getTrimmedString(text);
             }
+            final int limit = accountInstance.getMessagesController().getMaxMessageLength();
+            int textCount = 0;
+            if (shouldSendTextAsDocument(text)) {
+                textCount = 1;
+            } else {
+                for (int start = 0; start < text.length(); ) {
+                    int end = getSendingTextEnd(text, start, limit);
+                    CharSequence part = text.subSequence(start, end);
+                    if (hasOnlyEmoji || !TextUtils.isEmpty(AndroidUtilities.getTrimmedString(part))) {
+                        textCount++;
+                    }
+                    start = end;
+                }
+            }
+            count += Math.max(1, textCount);
         } else if (hasAudioToSend()) {
             count++;
         }
@@ -5523,8 +5541,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             message.from_id = MessagesController.getInstance(currentAccount).getPeer(UserConfig.getInstance(currentAccount).getClientUserId());
 
             CharSequence[] text = new CharSequence[]{ new SpannableStringBuilder(messageEditText == null ? "" : messageEditText.getTextToUse()) };
+            text[0] = AnimatedEmojiSpan.serializeHihigramEmoji(text[0]);
             MessageObject.addLinks(true, text[0]);
-            message.entities.addAll(MediaDataController.getInstance(currentAccount).getEntities(text, true));
+            ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(text, true);
+            if (entities != null) {
+                message.entities.addAll(entities);
+            }
             message.message = text[0].toString();
 
             if (replyingMessageObject != null && !replyingMessageObject.isTopicMainMessage) {
@@ -6698,9 +6720,17 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                         processChange = false;
                     }
                 }
+                if (TextUtils.indexOf(editable, "<hihigram-emoji>") >= 0
+                        || editable.getSpans(0, editable.length(), AnimatedEmojiSpan.HihigramEmojiSpan.class).length > 0) {
+                    MessageObject.replaceHihigramEmojiTags(editable, null, messageEditText.getPaint().getFontMetricsInt());
+                    for (AnimatedEmojiSpan.HihigramEmojiSpan span : editable.getSpans(0, editable.length(), AnimatedEmojiSpan.HihigramEmojiSpan.class)) {
+                        span.cacheType = AnimatedEmojiDrawable.getCacheTypeForEnterView();
+                    }
+                }
 
                 int beforeLimit;
-                codePointCount = Character.codePointCount(editable, 0, editable.length());
+                CharSequence wireText = AnimatedEmojiSpan.serializeHihigramEmoji(editable);
+                codePointCount = Character.codePointCount(wireText, 0, wireText.length());
                 boolean doneButtonEnabledLocal = true;
                 if (currentLimit > 0 && (beforeLimit = currentLimit - codePointCount) <= (isLiveComment ? 5 : 100)) {
                     if (beforeLimit < -9999) {
@@ -8496,7 +8526,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     private int hihigramSendContextGeneration;
 
     private boolean shouldPreviewRecordedMessage() {
-        return NekoConfig.confirmAVMessage.Bool() || NaConfig.INSTANCE.getConfirmVoice().Bool();
+        return NekoConfig.confirmAVMessage.Bool();
     }
 
     private boolean hasUsableHihigramRecordingPreview() {
@@ -8790,6 +8820,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             String value;
             if (span instanceof AnimatedEmojiSpan) {
                 value = "emoji:" + ((AnimatedEmojiSpan) span).getDocumentId();
+                if (span instanceof AnimatedEmojiSpan.HihigramEmojiSpan) {
+                    value += ":tag:" + ((AnimatedEmojiSpan.HihigramEmojiSpan) span).fromTag;
+                }
             } else if (span instanceof TextStyleSpan) {
                 value = "style:" + ((TextStyleSpan) span).getStyleFlags();
             } else if (span instanceof FormattedDateSpan) {
@@ -8897,6 +8930,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
 
         boolean isValid() {
+            return !sent && isCurrent();
+        }
+
+        // Enqueued sends may finish their UI transition only while the original draft is current.
+        boolean isCurrent() {
             return !waitingForRecordingPreview && isContextValid()
                     && audio == audioToSend && TextUtils.equals(audioPath, audioToSendPath) && video == videoToSendMessageObject
                     && (video == null || videoStart == video.startTime && videoEnd == video.endTime)
@@ -8905,7 +8943,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
 
         private boolean isContextValid() {
-            return !sent && isHihigramSendContextActive() && generation == hihigramSendContextGeneration
+            return isHihigramSendContextActive() && generation == hihigramSendContextGeneration
                     && currentAccount == account && UserConfig.selectedAccount == account
                     && owner > 0 && UserConfig.getInstance(account).isClientActivated()
                     && dialog_id == dialogId && parentFragment == fragment
@@ -8953,8 +8991,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             final boolean voice = audioToSend != null || videoToSendMessageObject != null || recordingAudioVideo;
             final String draft = messageEditText == null ? "" : messageEditText.getTextToUse().toString();
             final boolean command = draft.trim().startsWith("/");
-            final boolean needsConfirmation = voice ? NaConfig.INSTANCE.getConfirmVoice().Bool()
-                    : (!TextUtils.isEmpty(draft) || richDraftActive) && (NaConfig.INSTANCE.getConfirmSend().Bool()
+            // Audio/video use the upstream recording preview, not a second send prompt.
+            final boolean needsConfirmation = !voice && (!TextUtils.isEmpty(draft) || richDraftActive)
+                    && (NaConfig.INSTANCE.getConfirmSend().Bool()
                     || command && NaConfig.INSTANCE.getConfirmBotCommand().Bool());
             if (needsConfirmation) {
                 if (internalParams.hihigramSnapshot == null) {
@@ -9086,15 +9125,14 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 millisecondsRecorded = 0;
                 return;
             } else if (richDraftActive && richDraftMessage != null) {
-                internalParams.hihigramSnapshot.sent = true;
-                sendRichDraft(notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                sendRichDraft(notify, scheduleDate, scheduleRepeatPeriod, payStars, internalParams.hihigramSnapshot);
                 return;
             }
-            CharSequence message = messageEditText == null ? "" : messageEditText.getTextToUse();
+            final CharSequence message = new SpannableStringBuilder(messageEditText == null ? "" : messageEditText.getTextToUse());
             if (parentFragment != null) {
                 TLRPC.Chat chat = parentFragment.getCurrentChat();
                 if (chat != null && chat.slowmode_enabled && !ChatObject.hasAdminRights(chat)) {
-                    if (message.length() > accountInstance.getMessagesController().getMaxMessageLength()) {
+                    if (AnimatedEmojiSpan.serializeHihigramEmoji(message).length() > accountInstance.getMessagesController().getMaxMessageLength()) {
                         AlertsCreator.showSimpleAlert(parentFragment, getString("Slowmode", R.string.Slowmode), getString("SlowmodeSendErrorTooLong", R.string.SlowmodeSendErrorTooLong), resourcesProvider);
                         return;
                     } else if (forceShowSendButton && message.length() > 0) {
@@ -9110,30 +9148,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 if (delegate != null) {
                     delegate.beforeMessageSend(message, notify, scheduleDate, payStars);
                 }
-                if (processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars, internalParams)) {
-                    internalParams.hihigramSnapshot.sent = true;
-                    if (delegate.hasForwardingMessages() || (scheduleDate != 0 && !isInScheduleMode()) || isInScheduleMode()) {
-                        if (messageEditText != null) {
-                            messageEditText.setText("");
-                        }
-                        if (delegate != null) {
-                            delegate.onMessageSend(message, notify, scheduleDate, scheduleRepeatPeriod, payStars);
-                        }
-                    } else {
-                        messageTransitionIsRunning = false;
-                        AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
-                            moveToSendStateRunnable = null;
-                            hideTopView(true);
-                            if (messageEditText != null) {
-                                messageEditText.setText("");
-                            }
-                            if (delegate != null) {
-                                delegate.onMessageSend(message, notify, scheduleDate, scheduleRepeatPeriod, payStars);
-                            }
-                        }, 200);
-                    }
-                    lastTypingTimeSend = 0;
-                }
+                processSendingText(message, notify, scheduleDate, scheduleRepeatPeriod, payStars, internalParams);
             } else if (forceShowSendButton) {
                 internalParams.hihigramSnapshot.sent = true;
                 if (delegate != null) {
@@ -9194,7 +9209,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             AnimatedEmojiSpan[] animatedEmojis = ((Spanned) message).getSpans(0, message.length(), AnimatedEmojiSpan.class);
             if (animatedEmojis != null) {
                 for (int i = 0; i < animatedEmojis.length; ++i) {
-                    if (animatedEmojis[i] != null) {
+                    if (animatedEmojis[i] != null && !(animatedEmojis[i] instanceof AnimatedEmojiSpan.HihigramEmojiSpan)) {
                         TLRPC.Document emoji = animatedEmojis[i].document;
                         if (emoji == null) {
                             emoji = AnimatedEmojiDrawable.findDocument(currentAccount, animatedEmojis[i].getDocumentId());
@@ -9315,6 +9330,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         CharSequence[] message = new CharSequence[]{text};
         ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, true);
         text = message[0];
+        if (entities == null) {
+            entities = new ArrayList<>();
+        }
         for (int a = 0, N = entities.size(); a < N; a++) {
             TLRPC.MessageEntity entity = entities.get(a);
             if (entity.offset + entity.length > text.length()) {
@@ -9422,9 +9440,13 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             BotWebViewVibrationEffect.APP_ERROR.vibrate();
             return;
         }
-        ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities());
+        CharSequence unparsedText = AnimatedEmojiSpan.serializeHihigramEmoji(messageEditText == null ? "" : messageEditText.getText());
+        ArrayList<TLRPC.MessageEntity> entities = withMarkdown ? MediaDataController.getInstance(currentAccount).getEntities(message, supportsSendingNewEntities()) : new ArrayList<>();
+        if (!withMarkdown) {
+            message[0] = unparsedText;
+        }
         if (!TextUtils.equals(message[0], editingMessageObject.messageText) || entities != null && !entities.isEmpty() || !editingMessageObject.messageOwner.entities.isEmpty() || editingMessageObject.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage) {
-            editingMessageObject.editingMessage = withMarkdown ? message[0] : messageEditText.getText().toString();
+            editingMessageObject.editingMessage = message[0];
             editingMessageObject.editingMessageEntities = withMarkdown ? entities : new ArrayList<>();
             editingMessageObject.editingMessageSearchWebPage = messageWebPageSearch;
             if (parentFragment != null && parentFragment.getCurrentChat() != null && (editingMessageObject.type == MessageObject.TYPE_TEXT || editingMessageObject.type == MessageObject.TYPE_EMOJIS) && !ChatObject.canSendEmbed(parentFragment.getCurrentChat())) {
@@ -9500,7 +9522,103 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         setEditingMessageObject(null, null, false);
     }
 
+    private boolean shouldSendTextAsDocument(CharSequence text) {
+        return text.length() > 4096 && parentFragment != null && parentFragment.editingMessageObject == null
+                && delegate != null && !delegate.hasForwardingMessages();
+    }
+
+    // Share boundaries with paid-message counting, including expanded markers and hard splits.
+    private static int getSendingTextEnd(CharSequence text, int start, int maxLength) {
+        int hardEnd = Math.min(start + maxLength, text.length());
+        int end = hardEnd;
+        if (hardEnd < text.length()) {
+            int whitespaceIndex = -1;
+            int dotIndex = -1;
+            int tabIndex = -1;
+            int enterIndex = -1;
+            for (int i = hardEnd - 1, k = 0; i > start && k < 300; i--, k++) {
+                char c = text.charAt(i);
+                char previous = text.charAt(i - 1);
+                if (c == '\n' && previous == '\n') {
+                    tabIndex = i;
+                    break;
+                } else if (c == '\n') {
+                    enterIndex = i;
+                } else if (dotIndex < 0 && Character.isWhitespace(c) && previous == '.') {
+                    dotIndex = i;
+                } else if (whitespaceIndex < 0 && Character.isWhitespace(c)) {
+                    whitespaceIndex = i;
+                }
+            }
+            if (tabIndex > start) {
+                end = tabIndex;
+            } else if (enterIndex > start) {
+                end = enterIndex;
+            } else if (dotIndex > start) {
+                end = dotIndex;
+            } else if (whitespaceIndex > start) {
+                end = whitespaceIndex;
+            }
+        }
+        int safeEnd = MessageObject.getHihigramSafeTextEnd(text, end);
+        if (safeEnd <= start) {
+            safeEnd = MessageObject.getHihigramSafeTextEnd(text, hardEnd);
+        }
+        return safeEnd > start ? safeEnd : hardEnd;
+    }
+
+    private void onHihigramTextEnqueued(HihigramSendSnapshot snapshot, CharSequence message, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
+        if (!snapshot.isValid()) {
+            return;
+        }
+        snapshot.sent = true;
+        final Runnable finish = () -> {
+            if (!snapshot.isCurrent()) {
+                return;
+            }
+            sendButton.setEffect(effectId = 0);
+            if (parentFragment != null) {
+                parentFragment.editingMessageObject = null;
+                parentFragment.foundWebPage = null;
+                if (parentFragment.messagePreviewParams != null) {
+                    parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
+                }
+                setWebPage(null, delegate != null && delegate.getDisableLinkPreviewStatus() == 1);
+                parentFragment.fallbackFieldPanel();
+                MediaDataController.getInstance(snapshot.account).saveDraft(snapshot.dialogId, snapshot.draftThreadId,
+                        "", null, null, null, null, 0, false, true);
+            }
+            hideTopView(true);
+            if (messageEditText != null) {
+                messageEditText.setText("");
+            }
+            if (delegate != null) {
+                delegate.onMessageSend(message, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+            }
+            lastTypingTimeSend = 0;
+            updateSendButtonPaid();
+        };
+        if ((delegate != null && delegate.hasForwardingMessages()) || scheduleDate != 0 || isInScheduleMode()) {
+            finish.run();
+        } else {
+            messageTransitionIsRunning = false;
+            AndroidUtilities.runOnUIThread(moveToSendStateRunnable = () -> {
+                moveToSendStateRunnable = null;
+                finish.run();
+            }, 200);
+        }
+    }
+
     public boolean processSendingText(CharSequence text, boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, SendMessageInternalParams internalParams) {
+        if (internalParams.hihigramSnapshot == null) {
+            internalParams.hihigramSnapshot = new HihigramSendSnapshot();
+        }
+        final HihigramSendSnapshot snapshot = internalParams.hihigramSnapshot;
+        if (!snapshot.isValid()) {
+            return false;
+        }
+        final CharSequence draft = new SpannableStringBuilder(text);
+        final Runnable onEnqueued = () -> onHihigramTextEnqueued(snapshot, draft, notify, scheduleDate, scheduleRepeatPeriod, payStars);
         boolean withMarkdown = internalParams.withMarkdown == null ? !NaConfig.INSTANCE.getDisableMarkdown().Bool() : internalParams.withMarkdown;
         boolean withGame = internalParams.withGame;
         Boolean canUsePangu = internalParams.canUsePangu;
@@ -9510,93 +9628,77 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
         int[] emojiOnly = new int[1];
         Emoji.parseEmojis(text, emojiOnly);
-        boolean hasOnlyEmoji = emojiOnly[0] > 0;
+        boolean hasOnlyEmoji = emojiOnly[0] > 0 || MessageObject.getHihigramEmojiOnlyCount(text) > 0;
+        text = AnimatedEmojiSpan.serializeHihigramEmoji(text);
         if (!hasOnlyEmoji) {
             text = AndroidUtilities.getTrimmedString(text);
         }
         boolean supportsNewEntities = supportsSendingNewEntities();
         int maxLength = accountInstance.getMessagesController().getMaxMessageLength();
-        if (text.length() != 0 && text.length() > 4096 && parentFragment != null && parentFragment.editingMessageObject == null && !delegate.hasForwardingMessages()) {
+        if (shouldSendTextAsDocument(text)) {
             try {
-                File tempFile = new File(AndroidUtilities.getCacheDir(), "text.txt");
+                // A later send must not overwrite a file still being prepared or uploaded.
+                File tempFile = File.createTempFile("hihigram-text-", ".txt", AndroidUtilities.getCacheDir());
                 try (FileOutputStream fos = new FileOutputStream(tempFile)) {
                     fos.write(text.toString().getBytes("UTF-8"));
                 }
-                SendMessagesHelper.prepareSendingDocument(
+                ArrayList<String> paths = new ArrayList<>();
+                paths.add(tempFile.getAbsolutePath());
+                // Keep the approval and schedule when expanded markers take the document path.
+                SendMessagesHelper.prepareSendingDocuments(
                         accountInstance,
-                        tempFile.getAbsolutePath(),
-                        tempFile.getAbsolutePath(),
+                        paths,
+                        new ArrayList<>(paths),
+                        null,
                         null,
                         null,
                         "text/plain",
                         dialog_id,
                         replyingMessageObject,
                         getThreadMessage(),
-                        null,
-                        null,
+                        delegate != null ? delegate.getReplyToStory() : null,
+                        delegate != null ? delegate.getReplyQuote() : null,
                         null,
                         notify,
                         scheduleDate,
+                        scheduleRepeatPeriod,
                         null,
                         parentFragment != null ? parentFragment.getMessageChatSendParams() : null,
-                        false);
-                if (delegate != null) {
-                    delegate.onMessageSend(text, notify, scheduleDate, scheduleRepeatPeriod, payStars);
-                }
+                        effectId,
+                        false,
+                        payStars,
+                        getSendMonoForumPeerId(),
+                        getSendMessageSuggestionParams(),
+                        true,
+                        snapshot::isValid,
+                        onEnqueued);
                 return true;
             } catch (Exception e) {
                 FileLog.e(e);
-                // fallback to normal sending
+                // Keep the draft and approval: a failed single-document send must not
+                // silently turn into several paid messages under the same confirmation.
+                return false;
             }
         }
         if (text.length() != 0) {
             if (delegate != null && parentFragment != null && (scheduleDate != 0) == parentFragment.isInScheduleMode()) {
                 delegate.prepareMessageSending();
             }
+            final ArrayList<SendMessagesHelper.SendMessageParams> pendingMessages = new ArrayList<>();
             int end;
             int start = 0;
             do {
-                int whitespaceIndex = -1;
-                int dotIndex = -1;
-                int tabIndex = -1;
-                int enterIndex = -1;
-                if (text.length() > start + maxLength) {
-                    int i = start + maxLength - 1;
-                    int k = 0;
-                    while (i > start && k < 300) {
-                        char c = text.charAt(i);
-                        char c2 = i > 0 ? text.charAt(i - 1) : ' ';
-                        if (c == '\n' && c2 == '\n') {
-                            tabIndex = i;
-                            break;
-                        } else if (c == '\n') {
-                            enterIndex = i;
-                        } else if (dotIndex < 0 && Character.isWhitespace(c) && c2 == '.') {
-                            dotIndex = i;
-                        } else if (whitespaceIndex < 0 && Character.isWhitespace(c)) {
-                            whitespaceIndex = i;
-                        }
-                        i--;
-                        k++;
-                    }
-                }
-                end = Math.min(start + maxLength, text.length());
-                if (tabIndex > 0) {
-                    end = tabIndex;
-                } else if (enterIndex > 0) {
-                    end = enterIndex;
-                } else if (dotIndex > 0) {
-                    end = dotIndex;
-                } else if (whitespaceIndex > 0) {
-                    end = whitespaceIndex;
-                }
-
+                end = getSendingTextEnd(text, start, maxLength);
                 CharSequence part = text.subSequence(start, end);
                 if (!hasOnlyEmoji) {
                     part = AndroidUtilities.getTrimmedString(part);
                 }
+                if (TextUtils.isEmpty(part)) {
+                    start = end;
+                    continue;
+                }
                 CharSequence[] message = new CharSequence[]{ part };
-                ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, supportsNewEntities);
+                ArrayList<TLRPC.MessageEntity> entities = withMarkdown ? MediaDataController.getInstance(currentAccount).getEntities(message, supportsNewEntities) : new ArrayList<>();
                 MessageObject.SendAnimationData sendAnimationData = null;
 
                 if (!delegate.hasForwardingMessages()) {
@@ -9616,8 +9718,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     sendAnimationData.fromPreview = System.currentTimeMillis() - sentFromPreview < 200;
                 }
                 if (!withMarkdown) {
-                    message[0] = text.toString();
-                    entities = new ArrayList<>();
+                    message[0] = part.toString();
                 }
 
                 boolean updateStickersOrder = false;
@@ -9631,11 +9732,12 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 params.canSendGames = withGame;
                 params.canUsePangu = canUsePangu;
                 params.sendMessageChatArguments = parentFragment != null ? parentFragment.getMessageChatSendParams() : null;
-                params.effect_id = effectId;
+                params.effect_id = pendingMessages.isEmpty() ? snapshot.effect : 0;
                 params.payStars = payStars;
                 params.monoForumPeer = getSendMonoForumPeerId();
                 params.suggestionParams = getSendMessageSuggestionParams();
-                sendButton.setEffect(effectId = 0);
+                params.keepDraft = true;
+                params.sendContextIsValid = snapshot::isValid;
                 applyStoryToSendMessageParams(params);
                 params.invert_media = parentFragment != null && parentFragment.messagePreviewParams != null && parentFragment.messagePreviewParams.webpageTop;
                 if (parentFragment != null && parentFragment.getCurrentChat() != null && !ChatObject.canSendEmbed(parentFragment.getCurrentChat())) {
@@ -9650,18 +9752,32 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     params.mediaWebPage.force_large_media = parentFragment != null && parentFragment.messagePreviewParams != null && !parentFragment.messagePreviewParams.webpageSmall;
                     params.mediaWebPage.force_small_media = parentFragment != null && parentFragment.messagePreviewParams != null && parentFragment.messagePreviewParams.webpageSmall;
                 }
-                if (parentFragment != null) {
-                    parentFragment.editingMessageObject = null;
-                    parentFragment.foundWebPage = null;
-                    if (parentFragment.messagePreviewParams != null) {
-                        parentFragment.messagePreviewParams.updateLink(currentAccount, null, "", null, null, null);
-                    }
-                    setWebPage(null, delegate.getDisableLinkPreviewStatus() == 1);
-                    parentFragment.fallbackFieldPanel();
-                }
-                SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                start = end + 1;
+                pendingMessages.add(params);
+                start = end;
             } while (end != text.length());
+            if (pendingMessages.isEmpty()) {
+                return false;
+            }
+            // Do not let an enqueued first chunk invalidate payment continuations for later ones.
+            // Advance only after enqueue, and clear the unchanged draft after the final chunk.
+            final Runnable sendNext = new Runnable() {
+                int index;
+
+                @Override
+                public void run() {
+                    if (!snapshot.isValid()) {
+                        return;
+                    }
+                    if (index == pendingMessages.size()) {
+                        onEnqueued.run();
+                        return;
+                    }
+                    SendMessagesHelper.SendMessageParams params = pendingMessages.get(index++);
+                    params.onEnqueued = () -> AndroidUtilities.runOnUIThread(this, 1);
+                    SendMessagesHelper.getInstance(snapshot.account).sendMessage(params);
+                }
+            };
+            sendNext.run();
             return true;
         }
         return false;
@@ -12330,6 +12446,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             }
         }
         QuoteSpan.mergeQuotes(stringBuilder, entities);
+        MessageObject.replaceHihigramEmojiTags(stringBuilder, entities, fontMetricsInt);
         result = Emoji.replaceEmoji(new SpannableStringBuilder(stringBuilder), fontMetricsInt, false, null);
         if (entities != null) {
             try {
@@ -12575,6 +12692,12 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             return;
         }
         ignoreTextChange = ignoreChange;
+        if (text != null && TextUtils.indexOf(text, "<hihigram-emoji>") >= 0) {
+            text = MessageObject.replaceHihigramEmojiTags(new SpannableStringBuilder(text), null, messageEditText.getPaint().getFontMetricsInt());
+            for (AnimatedEmojiSpan.HihigramEmojiSpan span : ((Spanned) text).getSpans(0, text.length(), AnimatedEmojiSpan.HihigramEmojiSpan.class)) {
+                span.cacheType = AnimatedEmojiDrawable.getCacheTypeForEnterView();
+            }
+        }
         messageEditText.setText(text);
         messageEditText.invalidateQuotes(true);
         messageEditText.setSelection(messageEditText.getText().length());
@@ -12735,10 +12858,10 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
 
     public CharSequence getDraftMessage() {
         if (editingMessageObject != null) {
-            return TextUtils.isEmpty(draftMessage) ? null : draftMessage;
+            return TextUtils.isEmpty(draftMessage) ? null : AnimatedEmojiSpan.serializeHihigramEmoji(draftMessage);
         }
         if (messageEditText != null && hasText()) {
-            return messageEditText.getText();
+            return AnimatedEmojiSpan.serializeHihigramEmoji(messageEditText.getText());
         }
         return null;
     }
@@ -12874,6 +12997,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             }
             final SpannableStringBuilder spanned = new SpannableStringBuilder(message[0]);
             MessageObject.addEntitiesToText(spanned, entities, false, false, false, false);
+            MessageObject.replaceHihigramEmojiTags(spanned, entities, messageEditText.getPaint().getFontMetricsInt());
             return spanned;
         } catch (Exception e) {
             FileLog.e(e);
@@ -12988,8 +13112,21 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         parentFragment.presentFragment(editor);
     }
 
-    private void sendRichDraft(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars) {
-        final TL_iv.RichMessage rich = richDraftMessage;
+    private void sendRichDraft(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, HihigramSendSnapshot snapshot) {
+        if (richDraftMessage == null || !snapshot.isValid() || snapshot.richBytes == null) {
+            return;
+        }
+        // Preparation clears parent pointers; never let that mutate the live rich draft.
+        final TL_iv.RichMessage rich;
+        SerializedData data = new SerializedData(snapshot.richBytes);
+        try {
+            rich = TL_iv.RichMessage.TLdeserialize(data, data.readInt32(true), true);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return;
+        } finally {
+            data.cleanup();
+        }
         if (rich == null) {
             return;
         }
@@ -12999,7 +13136,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             rich.photos,
             rich.documents,
             null,
-            false,
+            rich.rtl,
             dialog_id,
             replyingMessageObject,
             getThreadMessage(),
@@ -13010,15 +13147,25 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             parentFragment != null ? parentFragment.getMessageChatSendParams() : null,
             effectId,
             getSendMonoForumPeerId(),
-            payStars
+            payStars,
+            true,
+            snapshot::isValid,
+            () -> {
+                if (!snapshot.isValid()) {
+                    return;
+                }
+                snapshot.sent = true;
+                sendButton.setEffect(effectId = 0);
+                if (messageEditText != null) {
+                    messageEditText.setText("");
+                }
+                clearRichDraft();
+                if (delegate != null) {
+                    delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+                }
+                checkSendButton(true);
+            }
         );
-        sendButton.setEffect(effectId = 0);
-        messageEditText.setText("");
-        clearRichDraft();
-        if (delegate != null) {
-            delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, payStars);
-        }
-        checkSendButton(true);
     }
 
     // RichEditor sent a message itself: let the chat hide the reply panel, as after any other send.
@@ -14175,7 +14322,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     return false;
                 }
                 if (NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_HIHIGRAM_TAG) {
-                    ChatActivityEnterView.this.insertHihigramEmojiTag(documentId);
+                    ChatActivityEnterView.this.insertHihigramEmojiTag(documentId, document, emoticon, isRecent);
                     return true;
                 }
                 if (!stickersEnabled) {
@@ -14895,25 +15042,28 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         return "image/webp".equals(mimeType) || "video/webm".equals(mimeType);
     }
 
-    /**
-     * Hihigram: insert a plain-text marker for a locked custom emoji. The receiver's
-     * MessageObject renderer turns it back into an inline custom emoji. No real
-     * MessageEntity is created, so the text is sent exactly as typed.
-     */
-    private void insertHihigramEmojiTag(long documentId) {
+    /** Insert like a native custom emoji; only a serialized copy contains the wire marker. */
+    private void insertHihigramEmojiTag(long documentId, TLRPC.Document document, String emoticon, boolean isRecent) {
         final EditTextBoldCursor editText = mOverrideEditTextView != null ? mOverrideEditTextView : messageEditText;
-        if (editText == null) {
+        final long id = document != null ? document.id : documentId;
+        if (editText == null || id <= 0) {
             return;
         }
-        final String tag = "<hihigram-emoji>" + documentId + "</hihigram-emoji>";
-        int i = editText.getSelectionEnd();
-        if (i < 0) {
-            i = 0;
+        int i = Math.max(0, editText.getSelectionEnd());
+        String fallback = TextUtils.isEmpty(emoticon) ? MessageObject.findAnimatedEmojiEmoticon(document) : emoticon;
+        if (TextUtils.isEmpty(fallback)) {
+            fallback = "\uD83D\uDE00";
         }
+        SpannableString emoji = new SpannableString(fallback);
+        AnimatedEmojiSpan.HihigramEmojiSpan span = new AnimatedEmojiSpan.HihigramEmojiSpan(id, 1.2f, editText.getPaint().getFontMetricsInt(), false);
+        span.document = document;
+        span.fromEmojiKeyboard = !isRecent;
+        span.cacheType = AnimatedEmojiDrawable.getCacheTypeForEnterView();
+        emoji.setSpan(span, 0, emoji.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         try {
             innerTextChange = 2;
-            editText.setText(editText.getText().insert(i, tag));
-            editText.setSelection(i + tag.length());
+            editText.setText(editText.getText().insert(i, emoji));
+            editText.setSelection(i + emoji.length());
         } catch (Exception e) {
             FileLog.e(e);
         } finally {
@@ -14922,7 +15072,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     private boolean sendCustomEmojiAsUploadedSticker(TLRPC.Document customEmojiDocument, String emoticon, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
-        if (isLiveComment) {
+        return sendCustomEmojiAsUploadedSticker(customEmojiDocument, emoticon, notify, scheduleDate, scheduleRepeatPeriod, new HihigramSendSnapshot());
+    }
+
+    private boolean sendCustomEmojiAsUploadedSticker(TLRPC.Document customEmojiDocument, String emoticon, boolean notify, int scheduleDate, int scheduleRepeatPeriod, HihigramSendSnapshot snapshot) {
+        if (isLiveComment || !snapshot.isValid()) {
             return false;
         }
         if (replyingQuote != null && parentFragment != null && replyingQuote.outdated) {
@@ -14939,7 +15093,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
 
         if (isInScheduleMode() && scheduleDate == 0) {
-            AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (n, s, r) -> sendCustomEmojiAsUploadedSticker(customEmojiDocument, emoticon, n, s, r), resourcesProvider);
+            AlertsCreator.createScheduleDatePickerDialog(parentActivity, snapshot.dialogId, (n, s, r) -> sendCustomEmojiAsUploadedSticker(customEmojiDocument, emoticon, n, s, r, snapshot), resourcesProvider);
             return true;
         }
         if (slowModeTimer > 0 && !isInScheduleMode()) {
@@ -14967,7 +15121,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 pendingSends = new ArrayList<>();
                 pendingCustomEmojiStickerSends.put(fileName, pendingSends);
             }
-            pendingSends.add(new PendingCustomEmojiStickerSend(customEmojiDocument, emoticon, notify, scheduleDate, scheduleRepeatPeriod));
+            pendingSends.add(new PendingCustomEmojiStickerSend(customEmojiDocument, emoticon, notify, scheduleDate, scheduleRepeatPeriod, snapshot));
             if (shouldLoadFile) {
                 FileLoader.getInstance(currentAccount).loadFile(customEmojiDocument, null, FileLoader.PRIORITY_NORMAL, 1);
             }
@@ -14976,8 +15130,14 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
 
         final File fileFinal = file;
         final String uploadMimeFinal = sourceMime;
-        AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
+        AlertsCreator.ensurePaidMessageConfirmation(snapshot.account, snapshot.dialogId, 1, stars -> {
+            if (!snapshot.isValid()) {
+                return;
+            }
             Runnable runnable = () -> {
+                if (!snapshot.isValid()) {
+                    return;
+                }
                 if (delegate != null) {
                     delegate.beforeMessageSend(null, notify, scheduleDate, stars);
                 }
@@ -15056,11 +15216,18 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 sendMessageParams.payStars = stars;
                 sendMessageParams.monoForumPeer = getSendMonoForumPeerId();
                 sendMessageParams.suggestionParams = getSendMessageSuggestionParams();
-                SendMessagesHelper.getInstance(currentAccount).sendMessage(sendMessageParams);
-
-                if (delegate != null) {
-                    delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, stars);
-                }
+                sendMessageParams.keepDraft = true;
+                sendMessageParams.sendContextIsValid = snapshot::isValid;
+                sendMessageParams.onEnqueued = () -> {
+                    if (!snapshot.isValid()) {
+                        return;
+                    }
+                    snapshot.sent = true;
+                    if (delegate != null) {
+                        delegate.onMessageSend(null, notify, scheduleDate, scheduleRepeatPeriod, stars);
+                    }
+                };
+                SendMessagesHelper.getInstance(snapshot.account).sendMessage(sendMessageParams);
             };
             if (!showConfirmAlert(runnable)) {
                 runnable.run();
@@ -15874,7 +16041,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             if (pendingSends != null && id == NotificationCenter.fileLoaded) {
                 for (int i = 0; i < pendingSends.size(); i++) {
                     PendingCustomEmojiStickerSend pendingSend = pendingSends.get(i);
-                    sendCustomEmojiAsUploadedSticker(pendingSend.document, pendingSend.emoticon, pendingSend.notify, pendingSend.scheduleDate, pendingSend.scheduleRepeatPeriod);
+                    sendCustomEmojiAsUploadedSticker(pendingSend.document, pendingSend.emoticon, pendingSend.notify, pendingSend.scheduleDate, pendingSend.scheduleRepeatPeriod, pendingSend.snapshot);
                 }
             }
             return;

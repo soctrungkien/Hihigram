@@ -2,20 +2,21 @@ package com.exteragram.messenger.badges;
 
 import com.exteragram.messenger.api.dto.BadgeDTO;
 
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import tw.nekomimi.nekogram.helpers.remote.TrustedPluginsRemoteHelper;
 
-import java.util.Collections;
-import java.util.Set;
+import java.util.Objects;
 
 public final class BadgesController {
     public static final BadgesController INSTANCE = new BadgesController();
     private final TrustedPluginsRemoteHelper trustedPluginsRemoteHelper = TrustedPluginsRemoteHelper.getInstance();
 
-    private static final Set<Long> TRUSTED_PLUGINS_DEFAULT = Collections.singleton(4422962060L);
+    private final ExteraProfileBadgeSource profileBadges = new ExteraProfileBadgeSource();
 
     /* Badge document ids kept from upstream exteraGram for compatibility. */
     public static final BadgeDTO DEV_BADGE = new BadgeDTO(5359407509327085568L, null);
@@ -26,14 +27,51 @@ public final class BadgesController {
     }
 
     public void init() {
-        trustedPluginsRemoteHelper.preload();
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (UserConfig.getInstance(account).isClientActivated()) {
+                trustedPluginsRemoteHelper.preload(account);
+                profile(UserConfig.getInstance(account).getCurrentUser());
+            }
+        }
     }
 
-    /**
-     * Static form used by the ported plugin catalog. The badge service itself
-     * is not ported, so this always returns {@code null}.
-     */
+    /** Existing entry point; profile integrations should pass their own account below. */
     public static BadgeDTO getBadge(TLObject obj) {
+        return getBadge(obj, UserConfig.selectedAccount);
+    }
+
+    public static BadgeDTO getBadge(TLObject obj, int account) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT
+                || !UserConfig.getInstance(account).isClientActivated()
+                || !ApiBadgeController.INSTANCE.isEnabled()) {
+            return null;
+        }
+        if (obj instanceof TLRPC.Chat && INSTANCE.recognizedPluginSource(((TLRPC.Chat) obj).id, account) != null) {
+            return TRUSTED_BADGE;
+        }
+        ExteraProfileBadgeSource.Profile profile = INSTANCE.profile(obj);
+        return profile != null ? profile.badge : null;
+    }
+
+    public static String getBadgeContentDescription(BadgeDTO badge) {
+        return LocaleController.getString(badge == TRUSTED_BADGE
+                ? R.string.HihigramPluginPublisherBadge : R.string.HihigramExteraBadge);
+    }
+
+    /** Publisher identity/listing only. It never authenticates or approves plugin bytes. */
+    public String recognizedPluginSource(long channelId, int account) {
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT
+                || !UserConfig.getInstance(account).isClientActivated()) return null;
+        return trustedPluginsRemoteHelper.recognition(channelId, account);
+    }
+
+    private ExteraProfileBadgeSource.Profile profile(TLObject obj) {
+        if (obj instanceof TLRPC.User) {
+            return profileBadges.get(((TLRPC.User) obj).id, true);
+        }
+        if (obj instanceof TLRPC.Chat) {
+            return profileBadges.get(((TLRPC.Chat) obj).id, false);
+        }
         return null;
     }
 
@@ -42,67 +80,102 @@ public final class BadgesController {
     }
 
     public static boolean isTrusted(long dialogId) {
-        return INSTANCE.trustedPluginsRemoteHelper.isTrusted(dialogId, TRUSTED_PLUGINS_DEFAULT);
+        return INSTANCE.recognizedPluginSource(dialogId, UserConfig.selectedAccount) != null;
     }
 
-    /** Stub: supporter state is not tracked in this port. */
     public boolean isSupporter(long id) {
-        return false;
+        return isSupporter(profileBadges.get(id, true));
     }
 
-    /** Stub: supporter numbers are not tracked in this port. */
+    private static boolean isSupporter(ExteraProfileBadgeSource.Profile profile) {
+        return profile != null && ("SUPPORTER".equals(profile.status) || "DEVELOPER".equals(profile.status));
+    }
+
     public Integer getNumber(long id) {
-        return null;
+        ExteraProfileBadgeSource.Profile profile = profileBadges.get(id, true);
+        return isSupporter(profile) ? profile.number : null;
     }
 
     public static Integer getNumber(TLObject peer) {
-        return null;
+        ExteraProfileBadgeSource.Profile profile = INSTANCE.profile(peer);
+        return isSupporter(profile) ? profile.number : null;
     }
 
     public static String formatNumber(int number) {
         return "#" + number;
     }
 
-    /** Stub: developer state is not tracked in this port. */
     public boolean isDeveloper() {
-        return false;
+        return isDeveloper(UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId());
     }
 
     public boolean isDeveloper(long id) {
-        return false;
+        ExteraProfileBadgeSource.Profile profile = profileBadges.get(id, true);
+        return profile != null && "DEVELOPER".equals(profile.status);
     }
 
-    /** Stub: badge ownership is not tracked in this port. */
     public boolean hasBadge() {
-        return false;
+        return getBadge() != null;
     }
 
     public boolean hasBadge(TLObject obj) {
-        return false;
+        return getBadge(obj) != null;
     }
 
-    /** Stub: badge changes are not supported in this port. */
+    /** Read-only ownership from upstream. Badge editing/bot requests are not implemented here. */
     public boolean canChangeBadge(long id) {
-        return false;
+        ExteraProfileBadgeSource.Profile profile = profileBadges.get(id, true);
+        return profile != null && profile.canChange;
     }
 
     public boolean canChangeBadge(TLRPC.User user) {
-        return false;
+        return user != null && canChangeBadge(user.id);
     }
 
     public BadgeDTO getDefaultBadge(TLObject peer) {
-        return null;
+        if (!(peer instanceof TLRPC.User) && !(peer instanceof TLRPC.Chat)
+                || !ApiBadgeController.INSTANCE.isEnabled()) return null;
+        return defaultBadge(profile(peer));
+    }
+
+    private static BadgeDTO defaultBadge(ExteraProfileBadgeSource.Profile profile) {
+        // Upstream comparison baseline, not a status grant or a synthesized display badge.
+        // getBadge still returns only the API badge (or recognized publisher provenance).
+        return profile != null && "DEVELOPER".equals(profile.status) ? DEV_BADGE : SUPPORTER_BADGE;
     }
 
     public long getCustomBadgeId(TLObject peer) {
-        return 0L;
+        return getCustomBadgeId(peer, UserConfig.selectedAccount);
+    }
+
+    public long getCustomBadgeId(TLObject peer, int account) {
+        BadgeDTO badge = getBadge(peer, account);
+        if (badge == null) return 0L;
+        BadgeDTO defaultBadge = getDefaultBadge(peer);
+        return defaultBadge != null && badge.documentId != defaultBadge.documentId ? badge.documentId : 0L;
     }
 
     public boolean shouldUseSecondaryBadgeSlot(TLRPC.User user, BadgeDTO badge) {
-        return false;
+        if (badge == null || user == null || !ApiBadgeController.INSTANCE.isEnabled()) return false;
+        ExteraProfileBadgeSource.Profile profile = profile(user);
+        if (profile == null || !profile.canChange || !sameBadge(badge, profile.badge)) {
+            return false;
+        }
+        // Upstream: change eligibility AND (custom badge OR developer). Do not infer
+        // supporter status or editing ownership from an arbitrary supplied document ID.
+        return "DEVELOPER".equals(profile.status) || !sameBadge(badge, defaultBadge(profile));
+    }
+
+    private static boolean sameBadge(BadgeDTO first, BadgeDTO second) {
+        return first != null && second != null && first.documentId == second.documentId && Objects.equals(first.text, second.text);
     }
 
     public BadgeDTO getSecondaryBadge(TLRPC.User user) {
-        return null;
+        return getSecondaryBadge(user, UserConfig.selectedAccount);
+    }
+
+    public BadgeDTO getSecondaryBadge(TLRPC.User user, int account) {
+        BadgeDTO badge = getBadge(user, account);
+        return shouldUseSecondaryBadgeSlot(user, badge) ? badge : null;
     }
 }

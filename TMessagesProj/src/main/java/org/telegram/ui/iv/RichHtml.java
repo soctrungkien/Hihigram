@@ -419,6 +419,7 @@ public class RichHtml {
     }
 
     private static void appendInline(StringBuilder out, CharSequence cs) {
+        cs = AnimatedEmojiSpan.serializeHihigramEmoji(cs);
         if (cs == null || cs.length() == 0) return;
         if (!(cs instanceof Spanned)) {
             escape(out, cs, 0, cs.length());

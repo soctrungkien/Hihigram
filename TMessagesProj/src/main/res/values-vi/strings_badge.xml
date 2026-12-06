@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="ApiBadge">Hiện huy hiệu Hihigram</string>
-    <string name="ApiBadgeDesc">Hiện huy hiệu cạnh tên người dùng khi dịch vụ huy hiệu xác nhận.</string>
+    <string name="ApiBadge">Hiện huy hiệu Hihigram và exteraGram</string>
+    <string name="ApiBadgeDesc">Tra cứu ID số của tài khoản đang hiển thị qua dịch vụ huy hiệu Hihigram và exteraGram. Hiện huy hiệu khi có; huy hiệu tài khoản hoặc nhà phát hành plugin được ghi nhận không chứng minh plugin an toàn.</string>
     <string name="HihigramBadge">Huy hiệu Hihigram</string>
+    <string name="HihigramExteraBadge">Huy hiệu hồ sơ exteraGram</string>
+    <string name="HihigramPluginPublisherBadge">Nhà phát hành plugin được ghi nhận, không phải kết luận plugin an toàn</string>
 </resources>

@@ -17,6 +17,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 
 import tw.nekomimi.nekogram.helpers.MessageHelper;
+import xyz.nextalone.nagram.helper.HihigramEmojiStatusHelper;
 import xyz.nextalone.nagram.helper.LocalPeerColorHelper;
 import xyz.nextalone.nagram.helper.LocalPremiumStatusHelper;
 import java.util.Locale;
@@ -191,7 +192,23 @@ public class UserObject {
         if (server != null && server != 0) {
             return server;
         }
-        return LocalPremiumStatusHelper.getDocumentId(user);
+        Long local = LocalPremiumStatusHelper.getDocumentId(user);
+        if (local != null && local > 0) {
+            return local;
+        }
+        return HihigramEmojiStatusHelper.getDocumentId(user);
+    }
+
+    /** Display-only status: real Telegram status wins over local/shared fallback data. */
+    public static TLRPC.EmojiStatus getEmojiStatusForDisplay(TLRPC.User user) {
+        if (user == null) return null;
+        Long serverDocument = getEmojiStatusDocumentId(user.emoji_status);
+        if (serverDocument != null && serverDocument > 0) return user.emoji_status;
+        Long document = getEmojiStatusDocumentId(user);
+        if (document == null || document <= 0) return null;
+        TLRPC.TL_emojiStatus displayed = new TLRPC.TL_emojiStatus();
+        displayed.document_id = document;
+        return displayed;
     }
 
     public static Long getEmojiStatusDocumentId(TLRPC.EmojiStatus emojiStatus) {

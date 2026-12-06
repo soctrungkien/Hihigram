@@ -36,8 +36,8 @@ public abstract class RemoteUtils {
     private static final long CONFIG_REFRESH_INTERVAL = 10 * 60 * 1000L;
     // Our own fork channel (the same one the app updates ship from; see
     // tw.nekomimi.nekogram.helpers.remote.BaseRemoteHelper.CHANNEL_METADATA_ID/NAME).
-    private static final long SDK_CHANNEL_ID = -3499386246L;
-    private static final String SDK_CHANNEL_USERNAME = "nagram_fork_remote_metadata";
+    private static final long SDK_CHANNEL_ID = -5824701028L;
+    private static final String SDK_CHANNEL_USERNAME = "hihigramupdate";
     private static final Object messagesRequestLock = new Object();
     private static ArrayList<Utilities.Callback2<messages_Messages, TL_error>> pendingMessagesCallbacks;
     public static SharedPreferences sharedPreferences;

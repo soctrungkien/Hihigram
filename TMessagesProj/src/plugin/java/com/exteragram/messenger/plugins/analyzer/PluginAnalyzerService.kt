@@ -199,7 +199,26 @@ class PluginAnalyzerService : Service() {
         if (useCache) {
             cache.get(buildId, sha256, name)?.let { return it }
         }
-        val data = File(path).readBytes()
+        val source = File(path)
+        if (!source.isFile || source.length() > MAX_FILE_BYTES) {
+            throw IllegalStateException("plugin file is unavailable or exceeds the analysis limit")
+        }
+        // Bound the stream as well: a file can grow after its length was checked.
+        val data = source.inputStream().use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > MAX_FILE_BYTES) {
+                    throw IllegalStateException("plugin file exceeds the analysis limit")
+                }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
         if (data.sha256Hex() != sha256) {
             throw IllegalStateException("plugin file changed during analysis")
         }
@@ -246,5 +265,6 @@ class PluginAnalyzerService : Service() {
         const val STATUS_ERROR = 2
 
         private const val LIBRARY = "extera_analyzer"
+        private const val MAX_FILE_BYTES = 64L * 1024 * 1024
     }
 }

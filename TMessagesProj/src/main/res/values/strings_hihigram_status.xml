@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramEmojiStatus">Hihigram emoji status</string>
+    <string name="HihigramEmojiStatusAbout">Share your local emoji status through the Hihigram badge service when Local Premium is on and this account has no real Telegram Premium. Turning this off stops publishing, but cannot delete a status already saved by the service. Other users’ shared statuses are still shown; looking them up sends their numeric user IDs to the service.</string>
+    <string name="HihigramEmojiStatusNotConfigured">This build has no badge publishing key. Your selection stays local and other users’ shared statuses can still be displayed. Configure TG_BADGE_EMOJI_APIKEY in local.properties for a future build; do not paste the key into chats or reports.</string>
+</resources>

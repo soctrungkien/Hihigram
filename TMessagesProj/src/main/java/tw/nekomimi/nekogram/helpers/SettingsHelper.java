@@ -13,10 +13,17 @@ import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.ui.PluginsActivity;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.NotificationsController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.HihigramKeywordRemindersActivity;
+import org.telegram.ui.HihigramNotificationRulesActivity;
+import org.telegram.ui.NotificationsCustomSettingsActivity;
 
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -24,6 +31,11 @@ import tw.nekomimi.nekogram.config.cell.AbstractConfigCell;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
 import tw.nekomimi.nekogram.settings.GhostModeActivity;
+import tw.nekomimi.nekogram.settings.HihigramAppearanceActivity;
+import tw.nekomimi.nekogram.settings.HihigramAutoReadActivity;
+import tw.nekomimi.nekogram.settings.HihigramLocalStarsActivity;
+import tw.nekomimi.nekogram.settings.HihigramPinnedChannelsActivity;
+import tw.nekomimi.nekogram.settings.HihigramSecurityActivity;
 import tw.nekomimi.nekogram.settings.MainTabsCustomizeActivity;
 import tw.nekomimi.nekogram.settings.NekoAboutActivity;
 import tw.nekomimi.nekogram.settings.NekoAppearanceSettingsActivity;
@@ -38,17 +50,73 @@ import tw.nekomimi.nekogram.settings.NekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.NekoTranslatorSettingsActivity;
 import tw.nekomimi.nekogram.settings.SidebarMenuActivity;
 import tw.nekomimi.nekogram.filters.RegexFiltersSettingActivity;
+import xyz.nextalone.nagram.transfer.PerformanceMonitorActivity;
 
 public class SettingsHelper {
 
-    public static void processDeepLink(Activity activity, Uri uri, Callback callback, Runnable unknown) {
+    public static boolean isSettingsPath(String path) {
+        return "nasettings".equalsIgnoreCase(path)
+                || "hihigramsettings".equalsIgnoreCase(path)
+                || "exterasettings".equalsIgnoreCase(path);
+    }
+
+    public static boolean isSettingsScheme(String scheme) {
+        return isSettingsPath(scheme);
+    }
+
+    private static Uri normalizeDeepLink(Uri uri) {
         if (uri == null) {
+            return null;
+        }
+        String scheme = uri.getScheme();
+        boolean telegram = "tg".equalsIgnoreCase(scheme);
+        boolean settings = isSettingsScheme(scheme);
+        if (uri.isOpaque()) {
+            if (!telegram && !settings) {
+                return null;
+            }
+            uri = Uri.parse(scheme + "://" + uri.getEncodedSchemeSpecificPart());
+        }
+        ArrayList<String> segments = new ArrayList<>();
+        if (settings) {
+            segments.add(scheme);
+        }
+        // The existing tg:neko fallback uses tg://t.me/nasettings/....
+        if ((telegram || settings) && !TextUtils.isEmpty(uri.getAuthority())
+                && !(telegram && "t.me".equalsIgnoreCase(uri.getAuthority()))) {
+            segments.add(uri.getAuthority());
+        }
+        segments.addAll(uri.getPathSegments());
+        if (segments.isEmpty() || !isSettingsPath(segments.get(0))) {
+            return null;
+        }
+        Uri.Builder builder = new Uri.Builder().scheme("https").authority("t.me").appendPath("nasettings");
+        for (int i = 1; i < segments.size(); i++) {
+            builder.appendPath(segments.get(i));
+        }
+        return builder.encodedQuery(uri.getEncodedQuery()).build();
+    }
+
+    public static void processDeepLink(Activity activity, Uri uri, Callback callback, Runnable unknown) {
+        processDeepLink(activity, UserConfig.selectedAccount, uri, callback, unknown);
+    }
+
+    public static void processDeepLink(Activity activity, int account, Uri uri, Callback callback, Runnable unknown) {
+        uri = normalizeDeepLink(uri);
+        if (uri == null || account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) {
             unknown.run();
             return;
         }
-        var segments = uri.getPathSegments();
-        if (segments.isEmpty() || segments.size() > 2 || !"nasettings".equals(segments.get(0))) {
+        List<String> segments = uri.getPathSegments();
+        if (segments.size() > 2) {
             unknown.run();
+            return;
+        }
+        String pluginId = uri.getQueryParameter("p");
+        if (segments.size() == 1 && !TextUtils.isEmpty(pluginId)) {
+            if (!PluginsController.openPluginSetting(pluginId, uri.getQueryParameter("s"), account)) {
+                unknown.run();
+            }
             return;
         }
         BaseFragment fragment;
@@ -59,7 +127,7 @@ public class SettingsHelper {
         } else if (PasscodeHelper.getSettingsKey().equals(segments.get(1))) {
             fragment = neko_fragment = new NekoPasscodeSettingsActivity();
         } else {
-            switch (segments.get(1)) {
+            switch (segments.get(1).toLowerCase(Locale.ROOT)) {
                 case "about":
                     fragment = new NekoAboutActivity();
                     break;
@@ -81,6 +149,7 @@ public class SettingsHelper {
                 case "spy":
                     fragment = nekox_fragment = new NekoAyuSpySettingsActivity();
                     break;
+                case "extras":
                 case "experimental":
                 case "e":
                     fragment = nekox_fragment = new NekoExperimentalSettingsActivity();
@@ -127,6 +196,40 @@ public class SettingsHelper {
                     }
                     fragment = new PluginsActivity();
                     break;
+                case "ai":
+                    fragment = new AiPreferencesActivity();
+                    break;
+                case "autoread":
+                case "auto-read":
+                    fragment = neko_fragment = new HihigramAutoReadActivity(account);
+                    break;
+                case "keywords":
+                    fragment = new HihigramKeywordRemindersActivity(account);
+                    break;
+                case "notifications":
+                case "notification-rules":
+                    fragment = new HihigramNotificationRulesActivity(account);
+                    break;
+                case "reactions":
+                    fragment = new NotificationsCustomSettingsActivity(NotificationsController.TYPE_REACTIONS_MESSAGES, new ArrayList<>(), null);
+                    break;
+                case "pinnedchannels":
+                case "pinned-channels":
+                    fragment = neko_fragment = new HihigramPinnedChannelsActivity(account);
+                    break;
+                case "security":
+                    fragment = neko_fragment = new HihigramSecurityActivity(account);
+                    break;
+                case "appearance-shortcuts":
+                    fragment = neko_fragment = new HihigramAppearanceActivity(account);
+                    break;
+                case "performance":
+                    fragment = new PerformanceMonitorActivity();
+                    break;
+                case "localstars":
+                case "local-stars":
+                    fragment = new HihigramLocalStarsActivity(account);
+                    break;
                 case "send_logs":
                     sendLogs(activity, false);
                     return;
@@ -146,6 +249,34 @@ public class SettingsHelper {
                 nekox_fragment = null;
             }
         }
+        // Older Extras links now lead to the equivalent upstream Chat control.
+        String legacyRow = uri.getQueryParameter("r");
+        if (TextUtils.isEmpty(legacyRow)) {
+            legacyRow = uri.getQueryParameter("row");
+        }
+        if (fragment instanceof NekoExperimentalSettingsActivity
+                && "HihigramHideReactionNotifications".equals(legacyRow)) {
+            fragment = new NotificationsCustomSettingsActivity(NotificationsController.TYPE_REACTIONS_MESSAGES, new ArrayList<>(), null);
+            neko_fragment = null;
+            nekox_fragment = null;
+            uri = uri.buildUpon().clearQuery().build();
+        } else if (fragment instanceof NekoExperimentalSettingsActivity) {
+            String replacement = null;
+            if ("HihigramConfirmVoice".equals(legacyRow)) {
+                replacement = "ConfirmAVMessage";
+            } else if ("HihigramHideStickerTime".equals(legacyRow)) {
+                replacement = "HideTimeForSticker";
+            } else if ("HihigramDisableDoubleTapReaction".equals(legacyRow)) {
+                replacement = "DoubleTapIncoming";
+            }
+            if (replacement != null) {
+                fragment = nekox_fragment = new NekoChatSettingsActivity();
+                neko_fragment = null;
+                // Do not import a legacy boolean into a different control type.
+                uri = uri.buildUpon().clearQuery().appendQueryParameter("r", replacement).build();
+            }
+        }
+        fragment.setCurrentAccount(account);
         callback.presentFragment(fragment);
         var row = uri.getQueryParameter("r");
         if (TextUtils.isEmpty(row)) {
@@ -232,6 +363,9 @@ public class SettingsHelper {
         items.add(new SettingsSearchResult(searchGuid(AiPreferencesActivity.class, "", 0),
                 getString(R.string.AIChat), n_title, null, R.drawable.ai_chat,
                 () -> callback.presentFragment(new AiPreferencesActivity())));
+        items.add(new SettingsSearchResult(searchGuid(HihigramLocalStarsActivity.class, "", 0),
+                getString(R.string.HihigramLocalStarsTitle), n_title, null, R.drawable.star_small_inner,
+                () -> callback.presentFragment(new HihigramLocalStarsActivity(UserConfig.selectedAccount))));
         addSearchRow(items, callback, SidebarMenuActivity::new, SidebarMenuActivity.class,
                 R.string.DrawerElements, R.string.HomeDrawer, "navigationDrawerEnabled", R.drawable.menu_newfilter);
         addSearchRow(items, callback, PillStackPreferencesActivity::new, PillStackPreferencesActivity.class,

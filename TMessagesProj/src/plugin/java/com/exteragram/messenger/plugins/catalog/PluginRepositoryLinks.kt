@@ -15,6 +15,7 @@
 package com.exteragram.messenger.plugins.catalog
 
 import android.net.Uri
+import com.exteragram.messenger.plugins.PluginStrings
 import com.exteragram.messenger.plugins.catalog.db.PluginRepositoryEntity
 import com.exteragram.messenger.plugins.catalog.ui.PluginCatalogActivity
 import com.exteragram.messenger.utils.IntentsController
@@ -42,7 +43,7 @@ object PluginRepositoryLinks {
         val url = GitPluginRepository.normalizeUrl(input)
         if (url == null) {
             BulletinFactory.of(fragment)
-                .createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.PluginCatalogGitLoadFailed))
+                .createSimpleBulletin(R.raw.error, PluginStrings.get(R.string.HihigramPluginCatalogGitLoadFailed))
                 .show()
             return
         }
@@ -54,8 +55,8 @@ object PluginRepositoryLinks {
                 return@loadRepositories
             }
             val dialog = AlertDialog.Builder(activity, fragment.resourceProvider)
-                .setTitle(LocaleController.getString(R.string.PluginCatalogAddRepository))
-                .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.PluginCatalogAddRepositoryConfirm, url.removePrefix("https://"))))
+                .setTitle(PluginStrings.get(R.string.HihigramPluginCatalogAddRepository))
+                .setMessage(AndroidUtilities.replaceTags(PluginStrings.format(R.string.HihigramPluginCatalogAddRepositoryConfirm, url.removePrefix("https://"))))
                 .setPositiveButton(LocaleController.getString(R.string.Add)) { _, _ ->
                     addGit(fragment, url) { repository -> fragment.presentFragment(PluginCatalogActivity(repository.repositoryId)) }
                 }
@@ -79,11 +80,11 @@ object PluginRepositoryLinks {
                 return@addGitRepository
             }
             val error = when (status) {
-                PluginCatalogController.ADD_EXISTS -> R.string.PluginCatalogRepositoryExists
-                PluginCatalogController.ADD_UNSUPPORTED -> R.string.PluginCatalogGitUnsupported
-                else -> R.string.PluginCatalogGitLoadFailed
+                PluginCatalogController.ADD_EXISTS -> R.string.HihigramPluginCatalogRepositoryExists
+                PluginCatalogController.ADD_UNSUPPORTED -> R.string.HihigramPluginCatalogGitUnsupported
+                else -> R.string.HihigramPluginCatalogGitLoadFailed
             }
-            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, LocaleController.getString(error)).show()
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, PluginStrings.get(error)).show()
         }
     }
 
@@ -97,7 +98,7 @@ object PluginRepositoryLinks {
             val chat = if (peerId != null && peerId < 0) messagesController.getChat(-peerId) else null
             if (chat == null || !ChatObject.isChannel(chat)) {
                 BulletinFactory.of(fragment)
-                    .createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.PluginCatalogChannelNotFound))
+                    .createSimpleBulletin(R.raw.error, PluginStrings.get(R.string.HihigramPluginCatalogChannelNotFound))
                     .show()
                 return@resolve
             }
@@ -115,8 +116,8 @@ object PluginRepositoryLinks {
     private fun showAddAlert(fragment: BaseFragment, controller: PluginCatalogController, chat: TLRPC.Chat) {
         val activity = fragment.parentActivity ?: return
         val dialog = AlertDialog.Builder(activity, fragment.resourceProvider)
-            .setTitle(LocaleController.getString(R.string.PluginCatalogAddRepository))
-            .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.PluginCatalogAddRepositoryConfirm, chat.title)))
+            .setTitle(PluginStrings.get(R.string.HihigramPluginCatalogAddRepository))
+            .setMessage(AndroidUtilities.replaceTags(PluginStrings.format(R.string.HihigramPluginCatalogAddRepositoryConfirm, chat.title)))
             .setPositiveButton(LocaleController.getString(R.string.Add)) { _, _ ->
                 controller.addRepository(chat) { added ->
                     if (added) {

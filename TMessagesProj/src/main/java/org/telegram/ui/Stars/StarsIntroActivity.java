@@ -90,6 +90,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.WebFile;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.hihigram.LocalStarsBalance;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
@@ -206,6 +207,9 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
     private SpannableStringBuilder starBalanceIcon;
     private AnimatedTextView starBalanceTextView;
     private TextView starBalanceTitleView;
+    private TextView localStarsInfoView;
+    private LocalStarsBalance localStarsBalance;
+    private final Runnable localStarsDisplayChanged = this::updateBalance;
     private ButtonWithCounterView withdrawButton;
     private FrameLayout oneButtonsLayout;
     private ButtonWithCounterView buyButton;
@@ -219,6 +223,10 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
 
     @Override
     public boolean onFragmentCreate() {
+        localStarsBalance = LocalStarsBalance.forAccount(currentAccount);
+        localStarsBalance.addListener(localStarsDisplayChanged);
+        NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.appDidLogout);
+        NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.activeAccountChanged);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starOptionsLoaded);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starBalanceUpdated);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starTransactionsLoaded);
@@ -235,6 +243,12 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         if (listView != null) {
             listView.removeCallbacks(alignTransactionsBoundary);
         }
+        if (localStarsBalance != null) {
+            localStarsBalance.removeListener(localStarsDisplayChanged);
+            localStarsBalance.invalidate();
+        }
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.appDidLogout);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.activeAccountChanged);
         super.onFragmentDestroy();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starOptionsLoaded);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starBalanceUpdated);
@@ -260,6 +274,25 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
     private boolean hadTransactions;
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.appDidLogout || id == NotificationCenter.activeAccountChanged) {
+            if (localStarsBalance != null) {
+                localStarsBalance.invalidate();
+            }
+            // Do not show an old login's local label while the fragment stack is being replaced.
+            if (starBalanceTextView != null) {
+                starBalanceTextView.cancelAnimation();
+                starBalanceTextView.setText("", false);
+                starBalanceTextView.setContentDescription(null);
+            }
+            if (starBalanceTitleView != null) {
+                starBalanceTitleView.setText(getString(R.string.YourStarsBalance));
+            }
+            if (localStarsInfoView != null) {
+                localStarsInfoView.setText("");
+                localStarsInfoView.setVisibility(View.GONE);
+            }
+            return;
+        }
         if (id == NotificationCenter.starTransactionsLoaded || id == NotificationCenter.starSubscriptionsLoaded
                 || id == NotificationCenter.starOptionsLoaded) {
             traceTransactions("NOTIFICATION_" + id);
@@ -422,6 +455,13 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         ThemeBind.textColor(starBalanceTitleView, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
         balanceLayout.addView(starBalanceTitleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 24, 0, 24, 0));
 
+        localStarsInfoView = new TextView(getContext());
+        localStarsInfoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        localStarsInfoView.setGravity(Gravity.CENTER);
+        localStarsInfoView.setVisibility(View.GONE);
+        ThemeBind.textColor(localStarsInfoView, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
+        balanceLayout.addView(localStarsInfoView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 24, 8, 24, 0));
+
         FrameLayout buttonsLayout = new FrameLayout(getContext());
 
         oneButtonsLayout = new FrameLayout(getContext()) {
@@ -505,14 +545,47 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
     }
 
     private void updateBalance() {
+        if (starBalanceTextView == null || starBalanceIcon == null || buyButton == null || isFinished) {
+            return;
+        }
         final StarsController s = StarsController.getInstance(currentAccount);
+        final TL_stars.StarsAmount realBalance = s.getBalance();
+        final String localAmount = localStarsBalance != null ? localStarsBalance.getEnabledDisplayText() : null;
 
         final SpannableStringBuilder sb = new SpannableStringBuilder();
         sb.append(starBalanceIcon);
-        sb.append(formatStarsAmount(s.getBalance(), 0.66f, ' '));
-        starBalanceTextView.setText(sb);
+        if (localAmount == null) {
+            sb.append(formatStarsAmount(realBalance, 0.66f, ' '));
+        } else {
+            // Text only: never feed the local decimal back into a StarsAmount or controller.
+            int numberStart = sb.length();
+            sb.append(localAmount);
+            int decimal = localAmount.indexOf('.');
+            if (decimal >= 0) {
+                sb.setSpan(new RelativeSizeSpan(0.66f), numberStart + decimal + 1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        // Do not animate real digits into fake ones while the local-only label changes.
+        starBalanceTextView.cancelAnimation();
+        starBalanceTextView.setTextSize(dp(localAmount == null ? 32 : 22));
+        starBalanceTextView.setText(sb, false);
+        starBalanceTextView.setContentDescription(localAmount == null ? null
+                : TextUtils.concat(localAmount, ". ", getString(R.string.HihigramLocalStarsDisplayLabel),
+                        ". ", getString(R.string.HihigramLocalStarsNotSpendable)));
+        starBalanceTitleView.setText(getString(localAmount == null ? R.string.YourStarsBalance : R.string.HihigramLocalStarsDisplayLabel));
+        if (localStarsInfoView != null) {
+            localStarsInfoView.setVisibility(localAmount == null ? View.GONE : View.VISIBLE);
+            if (localAmount == null) {
+                localStarsInfoView.setText("");
+            } else {
+                CharSequence realAmount = formatStarsAmount(realBalance, 0.9f, ' ');
+                localStarsInfoView.setText(TextUtils.concat(formatString(R.string.HihigramLocalStarsRealBalance, realAmount),
+                        "\n", getString(R.string.HihigramLocalStarsNotSpendable)));
+            }
+        }
 
-        buyButton.setText(LocaleController.getString(s.getBalance().amount > 0 ? R.string.StarsBuyMore : R.string.StarsBuy), true);
+        // Purchase affordances and all operations continue to use the REAL balance.
+        buyButton.setText(LocaleController.getString(realBalance.amount > 0 ? R.string.StarsBuyMore : R.string.StarsBuy), true);
 
         final TLRPC.TL_payments_starsRevenueStats stats = BotStarsController.getInstance(currentAccount).getStarsRevenueStats(getUserConfig().getClientUserId());
         updateButtonsLayouts(stats != null && stats.status != null && stats.status.overall_revenue.positive(), true);
@@ -785,6 +858,7 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
     @Override
     public void onResume() {
         super.onResume();
+        updateBalance();
         if (iconTextureView != null) {
             iconTextureView.setPaused(false);
             iconTextureView.setDialogVisible(false);

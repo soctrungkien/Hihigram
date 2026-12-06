@@ -145,6 +145,7 @@ import androidx.viewpager.widget.ViewPager;
 import com.google.zxing.common.detector.MathUtils;
 
 import com.exteragram.messenger.badges.ApiBadgeController;
+import com.exteragram.messenger.badges.BadgesController;
 import com.exteragram.messenger.plugins.PluginsConstants;
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.hooks.MenuItemRecord;
@@ -2234,9 +2235,6 @@ public class ChatActivity extends BaseFragment implements
                 return false;
             }
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS || doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SHOW_REACTIONS) {
-                if (NaConfig.INSTANCE.getDisableDoubleTapReaction().Bool()) {
-                    return false;
-                }
                 String reactionStringSetting = getMediaDataController().getDoubleTapReaction();
                 TLRPC.TL_availableReaction reaction = getMediaDataController().getReactionsMap().get(reactionStringSetting);
                 if (reaction == null && (reactionStringSetting == null || !reactionStringSetting.startsWith("animated_"))) {
@@ -2326,10 +2324,6 @@ public class ChatActivity extends BaseFragment implements
             }
             var doubleTapAction = messageObject.isOutOwner() ? NaConfig.INSTANCE.getDoubleTapActionOut().Int() : NaConfig.INSTANCE.getDoubleTapAction().Int();
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_NONE) {
-                return;
-            }
-            if (NaConfig.INSTANCE.getDisableDoubleTapReaction().Bool()
-                    && (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS || doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SHOW_REACTIONS)) {
                 return;
             }
             if (doubleTapAction == DoubleTap.DOUBLE_TAP_ACTION_SEND_REACTIONS) {
@@ -17291,7 +17285,7 @@ public class ChatActivity extends BaseFragment implements
                     } else if (messageObjectToEdit.messageText != null || messageObjectToEdit.caption != null) {
                         CharSequence mess = messageObjectToEdit.caption != null ? messageObjectToEdit.caption : messageObjectToEdit.messageText;
                         if (mess.length() > 150) {
-                            mess = mess.subSequence(0, 150);
+                            mess = mess.subSequence(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                         }
                         mess = AndroidUtilities.replaceNewLines(mess);
                         Spannable cs = new SpannableStringBuilder(Emoji.replaceEmoji(mess, replyObjectTextView.getPaint().getFontMetricsInt(), false));
@@ -17550,7 +17544,7 @@ public class ChatActivity extends BaseFragment implements
                     mess = FormattedDateSpan.restoreFormatedDateEntities(mess);
                     sourceText = mess;
                     if (mess.length() > 150) {
-                        mess = mess.subSequence(0, 150);
+                        mess = mess.subSequence(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                     }
                     mess = AndroidUtilities.replaceNewLines(mess);
                     mess = Emoji.replaceEmoji(mess, replyObjectTextView.getPaint().getFontMetricsInt(), false);
@@ -17733,7 +17727,7 @@ public class ChatActivity extends BaseFragment implements
                         MessageObject messageObject = messageObjectsToForward.get(0);
                         CharSequence mess = new SpannableStringBuilder(messageObject.messageText.toString());
                         if (mess.length() > 150) {
-                            mess = mess.subSequence(0, 150);
+                            mess = mess.subSequence(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                         }
                         mess = Emoji.replaceEmoji(mess, replyObjectTextView.getPaint().getFontMetricsInt(), false);
                         if (mess instanceof Spannable) {
@@ -22217,7 +22211,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 } else if (threadMessageId > 0) {
                     final TLRPC.User user = getMessagesController().getUser(threadMessageId);
-                    avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user))), user.scam, user.fake, user.verified, user.premium, user.emoji_status, animated);
+                    avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(user))), user.scam, user.fake, user.verified, user.premium, UserObject.getEmojiStatusForDisplay(user), animated);
                 } else {
                     TLRPC.Chat chat = getMessagesController().getChat(-threadMessageId);
                     if (chat == null) chat = currentChat;
@@ -22295,17 +22289,17 @@ public class ChatActivity extends BaseFragment implements
                 avatarContainer.setTitle(LocaleController.getString(R.string.SavedMessages));
             } else if (!MessagesController.isSupportUser(currentUser) && getContactsController().contactsDict.get(currentUser.id) == null && (getContactsController().contactsDict.size() != 0 || !getContactsController().isLoadingContacts())) {
                 if (!TextUtils.isEmpty(currentUser.phone)) {
-                    avatarContainer.setTitle(PhoneFormat.getInstance().format("+" + currentUser.phone), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), currentUser.emoji_status, animated);
+                    avatarContainer.setTitle(PhoneFormat.getInstance().format("+" + currentUser.phone), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), UserObject.getEmojiStatusForDisplay(currentUser), animated);
                 } else {
-                    avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), currentUser.emoji_status, animated);
+                    avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), UserObject.getEmojiStatusForDisplay(currentUser), animated);
                 }
             } else {
-                avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? currentUser.emoji_status : null, animated);
+                avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? UserObject.getEmojiStatusForDisplay(currentUser) : null, animated);
             }
         }
-        if (chatMode == MODE_DEFAULT) {
-            avatarContainer.setApiBadge(ApiBadgeController.INSTANCE.getBadgeDrawable(
-                    currentUser != null ? currentUser.id : (currentChat != null ? -currentChat.id : 0)));
+        if (chatMode == MODE_DEFAULT && !isTopic && !isThreadChat() && !UserObject.isReplyUser(currentUser)) {
+            avatarContainer.setProfileBadge(BadgesController.getBadge(currentUser != null ? currentUser : currentChat, currentAccount));
+            avatarContainer.setApiBadge(ApiBadgeController.INSTANCE.getBadgeDrawable(currentUser != null ? currentUser.id : 0));
         }
         setParentActivityTitle(avatarContainer.getTitleTextView().getText());
         updateTitleIcons();
@@ -32121,7 +32115,7 @@ public class ChatActivity extends BaseFragment implements
                         TLRPC.TL_messageMediaPoll poll = (TLRPC.TL_messageMediaPoll) pinnedMessageObject.messageOwner.media;
                         String mess = poll.poll.question.text;
                         if (mess.length() > 150) {
-                            mess = mess.substring(0, 150);
+                            mess = mess.substring(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                         }
                         mess = mess.replace('\n', ' ');
                         pinnedText = mess;
@@ -32129,7 +32123,7 @@ public class ChatActivity extends BaseFragment implements
                         TLRPC.TL_messageMediaToDo poll = (TLRPC.TL_messageMediaToDo) pinnedMessageObject.messageOwner.media;
                         String mess = poll.todo.title.text;
                         if (mess.length() > 150) {
-                            mess = mess.substring(0, 150);
+                            mess = mess.substring(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                         }
                         mess = mess.replace('\n', ' ');
                         pinnedText = mess;
@@ -32139,7 +32133,7 @@ public class ChatActivity extends BaseFragment implements
                 } else if (!TextUtils.isEmpty(pinnedMessageObject.caption)) {
                     String mess = pinnedMessageObject.caption.toString();
                     if (mess.length() > 150) {
-                        mess = mess.substring(0, 150);
+                        mess = mess.substring(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                     }
                     mess = mess.replace('\n', ' ');
                     pinnedText = mess;
@@ -32150,7 +32144,7 @@ public class ChatActivity extends BaseFragment implements
                 } else if (pinnedMessageObject.messageText != null) {
                     String mess = pinnedMessageObject.messageText.toString();
                     if (mess.length() > 150) {
-                        mess = mess.substring(0, 150);
+                        mess = mess.substring(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                     }
                     mess = mess.replace('\n', ' ');
                     pinnedText = mess;

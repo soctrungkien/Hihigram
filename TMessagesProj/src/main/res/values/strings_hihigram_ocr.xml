@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramOcrCopyText">Copy text from photo</string>
+    <string name="HihigramOcrRecognizing">Recognizing text…</string>
+    <string name="HihigramOcrCopied">Photo text copied to clipboard</string>
+    <string name="HihigramOcrNoText">No text found in this photo</string>
+    <string name="HihigramOcrUnavailable">On-device text recognition is not available yet. Try again later.</string>
+    <string name="HihigramOcrError">Could not copy text from this photo. Please try again.</string>
+</resources>

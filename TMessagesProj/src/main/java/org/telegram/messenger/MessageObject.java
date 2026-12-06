@@ -73,6 +73,7 @@ import org.telegram.ui.ChatActivity;
 import org.telegram.ui.MultiLayoutTypingAnimator;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
+import org.telegram.ui.Components.AnimatedEmojiSpan.HihigramEmojiSpan;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.ButtonBounce;
 import org.telegram.ui.Components.ColoredImageSpan;
@@ -2272,7 +2273,40 @@ public class MessageObject {
         checkEmojiOnly(emojiOnly == null ? null : emojiOnly[0]);
     }
 
+    public static int getHihigramEmojiOnlyCount(CharSequence text) {
+        if (!(text instanceof Spanned)) {
+            return 0;
+        }
+        Spanned spanned = (Spanned) text;
+        if (spanned.getSpans(0, text.length(), HihigramEmojiSpan.class).length == 0) {
+            return 0;
+        }
+        AnimatedEmojiSpan[] spans = spanned.getSpans(0, text.length(), AnimatedEmojiSpan.class);
+        Arrays.sort(spans, (a, b) -> Integer.compare(spanned.getSpanStart(b), spanned.getSpanStart(a)));
+        StringBuilder visible = new StringBuilder(text);
+        int previousStart = text.length();
+        for (AnimatedEmojiSpan span : spans) {
+            int start = spanned.getSpanStart(span);
+            int end = spanned.getSpanEnd(span);
+            if (start < 0 || end <= start || end > previousStart) {
+                return 0;
+            }
+            visible.replace(start, end, "\uD83D\uDE00");
+            previousStart = start;
+        }
+        int[] count = new int[1];
+        Emoji.parseEmojis(visible, count);
+        return count[0];
+    }
+
     private void checkEmojiOnly(Integer emojiOnly) {
+        if (emojiOnly != null && messageText instanceof Spanned
+                && ((Spanned) messageText).getSpans(0, messageText.length(), HihigramEmojiSpan.class).length > 0) {
+            // Inspect rendered coverage, never shorten messageText/messageOwner.message.
+            emojiOnly = getHihigramEmojiOnlyCount(messageText);
+        }
+        emojiOnlyCount = animatedEmojiCount = 0;
+        hasUnwrappedEmoji = false;
         if (emojiOnly != null && emojiOnly >= 1 && messageOwner != null && !hasNonEmojiEntities()) {
             Emoji.EmojiSpan[] spans = ((Spannable) messageText).getSpans(0, messageText.length(), Emoji.EmojiSpan.class);
             AnimatedEmojiSpan[] aspans = ((Spannable) messageText).getSpans(0, messageText.length(), AnimatedEmojiSpan.class);
@@ -6455,13 +6489,13 @@ public class MessageObject {
                 if (i > 0) out.append("  ");
                 formatRichBlock(block, isOut, photoViewer, maxLength, out, richMessage);
                 if (out.length() >= maxLength) {
-                    out.delete(maxLength, out.length());
+                    out.delete(getHihigramSafeTextEnd(out, maxLength), out.length());
                     out.append("…");
                     break;
                 }
             }
         }
-        return out;
+        return replaceHihigramEmojiTags(out, null, Theme.chat_msgTextPaint.getFontMetricsInt());
     }
     public static boolean isBlueBlock(TL_iv.PageBlock block) {
         return block instanceof TL_iv.pageBlockTable || block instanceof TL_iv.pageBlockMath || block instanceof TL_iv.pageBlockAudio || block instanceof TL_iv.pageBlockDocument || block instanceof TL_iv.pageBlockMap || block instanceof TL_iv.pageBlockPhoto || block instanceof TL_iv.pageBlockVideo || block instanceof TL_iv.pageBlockCollage || block instanceof TL_iv.pageBlockSlideshow;
@@ -6502,7 +6536,7 @@ public class MessageObject {
                 if (i > 0) out.append("  ");
                 formatRichBlock(quote.blocks.get(i), isOut, photoViewer, maxLength, out, richMessage);
                 if (out.length() >= maxLength) {
-                    out.delete(maxLength, out.length());
+                    out.delete(getHihigramSafeTextEnd(out, maxLength), out.length());
                     out.append("…");
                     return out;
                 }
@@ -6546,14 +6580,14 @@ public class MessageObject {
                         final TL_iv.PageBlock block0 = i.blocks.get(k);
                         formatRichBlock(block0, isOut, photoViewer, maxLength, out, richMessage);
                         if (out.length() >= maxLength) {
-                            out.delete(maxLength, out.length());
+                            out.delete(getHihigramSafeTextEnd(out, maxLength), out.length());
                             out.append("…");
                             return out;
                         }
                     }
                 }
                 if (out.length() >= maxLength) {
-                    out.delete(maxLength, out.length());
+                    out.delete(getHihigramSafeTextEnd(out, maxLength), out.length());
                     out.append("…");
                     return out;
                 }
@@ -6583,14 +6617,14 @@ public class MessageObject {
                         final TL_iv.PageBlock block0 = i.blocks.get(k);
                         formatRichBlock(block0, isOut, photoViewer, maxLength, out, richMessage);
                         if (out.length() >= maxLength) {
-                            out.delete(maxLength, out.length());
+                            out.delete(getHihigramSafeTextEnd(out, maxLength), out.length());
                             out.append("…");
                             return out;
                         }
                     }
                 }
                 if (out.length() >= maxLength) {
-                    out.delete(maxLength, out.length());
+                    out.delete(getHihigramSafeTextEnd(out, maxLength), out.length());
                     out.append("…");
                     return out;
                 }
@@ -6705,7 +6739,7 @@ public class MessageObject {
             for (TL_iv.RichText textChild : concat.texts) {
                 formatRichText(textChild, isOut, photoViewer, maxLength, out, flags);
                 if (out.length() >= maxLength) {
-                    out.delete(maxLength, out.length());
+                    out.delete(getHihigramSafeTextEnd(out, maxLength), out.length());
                     out.append("…");
                     return out;
                 }
@@ -8366,14 +8400,46 @@ public class MessageObject {
         return replaceAnimatedEmoji(text, entities, fontMetricsInt, top, 1.2f, 0);
     }
 
-    // Only spans created from our markers may be removed when a marker becomes literal.
-    private static final class HihigramEmojiSpan extends AnimatedEmojiSpan {
-        private final float tagScale;
-
-        private HihigramEmojiSpan(long documentId, float scale, Paint.FontMetricsInt fontMetricsInt) {
-            super(documentId, scale, fontMetricsInt);
-            tagScale = scale;
+    /** Keep preview limits and outgoing chunks outside complete marker/emoji ranges. */
+    public static int getHihigramSafeTextEnd(CharSequence text, int end) {
+        end = Math.max(0, Math.min(end, text.length()));
+        if (end == 0 || end == text.length()) {
+            return end;
         }
+        if (text instanceof Spanned) {
+            Spanned spanned = (Spanned) text;
+            for (AnimatedEmojiSpan span : spanned.getSpans(end - 1, end + 1, AnimatedEmojiSpan.class)) {
+                if (spanned.getSpanStart(span) < end && spanned.getSpanEnd(span) > end) {
+                    end = spanned.getSpanStart(span);
+                }
+            }
+            for (Emoji.EmojiSpan span : spanned.getSpans(Math.max(0, end - 1), Math.min(text.length(), end + 1), Emoji.EmojiSpan.class)) {
+                if (spanned.getSpanStart(span) < end && spanned.getSpanEnd(span) > end) {
+                    end = spanned.getSpanStart(span);
+                }
+            }
+        }
+        Matcher matcher = HIHIGRAM_EMOJI_TAG.matcher(text);
+        matcher.region(Math.max(0, end - 52), Math.min(text.length(), end + 52));
+        while (matcher.find()) {
+            if (matcher.start() < end && matcher.end() > end) {
+                end = matcher.start();
+                break;
+            }
+        }
+        if (end > 0 && Character.isHighSurrogate(text.charAt(end - 1)) && Character.isLowSurrogate(text.charAt(end))) {
+            end--;
+        }
+        return end;
+    }
+
+    public static Spannable replaceHihigramEmojiTags(CharSequence text, ArrayList<TLRPC.MessageEntity> entities, Paint.FontMetricsInt fontMetricsInt) {
+        if (text == null) {
+            return null;
+        }
+        Spannable spannable = text instanceof Spannable ? (Spannable) text : new SpannableString(text);
+        int limit = SharedConfig.getDevicePerformanceClass() >= SharedConfig.PERFORMANCE_CLASS_HIGH ? 100 : 50;
+        return replaceHihigramEmojiTags(spannable, entities, fontMetricsInt, 1.2f, false, limit);
     }
 
     /**
@@ -8382,11 +8448,16 @@ public class MessageObject {
      * still refer to the original UTF-16 string, including links after a marker.
      */
     private static Spannable replaceHihigramEmojiTags(Spannable text, ArrayList<TLRPC.MessageEntity> entities, Paint.FontMetricsInt fontMetricsInt, float scale, boolean top, int limit) {
-        HihigramEmojiSpan[] oldTags = text.getSpans(0, text.length(), HihigramEmojiSpan.class);
-        if (oldTags.length == 0 && TextUtils.indexOf(text, "<hihigram-emoji>") < 0) {
+        ArrayList<HihigramEmojiSpan> oldTags = new ArrayList<>();
+        for (HihigramEmojiSpan span : text.getSpans(0, text.length(), HihigramEmojiSpan.class)) {
+            if (span.fromTag) {
+                oldTags.add(span);
+            }
+        }
+        if (oldTags.isEmpty() && TextUtils.indexOf(text, "<hihigram-emoji>") < 0) {
             return text;
         }
-        int remaining = limit - (text.getSpans(0, text.length(), AnimatedEmojiSpan.class).length - oldTags.length);
+        int remaining = limit - (text.getSpans(0, text.length(), AnimatedEmojiSpan.class).length - oldTags.size());
         ArrayList<HihigramEmojiSpan> retainedTags = new ArrayList<>();
         Matcher matcher = HIHIGRAM_EMOJI_TAG.matcher(text);
         while (remaining > 0 && matcher.find()) {
@@ -8413,18 +8484,36 @@ public class MessageObject {
                     }
                 }
             }
+            if (!literal) {
+                literal = text.getSpans(start, end, URLSpan.class).length > 0
+                        || text.getSpans(start, end, URLSpanMono.class).length > 0
+                        || text.getSpans(start, end, CodeHighlighting.Span.class).length > 0;
+                for (TextStyleSpan style : text.getSpans(start, end, TextStyleSpan.class)) {
+                    if ((style.getStyleFlags() & (TextStyleSpan.FLAG_STYLE_MONO | TextStyleSpan.FLAG_STYLE_CODE)) != 0) {
+                        literal = true;
+                        break;
+                    }
+                }
+                for (RichMessageLayout.StyleSpan style : text.getSpans(start, end, RichMessageLayout.StyleSpan.class)) {
+                    if ((style.flags & RichMessageLayout.TEXT_FLAG_MONO) != 0
+                            || (style.flags & RichMessageLayout.TEXT_FLAG_BLOCKS) == RichMessageLayout.TEXT_FLAG_BLOCK_CODE) {
+                        literal = true;
+                        break;
+                    }
+                }
+            }
             if (literal || text.getSpans(start, end, Emoji.EmojiSpan.class).length > 0) {
                 continue;
             }
             AnimatedEmojiSpan[] overlapping = text.getSpans(start, end, AnimatedEmojiSpan.class);
             HihigramEmojiSpan span = null;
             for (AnimatedEmojiSpan existing : overlapping) {
-                if (!(existing instanceof HihigramEmojiSpan)) {
+                if (!(existing instanceof HihigramEmojiSpan) || !((HihigramEmojiSpan) existing).fromTag) {
                     literal = true;
                     break;
                 }
                 if (text.getSpanStart(existing) == start && text.getSpanEnd(existing) == end
-                        && existing.documentId == documentId && ((HihigramEmojiSpan) existing).tagScale == scale) {
+                        && existing.getDocumentId() == documentId && existing.getScale() == scale) {
                     span = (HihigramEmojiSpan) existing;
                 }
             }
@@ -8437,7 +8526,7 @@ public class MessageObject {
                 }
             }
             if (span == null) {
-                span = new HihigramEmojiSpan(documentId, scale, fontMetricsInt);
+                span = new HihigramEmojiSpan(documentId, scale, fontMetricsInt, true);
             } else {
                 span.replaceFontMetrics(fontMetricsInt);
             }
@@ -8506,7 +8595,7 @@ public class MessageObject {
         // Current native entities have priority, then unrelated existing native/standard spans,
         // then tags. Count the whole population and trim on every call, not just new insertions.
         for (AnimatedEmojiSpan span : existingSpans) {
-            if (span instanceof HihigramEmojiSpan) {
+            if (span instanceof HihigramEmojiSpan && ((HihigramEmojiSpan) span).fromTag) {
                 continue;
             }
             int start = spannable.getSpanStart(span);

@@ -22,6 +22,7 @@ import android.view.View
 import android.widget.LinearLayout
 import com.exteragram.messenger.PLACEHOLDERS
 import com.exteragram.messenger.compat.*
+import com.exteragram.messenger.plugins.PluginStrings
 import com.exteragram.messenger.plugins.catalog.GitPluginRepository
 import com.exteragram.messenger.plugins.catalog.PluginCatalogController
 import com.exteragram.messenger.plugins.catalog.PluginRepositoryLinks
@@ -57,7 +58,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
     private val controller: PluginCatalogController
         get() = PluginCatalogController.getInstance(currentAccount)
 
-    override fun getTitle(): String = getString(R.string.PluginCatalog)
+    override fun getTitle(): String = PluginStrings.get(R.string.HihigramPluginCatalog)
 
     override fun onFragmentCreate(): Boolean {
         notificationCenter.addObserver(this, NotificationCenter.pluginCatalogUpdated)
@@ -112,11 +113,11 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
             .filter { it.source == PluginRepositoryEntity.SOURCE_USER }
             .sortedByDescending { it.pluginsCount }
 
-        items.add(UItem.asTopView(getTitle(), getString(R.string.PluginCatalogInfo), PLACEHOLDERS, HEADER_EMOJI))
+        items.add(UItem.asTopView(getTitle(), PluginStrings.get(R.string.HihigramPluginCatalogInfo), PLACEHOLDERS, HEADER_EMOJI))
         items.add(UItem.asShadow(null))
 
         if (folderRepositories.isNotEmpty() || !loaded || controller.isResolvingFolder()) {
-            items.add(UItem.asHeader(getString(R.string.PluginCatalogVerified)))
+            items.add(UItem.asHeader(PluginStrings.get(R.string.HihigramPluginCatalogRecognized)))
             if (folderRepositories.isEmpty()) {
                 for (i in 0 until 3) {
                     items.add(UItem.asFlicker(FLICKER_ID_START + i, FlickerLoadingView.USERS_TYPE))
@@ -127,18 +128,18 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
             items.add(UItem.asShadow(null))
         }
 
-        items.add(UItem.asHeader(getString(R.string.PluginCatalogYourRepositories)))
+        items.add(UItem.asHeader(PluginStrings.get(R.string.HihigramPluginCatalogYourRepositories)))
         userRepositories.forEach { items.add(CatalogRepositoryCell.Factory.of(it, getSubtitle(it))) }
-        items.add(UItem.asButton(ADD_REPOSITORY_ID, getAddDrawable(), getString(R.string.PluginCatalogAddRepository)).accent().apply {
+        items.add(UItem.asButton(ADD_REPOSITORY_ID, getAddDrawable(), PluginStrings.get(R.string.HihigramPluginCatalogAddRepository)).accent().apply {
             pad = CatalogPluginCell.TEXT_START.toInt()
         })
-        items.add(UItem.asShadow(AndroidUtilities.replaceTags(getString(R.string.PluginCatalogRepositoriesInfo))))
+        items.add(UItem.asShadow(AndroidUtilities.replaceTags(PluginStrings.get(R.string.HihigramPluginCatalogRepositoriesInfo))))
     }
 
     private fun getSubtitle(repository: PluginRepositoryEntity): CharSequence = when {
-        repository.syncedAt != 0L -> LocaleController.formatPluralString("PluginCatalogPlugins", repository.pluginsCount)
-        controller.isSyncing(repository.repositoryId) -> getString(R.string.PluginCatalogUpdating)
-        else -> getString(R.string.PluginCatalogNotLoaded)
+        repository.syncedAt != 0L -> PluginStrings.plural(repository.pluginsCount, R.string.HihigramPluginCatalogPluginsOne, R.string.HihigramPluginCatalogPluginsOther)
+        controller.isSyncing(repository.repositoryId) -> PluginStrings.get(R.string.HihigramPluginCatalogUpdating)
+        else -> PluginStrings.get(R.string.HihigramPluginCatalogNotLoaded)
     }
 
     private fun getAddDrawable(): AddButtonDrawable {
@@ -169,7 +170,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
                 }
             } else {
                 GitPluginRepository.getWebUrl(url, repository.homepage)?.let { webUrl ->
-                    add(R.drawable.msg_openin, getString(R.string.PluginCatalogOpenRepository)) { Browser.openUrl(parentActivity, webUrl) }
+                    add(R.drawable.msg_openin, PluginStrings.get(R.string.HihigramPluginCatalogOpenRepository)) { Browser.openUrl(parentActivity, webUrl) }
                 }
             }
             val username = messagesController.getChat(repository.repositoryId)?.let(ChatObject::getPublicUsername) ?: repository.username
@@ -183,7 +184,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
                 }
             }
             if (repository.source == PluginRepositoryEntity.SOURCE_USER) {
-                add(R.drawable.msg_delete, getString(R.string.PluginCatalogRemoveRepository), true) {
+                add(R.drawable.msg_delete, PluginStrings.get(R.string.HihigramPluginCatalogRemoveRepository), true) {
                     removeRepository(repository)
                 }
             }
@@ -207,13 +208,13 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
     private fun showAddOptions(view: View) {
         ItemOptions.makeOptions(this, view).apply {
             add(R.drawable.msg_channel, getString(R.string.ChooseChannel)) { openChannelPicker() }
-            add(R.drawable.msg_link2, getString(R.string.PluginCatalogEnterLink)) {
-                showLinkDialog(getString(R.string.PluginCatalogLinkHint)) { input ->
+            add(R.drawable.msg_link2, PluginStrings.get(R.string.HihigramPluginCatalogEnterLink)) {
+                showLinkDialog(PluginStrings.get(R.string.HihigramPluginCatalogLinkHint)) { input ->
                     parseUsername(input)?.also(::resolveAndAdd)
                 }
             }
-            add(R.drawable.msg_language, getString(R.string.PluginCatalogGitRepository)) {
-                showLinkDialog(getString(R.string.PluginCatalogGitLinkHint)) { input ->
+            add(R.drawable.msg_language, PluginStrings.get(R.string.HihigramPluginCatalogGitRepository)) {
+                showLinkDialog(PluginStrings.get(R.string.HihigramPluginCatalogGitLinkHint)) { input ->
                     GitPluginRepository.normalizeUrl(input)?.also(::addGitRepository)
                 }
             }
@@ -267,7 +268,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
             addView(editText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24f, 0f, 24f, 12f))
         }
         val dialog = AlertDialog.Builder(context, resourceProvider).apply {
-            setTitle(getString(R.string.PluginCatalogAddRepository))
+            setTitle(PluginStrings.get(R.string.HihigramPluginCatalogAddRepository))
             setView(container)
             setWidth(AndroidUtilities.dp(292f))
             setPositiveButton(getString(R.string.Add)) { dialogInterface, _ ->
@@ -300,7 +301,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
             }
             val chat = if (peerId != null && peerId < 0) messagesController.getChat(-peerId) else null
             if (chat == null || !ChatObject.isChannel(chat)) {
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, getString(R.string.PluginCatalogChannelNotFound)).show()
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, PluginStrings.get(R.string.HihigramPluginCatalogChannelNotFound)).show()
             } else {
                 addRepository(chat)
             }
@@ -311,7 +312,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
         val chat = messagesController.getChat(repository.repositoryId)
         controller.removeRepository(repository.repositoryId)
         val title = chat?.title ?: repository.title ?: repository.username ?: ""
-        val text = LocaleController.formatString(R.string.PluginCatalogRepositoryRemoved, title)
+        val text = PluginStrings.format(R.string.HihigramPluginCatalogRepositoryRemoved, title)
         val bulletinFactory = BulletinFactory.of(this)
         val url = repository.url
         val bulletin = if (url != null) {
@@ -338,7 +339,7 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
             syncRequested.add(repository.repositoryId)
             BulletinFactory.of(this).createSimpleBulletin(
                 R.raw.contact_check,
-                LocaleController.formatString(R.string.PluginCatalogRepositoryAdded, repository.title ?: url),
+                PluginStrings.format(R.string.HihigramPluginCatalogRepositoryAdded, repository.title ?: url),
             ).show()
         }
     }
@@ -353,10 +354,10 @@ class PluginRepositoriesActivity : BasePreferencesActivity(), NotificationCenter
                 controller.syncRepository(chat.id, force = true, loadMetadata = false)
                 BulletinFactory.of(this).createSimpleBulletin(
                     R.raw.contact_check,
-                    LocaleController.formatString(R.string.PluginCatalogRepositoryAdded, chat.title),
+                    PluginStrings.format(R.string.HihigramPluginCatalogRepositoryAdded, chat.title),
                 ).show()
             } else {
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, getString(R.string.PluginCatalogRepositoryExists)).show()
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, PluginStrings.get(R.string.HihigramPluginCatalogRepositoryExists)).show()
             }
         }
     }

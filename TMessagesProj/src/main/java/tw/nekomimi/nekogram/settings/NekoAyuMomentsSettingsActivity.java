@@ -46,6 +46,7 @@ import tw.nekomimi.nekogram.helpers.TimeStringHelper;
 import tw.nekomimi.nekogram.ui.cells.DeletedMessagesColorPickerCell;
 import tw.nekomimi.nekogram.ui.cells.DeletedMessagesPreviewCell;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.helper.HihigramEmojiStatusHelper;
 
 @SuppressWarnings("unused")
 public class NekoAyuMomentsSettingsActivity extends BaseNekoXSettingsActivity {
@@ -74,6 +75,8 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell customDeletedMarkRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomDeletedMark(), "", null));
     private final AbstractConfigCell dividerCustomExperimentalRow = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell localPremiumRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.localPremium));
+    private final AbstractConfigCell hihigramEmojiStatusRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHihigramEmojiStatus(), getString(R.string.HihigramEmojiStatusAbout)));
+    private final AbstractConfigCell localStarsRow = cellGroup.appendCell(new ConfigCellCustom("HihigramLocalStarsTitle", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.HihigramLocalStarsTitle));
     private final AbstractConfigCell disableAdsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableAds));
     private final AbstractConfigCell showGhostModeStatusRow = cellGroup.appendCell(new ConfigCellCustom("GhostModeStatusIndicator", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     private final AbstractConfigCell dividerCustomExperimentalBottomRow = cellGroup.appendCell(new ConfigCellDivider());
@@ -126,8 +129,19 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXSettingsActivity {
                 notifyRowChanged(deletedMessagesPreviewRow);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             } else if (key.equals(NekoConfig.localPremium.getKey())) {
+                HihigramEmojiStatusHelper.onSettingsChanged(currentAccount);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+            } else if (key.equals(NaConfig.INSTANCE.getHihigramEmojiStatus().getKey())) {
+                boolean enabled = NaConfig.INSTANCE.getHihigramEmojiStatus().Bool();
+                HihigramEmojiStatusHelper.setPublishingEnabled(currentAccount, enabled);
+                if (enabled && !HihigramEmojiStatusHelper.isPublishingConfigured() && getParentActivity() != null) {
+                    showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                            .setTitle(getString(R.string.HihigramEmojiStatus))
+                            .setMessage(getString(R.string.HihigramEmojiStatusNotConfigured))
+                            .setPositiveButton(getString(R.string.OK), null)
+                            .create());
+                }
             } else if (key.equals(NekoConfig.disableAds.getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
                 for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
@@ -148,6 +162,9 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXSettingsActivity {
         AbstractConfigCell row = cellGroup.rows.get(position);
         if (row == deletedMarkRow) {
             showDeletedMarkDialog();
+            return;
+        } else if (row == localStarsRow) {
+            presentFragment(new HihigramLocalStarsActivity(currentAccount));
             return;
         } else if (row == showGhostModeStatusRow) {
             NekoConfig.showGhostModeStatus.toggleConfigBool();
@@ -414,6 +431,8 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXSettingsActivity {
             } else if (row == deletedMarkColorRow) {
                 DeletedMessagesColorPickerCell colorPickerCell = (DeletedMessagesColorPickerCell) holder.itemView;
                 colorPickerCell.setSelectedColorId(NaConfig.INSTANCE.getDeletedIconColor().Int(), false);
+            } else if (row == localStarsRow) {
+                ((TextSettingsCell) holder.itemView).setText(getString(R.string.HihigramLocalStarsTitle), cellGroup.needSetDivider(localStarsRow));
             } else if (row == showGhostModeStatusRow) {
                 TextCheckCell textCheckCell = (TextCheckCell) holder.itemView;
                 textCheckCell.setEnabled(true, null);

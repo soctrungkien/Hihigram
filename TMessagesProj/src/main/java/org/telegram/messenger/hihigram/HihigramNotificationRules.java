@@ -14,8 +14,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Map;
 
-import xyz.nextalone.nagram.NaConfig;
-
 /** Local notification filters. These never enable a notification that Telegram has muted. */
 public final class HihigramNotificationRules {
     public static final int INHERIT = -1;
@@ -164,10 +162,6 @@ public final class HihigramNotificationRules {
         // Authentication, login codes and security service messages are never filtered by this feature.
         if (isSecurityAlert(message)) {
             return true;
-        }
-        if (NaConfig.INSTANCE.getHideReactionNotifications().Bool()
-                && (message.isReactionPush || message.isStoryReactionPush)) {
-            return false;
         }
         if (!isEnabled() || !isIncomingRuleMessage(message, ownerId)) {
             return true;

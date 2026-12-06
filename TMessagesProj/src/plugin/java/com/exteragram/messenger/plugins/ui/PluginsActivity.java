@@ -146,11 +146,11 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
         });
 
         ActionBarMenuItem catalogItem = menu.addItem(3, R.drawable.settings_business);
-        catalogItem.setContentDescription(LocaleController.getString(R.string.PluginCatalog));
+        catalogItem.setContentDescription(com.exteragram.messenger.plugins.PluginStrings.get(R.string.HihigramPluginCatalog));
         catalogItem.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                presentFragment(new PluginCatalogActivity(PluginCatalogController.ALL_REPOSITORIES));
+                presentFragment(new PluginCatalogActivity(PluginCatalogController.DEFAULT_REPOSITORY_ID));
             }
         });
         return view;

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramOcrCopyText">Sao chép văn bản từ ảnh</string>
+    <string name="HihigramOcrRecognizing">Đang nhận dạng văn bản…</string>
+    <string name="HihigramOcrCopied">Đã sao chép văn bản trong ảnh vào bộ nhớ tạm</string>
+    <string name="HihigramOcrNoText">Không tìm thấy văn bản trong ảnh này</string>
+    <string name="HihigramOcrUnavailable">Tính năng nhận dạng văn bản trên thiết bị chưa khả dụng. Vui lòng thử lại sau.</string>
+    <string name="HihigramOcrError">Không thể sao chép văn bản từ ảnh này. Vui lòng thử lại.</string>
+</resources>

@@ -1484,7 +1484,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 } else {
                     String mess = customDialog.message;
                     if (mess.length() > 150) {
-                        mess = mess.substring(0, 150);
+                        mess = mess.substring(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                     }
                     if (useForceThreeLines || SharedConfig.useThreeLinesLayout) {
                         stringBuilder = formatInternal(messageFormatType, mess, messageNameString);
@@ -1724,7 +1724,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         } else if (draftMessage != null) {
                             mess = draftMessage.message;
                             if (mess.length() > 150) {
-                                mess = mess.subSequence(0, 150);
+                                mess = mess.subSequence(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                             }
                         } else {
                             mess = "";
@@ -1732,9 +1732,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         Spannable messSpan = new SpannableString(mess);
                         if (draftMessage != null) {
                             MediaDataController.addTextStyleRuns(draftMessage, messSpan, TextStyleSpan.FLAG_STYLE_SPOILER | TextStyleSpan.FLAG_STYLE_STRIKE);
-                            if (draftMessage != null && draftMessage.entities != null) {
-                                MediaDataController.addAnimatedEmojiSpans(draftMessage.entities, messSpan, currentMessagePaint == null ? null : currentMessagePaint.getFontMetricsInt());
-                            }
+                            MediaDataController.addAnimatedEmojiSpans(draftMessage.entities, messSpan, currentMessagePaint == null ? null : currentMessagePaint.getFontMetricsInt());
                         } else if (draftVoice) {
                             messSpan.setSpan(new ForegroundColorSpanThemable(Theme.key_chats_actionMessage, resourcesProvider), 0, messSpan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                         }
@@ -2781,7 +2779,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
             CharSequence mess = messageString;
             if (mess.length() > 150) {
-                mess = mess.subSequence(0, 150);
+                mess = mess.subSequence(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
             }
             if (!useForceThreeLines && !SharedConfig.useThreeLinesLayout || hasTags() || messageNameString != null) {
                 mess = AndroidUtilities.replaceNewLines(mess);
@@ -6234,7 +6232,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 stringBuilder = new SpannableStringBuilder(emoji).append(text);
             } else {
                 if (mess.length() > 150) {
-                    mess = mess.subSequence(0, 150);
+                    mess = mess.subSequence(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                 }
                 SpannableString msgBuilder = new SpannableString(mess);
                 if (message != null) {
@@ -6350,7 +6348,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
             } else {
                 if (mess.length() > 150) {
-                    mess = mess.subSequence(0, 150);
+                    mess = mess.subSequence(0, MessageObject.getHihigramSafeTextEnd(mess, 150));
                 }
                 mess = AndroidUtilities.replaceNewLines(mess);
             }

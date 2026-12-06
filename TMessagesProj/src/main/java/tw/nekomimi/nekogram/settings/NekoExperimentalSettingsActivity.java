@@ -28,7 +28,6 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextSettingsCell;
-import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UndoView;
@@ -154,19 +153,14 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell enablePanguOnSendingRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnablePanguOnSending(), getString(R.string.PanguInfo)));
     private final AbstractConfigCell dividerPangu = cellGroup.appendCell(new ConfigCellDivider());
 
-    // Feature inspiration only: Mango source and artwork are not imported.
+    // Additional controls; equivalent upstream settings stay on their original pages.
     private final AbstractConfigCell headerHihigramExtras = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramExtras)));
-    private final AbstractConfigCell extrasAboutRow = cellGroup.appendCell(new ConfigCellCustom("HihigramExtrasAbout", CellGroup.ITEM_TYPE_TEXT, false));
     private final AbstractConfigCell autoReadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoRead(), getString(R.string.HihigramAutoReadDefaultAbout)));
     private final AbstractConfigCell autoReadRulesRow = cellGroup.appendCell(new ConfigCellCustom("HihigramAutoReadRulesHeader", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
     private final AbstractConfigCell confirmSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmSend()));
-    private final AbstractConfigCell confirmVoiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmVoice(), getString(R.string.HihigramConfirmVoiceAbout)));
     private final AbstractConfigCell confirmBotCommandRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmBotCommand()));
-    private final AbstractConfigCell disableDoubleTapReactionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableDoubleTapReaction()));
     private final AbstractConfigCell hideReactionListRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactionList(), getString(R.string.HihigramHideReactionListAbout)));
-    private final AbstractConfigCell hideReactionNotificationsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactionNotifications()));
     private final AbstractConfigCell collapseKeyboardAfterSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseKeyboardAfterSend()));
-    private final AbstractConfigCell hideStickerTimeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideStickerTime()));
     private final AbstractConfigCell hideProxyIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideProxyIcon()));
     private final AbstractConfigCell disablePullDownSearchRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisablePullDownSearch(), getString(R.string.HihigramDisablePullDownSearchAbout)));
     private final AbstractConfigCell collapseMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseMessageMenu(), getString(R.string.HihigramCompactMessageMenuAbout)));
@@ -390,10 +384,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
                     textCheckCell.setTextAndValueAndCheck(getString(R.string.SensitiveDisableFiltering), getString(R.string.SensitiveAbout), sensitiveEnabled, true, true);
                     textCheckCell.setEnabled(sensitiveCanChange, null);
-                }
-            } else if (holder.itemView instanceof TextInfoPrivacyCell infoCell) {
-                if (position == cellGroup.rows.indexOf(extrasAboutRow)) {
-                    infoCell.setText(getString(R.string.HihigramExtrasAbout));
                 }
             } else if (holder.itemView instanceof TextDetailSettingsCell detailCell) {
                 detailCell.setMultilineDetail(true);

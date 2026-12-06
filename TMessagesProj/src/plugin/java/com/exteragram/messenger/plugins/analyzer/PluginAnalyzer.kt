@@ -26,13 +26,14 @@ import android.os.Parcel
 import android.os.Process
 import android.os.RemoteException
 import android.os.SystemClock
-import com.exteragram.messenger.plugins.updates.sha256Hex
+import com.exteragram.messenger.plugins.updates.toHex
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ApplicationLoader
 import org.telegram.messenger.DispatchQueue
 import org.telegram.messenger.FileLog
 import org.telegram.tgnet.TLRPC
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -198,7 +199,27 @@ object PluginAnalyzer {
         val task = Task()
         liveTasks.incrementAndGet()
         queue.postRunnable {
-            val result = run(request, task)
+            val nativeResult = run(request, task).let { result ->
+                if (request.previousPath != null && result.diff == null && !result.diffUnavailable) {
+                    Result(result.status, result.snapshot, result.report, message = result.message,
+                        sha256 = result.sha256, diffUnavailable = true)
+                } else {
+                    result
+                }
+            }
+            val result = if (!task.cancelled && nativeResult.report == null && nativeResult.snapshot != null && nativeResult.sha256 != null) {
+                // Never execute/import plugin source. This bounded text-only fallback is labeled
+                // separately by the UI and is not stored as a successful native analyzer report.
+                val report = runCatching {
+                    LocalPluginHeuristics.analyze(nativeResult.snapshot)?.takeIf {
+                        nativeResult.snapshot.sha256Hex() == nativeResult.sha256
+                    }
+                }.onFailure { FileLog.e(it) }.getOrNull()
+                Result(nativeResult.status, nativeResult.snapshot, report = report, message = nativeResult.message,
+                    sha256 = nativeResult.sha256, diffUnavailable = request.previousPath != null)
+            } else {
+                nativeResult
+            }
             if (task.cancelled) {
                 result.snapshot?.delete()
                 return@postRunnable
@@ -228,24 +249,65 @@ object PluginAnalyzer {
     }
 
     fun installCopy(snapshot: File?, sourcePath: String, sha256: String): File? {
+        var copy: File? = null
         try {
-            if (snapshot != null && snapshot.isFile && snapshot.sha256Hex() == sha256) {
+            if (snapshot != null && snapshot.isFile && snapshot.length() <= MAX_FILE_BYTES && snapshot.sha256Hex() == sha256) {
                 return snapshot
             }
             val source = File(sourcePath)
             if (!source.isFile || source.length() > MAX_FILE_BYTES) {
                 return null
             }
-            val copy = newSnapshot(source)
-            source.copyTo(copy, overwrite = true)
-            if (copy.sha256Hex() == sha256) {
-                return copy
+            val candidate = newSnapshot(source)
+            copy = candidate
+            copyBounded(source, candidate)
+            if (candidate.sha256Hex() == sha256) {
+                copy = null
+                return candidate
             }
-            copy.delete()
         } catch (e: Exception) {
             FileLog.e(e)
+        } finally {
+            copy?.delete()
         }
         return null
+    }
+
+    private class FileTooLargeException : IOException("plugin file exceeds review limit")
+
+    private fun File.sha256Hex(): String {
+        if (!isFile) throw IOException("plugin file not found")
+        if (length() > MAX_FILE_BYTES) throw FileTooLargeException()
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        inputStream().use { input ->
+            val buffer = ByteArray(8192)
+            var total = 0L
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > MAX_FILE_BYTES) throw FileTooLargeException()
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().toHex()
+    }
+
+    /** Bound the stream too: a length check alone does not cover a concurrent writer. */
+    private fun copyBounded(source: File, target: File) {
+        source.inputStream().use { input ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(8192)
+                var total = 0L
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    total += count
+                    if (total > MAX_FILE_BYTES) throw FileTooLargeException()
+                    output.write(buffer, 0, count)
+                }
+            }
+        }
     }
 
     private fun newSnapshot(source: File): File {
@@ -265,15 +327,26 @@ object PluginAnalyzer {
         if (source.length() > MAX_FILE_BYTES) {
             return Result(STATUS_TOO_LARGE, null)
         }
-        val snapshot: File
-        val sha256: String
-        try {
-            snapshot = newSnapshot(source)
-            source.copyTo(snapshot, overwrite = true)
-            sha256 = snapshot.sha256Hex()
+        val snapshot = try {
+            newSnapshot(source)
         } catch (e: Exception) {
             FileLog.e(e)
             return Result(STATUS_FAILED, null, message = e.toString())
+        }
+        val sha256: String
+        try {
+            copyBounded(source, snapshot)
+            sha256 = snapshot.sha256Hex()
+        } catch (_: FileTooLargeException) {
+            snapshot.delete()
+            return Result(STATUS_TOO_LARGE, null)
+        } catch (e: Exception) {
+            snapshot.delete()
+            FileLog.e(e)
+            return Result(STATUS_FAILED, null, message = e.toString())
+        }
+        if (buildId == null && readyUpdates().isEmpty()) {
+            return Result(STATUS_UNAVAILABLE, snapshot, message = "analyzer is not packaged in this build", sha256 = sha256)
         }
         if (task.cancelled) {
             return Result(STATUS_FAILED, snapshot, sha256 = sha256)

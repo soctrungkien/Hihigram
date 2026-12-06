@@ -176,6 +176,76 @@ public class AnimatedEmojiSpan extends ReplacementSpan {
         }
     }
 
+    /** Explicitly local emoji: serialize as text, never as a custom_emoji entity. */
+    public static final class HihigramEmojiSpan extends AnimatedEmojiSpan {
+        public final boolean fromTag;
+
+        public HihigramEmojiSpan(long documentId, float scale, Paint.FontMetricsInt fontMetrics, boolean fromTag) {
+            super(documentId, scale, fontMetrics);
+            this.fromTag = fromTag;
+        }
+
+        public String getTag() {
+            return "<hihigram-emoji>" + getDocumentId() + "</hihigram-emoji>";
+        }
+    }
+
+    public float getScale() {
+        return scale;
+    }
+
+    /** Expand only a copy, so a cancelled/failed send cannot change the editor or its spans. */
+    public static CharSequence serializeHihigramEmoji(CharSequence text) {
+        if (!(text instanceof Spanned)) {
+            return text;
+        }
+        Spanned spanned = (Spanned) text;
+        HihigramEmojiSpan[] tags = spanned.getSpans(0, spanned.length(), HihigramEmojiSpan.class);
+        if (tags.length == 0) {
+            return text;
+        }
+        final SpannableStringBuilder result = new SpannableStringBuilder(text);
+        java.util.Arrays.sort(tags, (a, b) -> Integer.compare(spanned.getSpanStart(b), spanned.getSpanStart(a)));
+        for (HihigramEmojiSpan tag : tags) {
+            int start = result.getSpanStart(tag);
+            int end = result.getSpanEnd(tag);
+            result.removeSpan(tag);
+            if (start < 0 || end <= start || end > result.length() || tag.getDocumentId() <= 0) {
+                continue;
+            }
+            String marker = tag.getTag();
+            // Received/draft markers already occupy their full wire range. A damaged
+            // marker must stay literal rather than being reconstructed from a stale span.
+            if (tag.fromTag || TextUtils.equals(result.subSequence(start, end), marker)) {
+                continue;
+            }
+            Object[] spans = result.getSpans(start, end, Object.class);
+            int[] starts = new int[spans.length];
+            int[] ends = new int[spans.length];
+            int[] flags = new int[spans.length];
+            int delta = marker.length() - (end - start);
+            for (int i = 0; i < spans.length; i++) {
+                starts[i] = result.getSpanStart(spans[i]);
+                ends[i] = result.getSpanEnd(spans[i]);
+                flags[i] = result.getSpanFlags(spans[i]);
+                if (spans[i] instanceof AnimatedEmojiSpan || spans[i] instanceof Emoji.EmojiSpan) {
+                    result.removeSpan(spans[i]);
+                }
+            }
+            result.replace(start, end, marker);
+            // Replacement can discard an exclusive span exactly covering the emoji.
+            // Restore formatting/links/quotes against the expanded UTF-16 range.
+            for (int i = 0; i < spans.length; i++) {
+                if (spans[i] instanceof AnimatedEmojiSpan || spans[i] instanceof Emoji.EmojiSpan
+                        || spans[i] instanceof android.text.NoCopySpan || starts[i] >= end || ends[i] <= start) {
+                    continue;
+                }
+                result.setSpan(spans[i], Math.min(starts[i], start), ends[i] > end ? ends[i] + delta : start + marker.length(), flags[i]);
+            }
+        }
+        return result;
+    }
+
     public AnimatedEmojiSpan setSize(int size) {
         this.size = size;
         return this;
@@ -1034,7 +1104,10 @@ public class AnimatedEmojiSpan extends ReplacementSpan {
 
     public static AnimatedEmojiSpan cloneSpan(AnimatedEmojiSpan span, Paint.FontMetricsInt fontMetricsInt) {
         AnimatedEmojiSpan animatedEmojiSpan;
-        if (span.document != null) {
+        if (span instanceof HihigramEmojiSpan) {
+            animatedEmojiSpan = new HihigramEmojiSpan(span.getDocumentId(), span.scale, fontMetricsInt != null ? fontMetricsInt : span.fontMetrics, ((HihigramEmojiSpan) span).fromTag);
+            animatedEmojiSpan.document = span.document;
+        } else if (span.document != null) {
             animatedEmojiSpan = new AnimatedEmojiSpan(span.document, span.scale, fontMetricsInt != null ? fontMetricsInt : span.fontMetrics);
         } else {
             animatedEmojiSpan = new AnimatedEmojiSpan(span.documentId, span.scale, fontMetricsInt != null ? fontMetricsInt : span.fontMetrics);

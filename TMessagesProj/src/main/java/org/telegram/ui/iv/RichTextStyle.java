@@ -8,6 +8,7 @@ import android.text.Spanned;
 import android.text.style.CharacterStyle;
 
 import org.telegram.messenger.Emoji;
+import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_iv;
@@ -85,6 +86,9 @@ public class RichTextStyle {
     private static CharSequence toSpannable(TL_iv.RichText rt, TL_iv.PageBlock block, boolean allowInlineButtons) {
         SpannableStringBuilder sb = new SpannableStringBuilder();
         append(sb, rt, 0, block, allowInlineButtons);
+        if (!(block instanceof TL_iv.pageBlockPreformatted)) {
+            MessageObject.replaceHihigramEmojiTags(sb, null, Theme.chat_msgTextPaint.getFontMetricsInt());
+        }
         return sb;
     }
 
@@ -288,6 +292,7 @@ public class RichTextStyle {
     // ---------- Spannable -> model ----------
 
     public static TL_iv.RichText fromSpannable(CharSequence cs) {
+        cs = AnimatedEmojiSpan.serializeHihigramEmoji(cs);
         int n = cs == null ? 0 : cs.length();
         if (n == 0) {
             return new TL_iv.textEmpty();

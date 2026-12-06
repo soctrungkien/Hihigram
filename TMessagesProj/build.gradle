@@ -14,6 +14,7 @@ plugins {
     id 'com.google.devtools.ksp' version '2.3.0'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
+    id 'com.movtery.buildkeys'
     id 'org.telegram.build-plugin'
     id 'org.telegram.build-app-plugin'
     id 'idea'
@@ -74,6 +75,13 @@ if (properties != null) {
 keystorePwd = keystorePwd ?: System.getenv('KEYSTORE_PASS')
 alias = alias ?: System.getenv('ALIAS_NAME')
 pwd = pwd ?: System.getenv('ALIAS_PASS')
+
+buildKeys {
+    packageName = 'xyz.nextalone.nagram.config'
+    // Upstream's Groovy API uses the positional hidden argument. No BuildConfig copy.
+    // This is reversible APK obfuscation, not encryption or server-side authorization.
+    string('TG_BADGE_EMOJI_APIKEY', properties?.getProperty('TG_BADGE_EMOJI_APIKEY') ?: '', true)
+}
 
 def nativeTarget = System.getenv('NATIVE_TARGET') ?: ''
 // Plugin package is arm-only: shadowhook doesn't support x86.

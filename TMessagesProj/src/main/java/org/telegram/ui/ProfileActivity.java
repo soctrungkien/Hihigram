@@ -136,6 +136,8 @@ import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
 import com.exteragram.messenger.badges.ApiBadgeController;
+import com.exteragram.messenger.badges.BadgesController;
+import com.exteragram.messenger.api.dto.BadgeDTO;
 import com.exteragram.messenger.export.ui.ExportActivity;
 import com.exteragram.messenger.export.ui.ExportUiHelper;
 import com.exteragram.messenger.plugins.PluginsConstants;
@@ -435,6 +437,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private Long emojiStatusGiftId;
     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable emojiStatusDrawable;
     private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable botVerificationDrawable;
+    private AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable profileBadgeDrawable;
     private Drawable verifiedCheckDrawable;
     private CrossfadeDrawable verifiedCrossfadeDrawable;
     private CrossfadeDrawable premiumCrossfadeDrawable;
@@ -3611,6 +3614,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (botVerificationDrawable != null) {
                     botVerificationDrawable.attach();
                 }
+                if (profileBadgeDrawable != null) {
+                    profileBadgeDrawable.attach();
+                }
             }
 
             @Override
@@ -3622,6 +3628,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (botVerificationDrawable != null) {
                     botVerificationDrawable.detach();
+                }
+                if (profileBadgeDrawable != null) {
+                    profileBadgeDrawable.detach();
                 }
             }
         };
@@ -11993,6 +12002,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private Drawable getBotVerificationDrawable(long icon, boolean animated) {
         if (botVerificationDrawable == null) {
             botVerificationDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(17), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
+            botVerificationDrawable.setCurrentAccount(currentAccount);
             botVerificationDrawable.offset(0, dp(1));
             if (fragmentViewAttached) {
                 botVerificationDrawable.attach();
@@ -12007,9 +12017,36 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return botVerificationDrawable;
     }
 
+    private void placeProfileBadge(Drawable badge, String description) {
+        if (badge == null) return;
+        if (nameTextView.getRightDrawable() == null) {
+            nameTextView.setRightDrawable(badge);
+            nameTextViewRightDrawableContentDescription = description;
+        } else if (nameTextView.getRightDrawable2() == null) {
+            nameTextView.setRightDrawable2(badge);
+            nameTextViewRightDrawable2ContentDescription = description;
+        }
+    }
+
+    private Drawable getProfileBadgeDrawable(BadgeDTO badge) {
+        if (badge == null || badge.documentId <= 0) {
+            if (profileBadgeDrawable != null) profileBadgeDrawable.set((Drawable) null, false);
+            return null;
+        }
+        if (profileBadgeDrawable == null) {
+            profileBadgeDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, dp(22), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
+            profileBadgeDrawable.setCurrentAccount(currentAccount);
+            if (fragmentViewAttached) profileBadgeDrawable.attach();
+        }
+        profileBadgeDrawable.set(badge.documentId, false);
+        updateEmojiStatusDrawableColor();
+        return profileBadgeDrawable;
+    }
+
     private Drawable getEmojiStatusDrawable(TLRPC.EmojiStatus emojiStatus, boolean switchable, boolean animated) {
         if (emojiStatusDrawable == null) {
             emojiStatusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(24), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
+            emojiStatusDrawable.setCurrentAccount(currentAccount);
             if (fragmentViewAttached) {
                 emojiStatusDrawable.attach();
             }
@@ -12062,6 +12099,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final int color = ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0xffffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), Math.max(mediaHeaderAnimationProgress, headerBlurFactor));
         if (emojiStatusDrawable != null) {
             emojiStatusDrawable.setColor(color);
+        }
+        if (profileBadgeDrawable != null) {
+            profileBadgeDrawable.setColor(color);
         }
         if (botVerificationDrawable != null) {
             botVerificationDrawable.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0x99ffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress));
@@ -12307,8 +12347,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } : null);
                 Drawable leftIcon = currentEncryptedChat != null ? getLockIconDrawable() : null;
                 Drawable apiBadgeDrawable = ApiBadgeController.INSTANCE.getBadgeDrawable(userId);
+                BadgeDTO exteraBadge = BadgesController.getBadge(user, currentAccount);
+                Drawable exteraBadgeDrawable = getProfileBadgeDrawable(exteraBadge);
                 boolean rightIconIsPremium = false, rightIconIsStatus = false;
                 nameTextView.setRightDrawableOutside(false);
+                nameTextView.setRightDrawableOnClick(null);
                 if (user.scam || user.fake) {
                     nameTextView.setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
                     nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
@@ -12322,33 +12365,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setRightDrawable2(null);
                     nameTextViewRightDrawable2ContentDescription = null;
                 }
-                Long localEmojiDocId = user.self ? UserObject.getEmojiStatusDocumentId(user) : null;
-                TLRPC.EmojiStatus displayedEmojiStatus = user.emoji_status;
-                if (user.self && localEmojiDocId != null && localEmojiDocId != 0 && DialogObject.getEmojiStatusDocumentId(displayedEmojiStatus) == 0) {
-                    TLRPC.TL_emojiStatus localStatus = new TLRPC.TL_emojiStatus();
-                    localStatus.document_id = localEmojiDocId;
-                    displayedEmojiStatus = localStatus;
-                }
+                TLRPC.EmojiStatus displayedEmojiStatus = UserObject.getEmojiStatusForDisplay(user);
                 if (!MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(displayedEmojiStatus) != 0) {
                     rightIconIsStatus = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(displayedEmojiStatus, true, true));
-                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
+                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.PremiumPreviewEmojiStatus);
                 } else if (getMessagesController().isPremiumUser(user)) {
                     rightIconIsPremium = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(null, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
                 } else {
-                    nameTextView.setRightDrawable(apiBadgeDrawable);
-                    nameTextViewRightDrawableContentDescription = apiBadgeDrawable != null ? LocaleController.getString(R.string.HihigramBadge) : null;
+                    nameTextView.setRightDrawable(null);
+                    nameTextViewRightDrawableContentDescription = null;
                 }
-                if (rightIconIsStatus || rightIconIsPremium) {
-                    // Hihigram: premium users keep the star / emoji status in the main slot,
-                    // the badge goes to the second slot when it is free.
-                    if (apiBadgeDrawable != null && nameTextView.getRightDrawable2() == null) {
-                        nameTextView.setRightDrawable2(apiBadgeDrawable);
-                        nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.HihigramBadge);
-                    }
-                }
+                // Optional provenance badges never displace Telegram status, scam/fake,
+                // verification or mute indicators. Hihigram keeps its existing priority.
+                placeProfileBadge(apiBadgeDrawable, LocaleController.getString(R.string.HihigramBadge));
+                placeProfileBadge(exteraBadgeDrawable, BadgesController.getBadgeContentDescription(exteraBadge));
                 if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
                     leftIcon = getBotVerificationDrawable(user.bot_verification_icon, false);
@@ -12591,16 +12624,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 nameTextView.setLeftDrawable(null);
                 nameTextView.setRightDrawableOutside(false);
                 nameTextView.setRightDrawableOnClick(null);
+                nameTextViewRightDrawableContentDescription = null;
                 nameTextViewRightDrawable2ContentDescription = null;
                 if (chat.scam || chat.fake) {
                     nameTextView.setRightDrawable2(getScamDrawable(chat.scam ? 0 : 1));
-                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.ScamMessage);
+                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
                 } else if (chat.verified) {
                     nameTextView.setRightDrawable2(getVerifiedCrossfadeDrawable());
-                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrVerified);
+                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
+                } else if (getMessagesController().isDialogMuted(-chat.id, topicId)) {
+                    nameTextView.setRightDrawable2(getThemedDrawable(Theme.key_drawable_muteIconDrawable));
+                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.NotificationsMuted);
                 } else {
                     nameTextView.setRightDrawable2(null);
-                    nameTextViewRightDrawableContentDescription = null;
                 }
                 if (DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(chat.emoji_status, true, false));
@@ -12623,6 +12659,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else {
                     nameTextView.setRightDrawable(null);
                 }
+                BadgeDTO exteraBadge = !isTopic ? BadgesController.getBadge(chat, currentAccount) : null;
+                placeProfileBadge(getProfileBadgeDrawable(exteraBadge), BadgesController.getBadgeContentDescription(exteraBadge));
                 if (chat.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
                     nameTextView.setLeftDrawable(getBotVerificationDrawable(chat.bot_verification_icon, false));

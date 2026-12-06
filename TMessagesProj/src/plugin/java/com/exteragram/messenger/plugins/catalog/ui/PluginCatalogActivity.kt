@@ -27,6 +27,8 @@ import com.exteragram.messenger.TabIconsMode
 import com.exteragram.messenger.badges.BadgesController
 import com.exteragram.messenger.compat.*
 import com.exteragram.messenger.plugins.Plugin
+import com.exteragram.messenger.plugins.PluginStrings
+import com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet.PluginInstallParams
 import com.exteragram.messenger.plugins.PluginsController
 import com.exteragram.messenger.plugins.catalog.CatalogPlugin
 import com.exteragram.messenger.plugins.catalog.GitPluginRepository
@@ -41,12 +43,14 @@ import com.exteragram.messenger.utils.AppUtils
 import com.exteragram.messenger.utils.text.LocaleUtils
 import org.telegram.messenger.AndroidUtilities
 import org.telegram.messenger.ChatObject
+import org.telegram.messenger.DialogObject
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.MediaDataController
 import org.telegram.messenger.NotificationCenter
 import org.telegram.messenger.R
 import org.telegram.messenger.browser.Browser
+import org.telegram.tgnet.TLRPC
 import org.telegram.ui.ActionBar.ActionBar
 import org.telegram.ui.ActionBar.ActionBarMenuItem
 import org.telegram.ui.ActionBar.ActionBarPopupWindow
@@ -97,7 +101,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         get() = PluginCatalogController.getInstance(currentAccount)
 
     override fun getTitle(): String =
-        messagesController.getChat(repositoryId)?.title ?: repository?.title ?: getString(R.string.PluginCatalog)
+        messagesController.getChat(repositoryId)?.title ?: repository?.title ?: PluginStrings.get(R.string.HihigramPluginCatalog)
 
     override fun createView(context: Context): View {
         val contentView = super.createView(context)
@@ -137,7 +141,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
                 setSearchPaddingStart(7)
                 setSearchFieldHint(getString(R.string.Search))
             }
-        avatarContainer = object : ChatAvatarContainer(context, null, false, resourceProvider) {
+        avatarContainer = object : ChatAvatarContainer(context, this@PluginCatalogActivity, false, resourceProvider) {
             override fun useAnimatedSubtitle(): Boolean = true
         }.apply {
             ChatHeaderUiHelper.setupGlassAvatarContainer(this)
@@ -189,21 +193,24 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
             if (order == SORT_POPULAR && PluginRepositoryEntity.isGitId(repositoryId)) {
                 return@forEachIndexed
             }
-            sort.addChecked(currentOrder == order, getString(titleRes)) {
+            sort.addChecked(currentOrder == order, PluginStrings.get(titleRes)) {
                 o.dismiss()
                 setSortOrder(order)
             }
         }
 
-        o.add(R.drawable.msg_filter, getString(R.string.SortBy), getString(SORT_TITLES.getOrElse(currentOrder) { SORT_TITLES[SORT_UPDATED] })) { o.openSwipeback(sort) }
+        o.add(R.drawable.msg_filter, getString(R.string.SortBy), PluginStrings.get(SORT_TITLES.getOrElse(currentOrder) { SORT_TITLES[SORT_UPDATED] })) { o.openSwipeback(sort) }
         o.last?.setRightIcon(R.drawable.msg_arrowright)
         o.addGap()
         o.add(R.drawable.msg_retry, getString(R.string.Refresh)) { refresh() }
+        o.add(R.drawable.msg_folders, PluginStrings.get(R.string.HihigramPluginCatalogRepositories)) {
+            presentFragment(PluginRepositoriesActivity())
+        }
         if (!PluginRepositoryEntity.isGitId(repositoryId)) {
             o.add(R.drawable.msg_channel, getString(R.string.OpenChannel2)) { presentFragment(ChatActivity.of(-repositoryId)) }
         } else {
             repository?.url?.let { GitPluginRepository.getWebUrl(it, repository?.homepage) }?.let { webUrl ->
-                o.add(R.drawable.msg_openin, getString(R.string.PluginCatalogOpenRepository)) { Browser.openUrl(parentActivity, webUrl) }
+                o.add(R.drawable.msg_openin, PluginStrings.get(R.string.HihigramPluginCatalogOpenRepository)) { Browser.openUrl(parentActivity, webUrl) }
             }
         }
         repositoryLink()?.let { link ->
@@ -304,7 +311,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
                 if (category == null) {
                     view.addTab(index, 0, getString(R.string.FilterAllChatsShort), null, null, false, true, false)
                 } else {
-                    view.addTab(index, category.ordinal + 1, getString(category.titleRes), null, null, false, false, false)
+                    view.addTab(index, category.ordinal + 1, PluginStrings.get(category.titleRes), null, null, false, false, false)
                 }
             }
             view.selectTabWithStableId(selectedCategory?.let { it.ordinal + 1 } ?: 0)
@@ -316,6 +323,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
     override fun onFragmentCreate(): Boolean {
         notificationCenter.addObserver(this, NotificationCenter.pluginCatalogUpdated)
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.pluginsUpdated)
+        notificationCenter.addObserver(this, NotificationCenter.updateInterfaces)
         reloadCatalog()
         controller.loadRepositories { repositories ->
             repository = repositories.firstOrNull { it.repositoryId == repositoryId }
@@ -328,6 +336,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
     override fun onFragmentDestroy() {
         notificationCenter.removeObserver(this, NotificationCenter.pluginCatalogUpdated)
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.pluginsUpdated)
+        notificationCenter.removeObserver(this, NotificationCenter.updateInterfaces)
         super.onFragmentDestroy()
     }
 
@@ -340,6 +349,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
             }
 
             NotificationCenter.pluginsUpdated -> updateList()
+            NotificationCenter.updateInterfaces -> updateHeader()
         }
     }
 
@@ -371,9 +381,9 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
             }
             updateHeader()
             val bulletin = when {
-                changed == null -> BulletinFactory.of(this).createSimpleBulletin(R.raw.error, getString(R.string.PluginCatalogRefreshFailed))
-                changed == 0 -> BulletinFactory.of(this).createSimpleBulletin(R.raw.done, getString(R.string.PluginCatalogUpToDate))
-                else -> BulletinFactory.of(this).createSimpleBulletin(R.raw.done, LocaleController.formatPluralString("PluginCatalogNewVersions", changed))
+                changed == null -> BulletinFactory.of(this).createSimpleBulletin(R.raw.error, PluginStrings.get(R.string.HihigramPluginCatalogRefreshFailed))
+                changed == 0 -> BulletinFactory.of(this).createSimpleBulletin(R.raw.done, PluginStrings.get(R.string.HihigramPluginCatalogUpToDate))
+                else -> BulletinFactory.of(this).createSimpleBulletin(R.raw.done, PluginStrings.plural(changed, R.string.HihigramPluginCatalogNewVersionsOne, R.string.HihigramPluginCatalogNewVersionsOther))
             }
             bulletin.show()
         }
@@ -387,17 +397,26 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
 
     private fun updateHeader() {
         val container = avatarContainer ?: return
-        val chat = messagesController.getChat(repositoryId)
+        val telegramRepository = repositoryId > 0 && repository?.isGit != true
+        val chat = if (telegramRepository) messagesController.getChat(repositoryId) else null
+        val mutedIcon = if (telegramRepository && messagesController.isDialogMuted(-repositoryId, 0)) {
+            getThemedDrawable(Theme.key_drawable_muteIconDrawable)
+        } else null
         if (chat != null) {
-            container.setTitle(chat.title, chat.scam, chat.fake, chat.verified, false, BadgesController.getBadge(chat), chat.emoji_status, false)
+            container.setTitle(chat.title, chat.scam, chat.fake, chat.verified, false, BadgesController.getBadge(chat, currentAccount), chat.emoji_status, false)
+            container.setTitleIcons(container.getBotVerificationDrawable(DialogObject.getBotVerificationIcon(chat), false), mutedIcon)
             container.setChatAvatar(chat)
         } else {
             container.setTitle(getTitle())
+            if (telegramRepository) {
+                container.setProfileBadge(BadgesController.getBadge(TLRPC.TL_channel().apply { id = repositoryId }, currentAccount))
+            }
+            container.setTitleIcons(null, mutedIcon)
             container.avatarImageView.setImageDrawable(AvatarDrawable().apply { setInfo(repositoryId, getTitle(), null) })
         }
         val category = selectedCategory
         val count = if (category == null) plugins.size else plugins.count { category in it.categories }
-        container.setSubtitle(if (loaded && !refreshing) LocaleController.formatPluralString("PluginCatalogPlugins", count) else getString(R.string.PluginCatalogUpdating))
+        container.setSubtitle(if (loaded && !refreshing) PluginStrings.plural(count, R.string.HihigramPluginCatalogPluginsOne, R.string.HihigramPluginCatalogPluginsOther) else PluginStrings.get(R.string.HihigramPluginCatalogUpdating))
     }
 
     private fun updateList(animated: Boolean = true) {
@@ -420,7 +439,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         val skeletons = if (detailsAvailable && !searching && category == null) min(filtered.count { it.isPending }, MAX_SKELETONS) else 0
         if (visible.isEmpty() && skeletons == 0) {
             if (!searching && (!loaded || controller.isSyncing(repositoryId))) {
-                items.add(UItem.asHeader(getString(R.string.PluginCatalogAllPlugins)))
+                items.add(UItem.asHeader(PluginStrings.get(R.string.HihigramPluginCatalogAllPlugins)))
                 addSkeletons(items, MAX_SKELETONS)
                 items.add(UItem.asShadow(null))
             } else {
@@ -432,13 +451,13 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         val states = visible.associateWith(::getState)
         val updates = if (searching) emptyList() else visible.filter { states[it] == CatalogPluginCell.STATE_UPDATE }
         if (updates.isNotEmpty()) {
-            items.add(UItem.asHeader(getString(R.string.PluginCatalogUpdates)))
+            items.add(UItem.asHeader(PluginStrings.get(R.string.HihigramPluginCatalogUpdates)))
             updates.forEach { items.add(createItem(it, CatalogPluginCell.STATE_UPDATE, detailsAvailable)) }
             items.add(UItem.asShadow(null))
         }
         val installed = if (searching) emptyList() else visible.filter { states[it] == CatalogPluginCell.STATE_INSTALLED }
         if (installed.isNotEmpty()) {
-            items.add(UItem.asHeader(getString(R.string.PluginCatalogInstalled)))
+            items.add(UItem.asHeader(PluginStrings.get(R.string.HihigramPluginCatalogInstalled)))
             installed.forEach { items.add(createItem(it, CatalogPluginCell.STATE_INSTALLED, detailsAvailable)) }
             items.add(UItem.asShadow(null))
         }
@@ -446,13 +465,13 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         if (others.isEmpty() && skeletons == 0) {
             return
         }
-        items.add(UItem.asHeader(category?.let { getString(it.titleRes) } ?: getString(R.string.PluginCatalogAllPlugins)))
+        items.add(UItem.asHeader(category?.let { PluginStrings.get(it.titleRes) } ?: PluginStrings.get(R.string.HihigramPluginCatalogAllPlugins)))
         for (plugin in others) {
             items.add(createItem(plugin, states[plugin] ?: CatalogPluginCell.STATE_GET, detailsAvailable))
         }
         addSkeletons(items, skeletons)
         if (!detailsAvailable && others.any { it.isPending }) {
-            items.add(UItem.asShadow(getString(R.string.PluginCatalogEngineUnavailable)))
+            items.add(UItem.asShadow(PluginStrings.get(R.string.HihigramPluginCatalogEngineUnavailable)))
         } else {
             items.add(UItem.asShadow(null))
         }
@@ -536,7 +555,7 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
                 if (searching) "🔎" else "📂",
                 "100_100",
             )
-            view.setText(getString(if (searching) R.string.PluginsNotFound else R.string.PluginCatalogEmpty))
+            view.setText(if (searching) getString(R.string.PluginsNotFound) else PluginStrings.get(R.string.HihigramPluginCatalogEmpty))
             view.tag = tag
         }
         return view
@@ -564,20 +583,16 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
             if (file == null) {
                 BulletinFactory.of(this).createSimpleBulletin(
                     R.raw.error,
-                    LocaleController.formatString(R.string.PluginCatalogDownloadFailed, plugin.fileName),
+                    PluginStrings.format(R.string.HihigramPluginCatalogDownloadFailed, plugin.fileName),
                 ).show()
                 return@downloadPlugin
             }
-            // Hihigram's controller takes the downloaded file path plus the trust flag
-            // that upstream derives from the channel message (Git-index files stay untrusted).
-            val trusted = messageObject?.let { message ->
-                when {
-                    message.isForwarded -> message.forwardedFromId?.let { BadgesController.isTrusted(-it) } ?: false
-                    message.isFromChannel && !message.isFromChat -> BadgesController.isTrusted(-message.dialogId)
-                    else -> false
-                }
-            } ?: false
-            PluginsController.getInstance().showInstallDialog(this, file.absolutePath, trusted)
+            // Carry the original account-bound Telegram provenance or index checksum,
+            // never a caller-computed safety boolean. Recheck ID/version on analyzed bytes.
+            val source = PluginInstallParams.of(messageObject, file.absolutePath)
+            val params = PluginInstallParams(file.absolutePath, source.sourceId, source.sourceRecognizedBy,
+                plugin.sha256, plugin.pluginId, plugin.metadata?.version)
+            PluginsController.getInstance().showInstallDialog(this, params)
         }
     }
 
@@ -622,10 +637,10 @@ class PluginCatalogActivity(private val repositoryId: Long) : BasePreferencesAct
         private const val SORT_NEWEST = 2
         private const val SORT_NAME = 3
         private val SORT_TITLES = intArrayOf(
-            R.string.PluginCatalogSortUpdated,
-            R.string.PluginCatalogSortPopular,
-            R.string.PluginCatalogSortNewest,
-            R.string.PluginCatalogSortName,
+            R.string.HihigramPluginCatalogSortUpdated,
+            R.string.HihigramPluginCatalogSortPopular,
+            R.string.HihigramPluginCatalogSortNewest,
+            R.string.HihigramPluginCatalogSortName,
         )
         private val VERSION_NUMBER = Regex("\\d+(?:\\.\\d+)*")
         private const val NEW_PERIOD = 24 * 60 * 60

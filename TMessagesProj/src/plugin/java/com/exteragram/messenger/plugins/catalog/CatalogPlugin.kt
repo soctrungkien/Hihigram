@@ -29,6 +29,8 @@ class CatalogPlugin(
     val metadata: PluginMetadataEntity?,
     val views: Int,
     val publishedAt: Int,
+    val fileUrl: String?,
+    val sha256: String?,
 ) {
     val pluginId: String?
         get() = metadata?.takeIf { it.error == null }?.pluginId
@@ -44,7 +46,7 @@ class CatalogPlugin(
 
     companion object {
         fun from(row: CatalogEntryWithMetadata): CatalogPlugin = row.entry.run {
-            CatalogPlugin(repositoryId, entryId, date, updatedAt, documentId, fileName, size, caption, row.metadata, views, date)
+            CatalogPlugin(repositoryId, entryId, date, updatedAt, documentId, fileName, size, caption, row.metadata, views, date, fileUrl, sha256)
         }
 
         fun latestVersions(plugins: List<CatalogPlugin>): List<CatalogPlugin> {
@@ -62,7 +64,7 @@ class CatalogPlugin(
             }
             return versions.values.map { group ->
                 group.first().run {
-                    CatalogPlugin(repositoryId, entryId, date, updatedAt, documentId, fileName, size, caption, metadata, group.maxOf { it.views }, group.minOf { it.date })
+                    CatalogPlugin(repositoryId, entryId, date, updatedAt, documentId, fileName, size, caption, metadata, group.maxOf { it.views }, group.minOf { it.date }, fileUrl, sha256)
                 }
             }
         }

@@ -61,7 +61,10 @@ class CatalogRepositoryCell(
         setGravity(if (LocaleController.isRTL) Gravity.RIGHT else Gravity.LEFT)
         setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider))
     }
-    private val badge = AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleView, dp(20f))
+    private val badge = AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleView, dp(20f)).apply {
+        setCurrentAccount(currentAccount)
+    }
+    private var repository: PluginRepositoryEntity? = null
     private var needDivider = false
 
     init {
@@ -75,7 +78,9 @@ class CatalogRepositoryCell(
     }
 
     fun set(repository: PluginRepositoryEntity, subtitle: CharSequence, divider: Boolean) {
-        val chat = MessagesController.getInstance(currentAccount).getChat(repository.repositoryId)
+        this.repository = repository
+        val telegramRepository = repository.repositoryId > 0 && !repository.isGit
+        val chat = if (telegramRepository) MessagesController.getInstance(currentAccount).getChat(repository.repositoryId) else null
         avatarView.setRoundRadius(getAvatarCorners(AVATAR_SIZE))
         if (chat != null) {
             avatarDrawable.setInfo(currentAccount, chat)
@@ -85,18 +90,21 @@ class CatalogRepositoryCell(
             avatarView.setImageDrawable(avatarDrawable)
         }
         titleView.setText(Emoji.replaceEmoji(chat?.title ?: repository.title ?: repository.username ?: "", titleView.paint.fontMetricsInt, false))
-        val badgeDocumentId = if (chat != null) {
-            BadgesController.getBadge(chat)?.documentId
-        } else {
-            BadgesController.TRUSTED_BADGE.documentId.takeIf { BadgesController.isTrusted(repository.repositoryId) }
-        }
-        if (badgeDocumentId != null) {
-            badge.set(badgeDocumentId, false)
+        val badgeData = if (telegramRepository) {
+            BadgesController.getBadge(chat ?: TLRPC.TL_channel().apply { id = repository.repositoryId }, currentAccount)
+        } else null
+        if (badgeData != null) {
+            badge.set(badgeData.documentId, false)
             badge.color = Theme.getColor(Theme.key_chats_verifiedBackground, resourcesProvider)
             titleView.setRightDrawable(badge)
         } else {
             badge.set(null as TLRPC.Document?, false)
             titleView.setRightDrawable(null)
+        }
+        titleView.contentDescription = if (badgeData != null) {
+            "${titleView.text}, ${BadgesController.getBadgeContentDescription(badgeData)}"
+        } else {
+            titleView.text
         }
         subtitleView.setText(subtitle)
         needDivider = divider
@@ -111,17 +119,22 @@ class CatalogRepositoryCell(
         super.onAttachedToWindow()
         badge.attach()
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.emojiLoaded)
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.updateInterfaces)
+        repository?.let { set(it, subtitleView.text, needDivider) }
     }
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         badge.detach()
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded)
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.updateInterfaces)
     }
 
     override fun didReceivedNotification(id: Int, account: Int, vararg args: Any?) {
         if (id == NotificationCenter.emojiLoaded) {
             titleView.invalidate()
+        } else if (id == NotificationCenter.updateInterfaces && account == currentAccount) {
+            repository?.let { set(it, subtitleView.text, needDivider) }
         }
     }
 

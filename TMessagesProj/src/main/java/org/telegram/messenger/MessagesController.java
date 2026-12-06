@@ -148,6 +148,7 @@ import tw.nekomimi.nekogram.helpers.LocalNameHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import xyz.nextalone.nagram.NaConfig;
+import xyz.nextalone.nagram.helper.HihigramEmojiStatusHelper;
 import xyz.nextalone.nagram.helper.LocalFolderHelper;
 import xyz.nextalone.nagram.helper.LocalPremiumStatusHelper;
 
@@ -2720,11 +2721,19 @@ public class MessagesController extends BaseController implements NotificationCe
             r = req;
 
             TLRPC.User user = getUserConfig().getCurrentUser();
-            if (user != null) {
-                user.emoji_status = new_emoji_status;
-                getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
+            if (user == null || user.id != getUserConfig().getClientUserId()) {
+                return;
             }
-            LocalPremiumStatusHelper.apply(new_emoji_status);
+            // Local Premium must not turn a local selection into a Telegram status (or
+            // overwrite a real server status). Persist and publish for this account only.
+            if (!user.premium) {
+                LocalPremiumStatusHelper.apply(currentAccount, user.id, new_emoji_status);
+                getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_EMOJI_STATUS);
+                return;
+            }
+            user.emoji_status = new_emoji_status;
+            getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
         } else {
             TLRPC.TL_channels_updateEmojiStatus req = new TLRPC.TL_channels_updateEmojiStatus();
             req.channel = getInputChannel(-dialogId);
@@ -6600,6 +6609,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void cleanup() {
+        HihigramEmojiStatusHelper.onAccountCleanup(currentAccount);
         dialogsReset = null;
         getContactsController().cleanup();
         MediaController.getInstance().cleanup();

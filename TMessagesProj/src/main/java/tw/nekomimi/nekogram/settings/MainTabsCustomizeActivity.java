@@ -32,6 +32,7 @@ import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.glass.GlassTabView;
+import org.telegram.ui.LiquidMainTabsHost;
 import org.telegram.ui.MainTabsConfigManager;
 
 import java.util.ArrayList;
@@ -64,6 +65,9 @@ public class MainTabsCustomizeActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell previewInfoRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsCustomizeDesc", CellGroup.ITEM_TYPE_TEXT, false));
     private final AbstractConfigCell otherSettingsHeaderRow = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.OtherSettings)));
     private final AbstractConfigCell showTabTitlesRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsShowTitles", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell liquidGlassRow = LiquidMainTabsHost.isSupported()
+        ? cellGroup.appendCell(new ConfigCellCustom("MainTabsLiquidGlass", CellGroup.ITEM_TYPE_TEXT_CHECK, true))
+        : null;
     private final AbstractConfigCell bottomBarDisplayModeRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsDisplayMode", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell forceOpenChatsDividerRow = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell forceOpenChatsRow = cellGroup.appendCell(new ConfigCellCustom("MainTabsForceOpenChats", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
@@ -122,6 +126,12 @@ public class MainTabsCustomizeActivity extends BaseNekoXSettingsActivity {
                 previewCell.refreshTabs(getContext());
             }
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLayoutChanged);
+        } else if (row == liquidGlassRow) {
+            boolean enabled = NaConfig.INSTANCE.getMainTabsLiquidGlass().toggleConfigBool();
+            if (view instanceof TextCheckCell textCheckCell) {
+                textCheckCell.setChecked(enabled);
+            }
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLiquidGlassChanged);
         } else if (row == bottomBarDisplayModeRow) {
             showBottomBarDisplayModeDialog();
         } else if (row == forceOpenChatsRow) {
@@ -243,6 +253,9 @@ public class MainTabsCustomizeActivity extends BaseNekoXSettingsActivity {
             } else if (row == showTabTitlesRow) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
                 cell.setTextAndCheck(getString(R.string.MainTabsShowTitles), !NaConfig.INSTANCE.getMainTabsHideTitles().Bool(), true);
+            } else if (row == liquidGlassRow) {
+                TextCheckCell cell = (TextCheckCell) holder.itemView;
+                cell.setTextAndCheck(getString(R.string.MainTabsLiquidGlass), NaConfig.INSTANCE.getMainTabsLiquidGlass().Bool(), true);
             } else if (row == forceOpenChatsRow) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;
                 cell.setTextAndCheck(getString(R.string.MainTabsForceOpenChats), NaConfig.INSTANCE.getMainTabsForceOpenChats().Bool(), true);

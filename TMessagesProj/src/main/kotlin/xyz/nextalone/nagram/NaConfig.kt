@@ -1674,6 +1674,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val mainTabsLiquidGlass =
+        addConfig(
+            "MainTabsLiquidGlass",
+            ConfigItem.configTypeBool,
+            false
+        )
     val mainTabsForceOpenChats =
         addConfig(
             "MainTabsForceOpenChats",

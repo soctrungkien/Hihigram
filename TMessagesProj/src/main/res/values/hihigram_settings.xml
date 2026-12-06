@@ -5,4 +5,5 @@
     <string name="HihigramExtrasPerformanceAbout">Open live CPU, memory and app network statistics. Sampling stops when you leave this screen.</string>
     <string name="HihigramExtrasPinnedAbout">Enable search shortcuts and manage your locally pinned channels. No channel is joined automatically.</string>
     <string name="HihigramExtrasSecurityAbout">Review local protection and open Telegram’s passcode, two-step verification and active-session controls.</string>
+    <string name="MainTabsLiquidGlass">Liquid Glass tab bar</string>
 </resources>

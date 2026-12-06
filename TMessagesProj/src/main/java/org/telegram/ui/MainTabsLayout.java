@@ -35,6 +35,7 @@ import me.vkryl.android.util.ClickHelper;
 public class MainTabsLayout extends AnimatedLinearLayout {
     private boolean equalWidthWhenTitlesVisible;
     private int maxWidthPx;
+    private boolean liquidGlassEnabled;
 
     private final Theme.ResourcesProvider resourcesProvider;
 
@@ -53,6 +54,12 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             this.maxWidthPx = maxWidthPx;
             requestLayout();
         }
+    }
+
+    public void setLiquidGlassEnabled(boolean enabled) {
+        liquidGlassEnabled = enabled;
+        setSkipDrawSelector(drawCustomSelector);
+        requestLayout();
     }
 
     @Override
@@ -129,13 +136,24 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             }
         }
 
+        float equalWidth = 0;
+        if (liquidGlassEnabled) {
+            for (int a = 0; a < getChildCount(); a++) {
+                equalWidth += tabsTextWidthWithMargin[a];
+            }
+            equalWidth /= visibleChildCount;
+        }
+
         int l = 0;
+        int visibleIndex = 0;
         for (int a = 0, N = getChildCount(); a < N; a++) {
             if (!isViewVisible(getChildAt(a))) {
                 continue;
             }
 
-            tabsWidth[a] = Math.round(tabsTextWidthWithMargin[a]);
+            tabsWidth[a] = liquidGlassEnabled
+                ? Math.round(equalWidth * ++visibleIndex) - l
+                : Math.round(tabsTextWidthWithMargin[a]);
             tabsLeftPos[a] = l;
             l += tabsWidth[a];
         }
@@ -342,7 +360,7 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             }
 
             if (child instanceof GlassTabView) {
-                ((GlassTabView) child).setSkipDrawSelector(skipDrawSelector);
+                ((GlassTabView) child).setSkipDrawSelector(skipDrawSelector || liquidGlassEnabled);
             }
         }
         invalidate();

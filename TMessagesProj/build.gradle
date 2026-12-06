@@ -11,6 +11,7 @@ import org.telegram.chaquopy.ChaquopyPipDownload
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android' version '2.3.0'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.3.0'
     id 'com.google.devtools.ksp' version '2.3.0'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
@@ -177,6 +178,7 @@ android {
 
     buildFeatures {
         aidl true
+        compose true
     }
 
     // splits.abi is not flavor-aware; the plugin flavor prunes x86_64 and universal below.
@@ -583,7 +585,16 @@ configurations.configureEach {
     exclude group: 'org.jetbrains', module: 'annotations-java5'
 }
 
+kotlin {
+    compilerOptions {
+        freeCompilerArgs.add('-Xcontext-parameters')
+    }
+}
+
 dependencies {
+    implementation 'androidx.compose.foundation:foundation:1.11.0'
+    implementation 'androidx.compose.ui:ui:1.11.0'
+    implementation 'io.github.kyant0:shapes:1.2.0'
     // official
     implementation 'androidx.core:core-ktx:1.18.0' // 1.10.1
     implementation 'androidx.palette:palette-ktx:1.0.0'

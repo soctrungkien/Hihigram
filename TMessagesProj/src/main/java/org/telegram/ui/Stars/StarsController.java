@@ -3860,6 +3860,10 @@ public class StarsController {
         }
 
         public boolean togglePinned(TL_stars.SavedStarGift gift, boolean pin, boolean fixLimit) {
+            return togglePinned(gift, pin, fixLimit, true);
+        }
+
+        public boolean togglePinned(TL_stars.SavedStarGift gift, boolean pin, boolean fixLimit, boolean sendOrder) {
             if (gift == null) {
                 return false;
             }
@@ -3894,7 +3898,9 @@ public class StarsController {
             }
             gifts.addAll(0, pinned);
             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starUserGiftsLoaded, dialogId, GiftsList.this);
-            sendPinnedOrder();
+            if (sendOrder) {
+                sendPinnedOrder();
+            }
             return hitLimit;
         }
 
@@ -3917,6 +3923,51 @@ public class StarsController {
             if (toPosition < 0 || toPosition >= gifts.size()) return;
 
             gifts.add(toPosition, g);
+        }
+
+        /** Captures the order before reordering; gifts loaded later are kept after it on discard. */
+        public ArrayList<TL_stars.SavedStarGift> getOrderSnapshot() {
+            return new ArrayList<>(gifts);
+        }
+
+        public boolean isOrderChanged(ArrayList<TL_stars.SavedStarGift> snapshot) {
+            if (snapshot == null) {
+                return false;
+            }
+            for (int i = 0, n = Math.min(snapshot.size(), gifts.size()); i < n; ++i) {
+                if (!StarsController.eq(snapshot.get(i), gifts.get(i))) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Restores the snapshot locally without sending an order request. */
+        public void restoreOrder(ArrayList<TL_stars.SavedStarGift> snapshot) {
+            savedPinnedState = null;
+            if (snapshot == null) {
+                return;
+            }
+            final ArrayList<TL_stars.SavedStarGift> rest = new ArrayList<>(gifts);
+            final ArrayList<TL_stars.SavedStarGift> restored = new ArrayList<>(gifts.size());
+            for (final TL_stars.SavedStarGift old : snapshot) {
+                for (int i = 0; i < rest.size(); ++i) {
+                    if (StarsController.eq(old, rest.get(i))) {
+                        restored.add(rest.remove(i));
+                        break;
+                    }
+                }
+            }
+            restored.addAll(rest);
+            gifts.clear();
+            gifts.addAll(restored);
+        }
+
+        public void sendReorder(ArrayList<TL_stars.SavedStarGift> snapshot) {
+            savedPinnedState = null;
+            if (snapshot == null || isOrderChanged(snapshot)) {
+                sendPinnedOrder();
+            }
         }
 
         public void reorderDone() {

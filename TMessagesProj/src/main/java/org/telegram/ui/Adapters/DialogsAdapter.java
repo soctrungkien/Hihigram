@@ -542,7 +542,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     public void updateHasHints() {
-        hasHints = folderId == 0 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && !isOnlySelect && !MessagesController.getInstance(currentAccount).hintDialogs.isEmpty();
+        hasHints = !isUnreadOnlyList() && folderId == 0 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && !isOnlySelect && !MessagesController.getInstance(currentAccount).hintDialogs.isEmpty();
     }
 
     boolean isCalculatingDiff;
@@ -909,7 +909,15 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
     public int lastDialogsEmptyType = -1;
 
+    private boolean isUnreadOnlyList() {
+        return parentFragment != null && parentFragment.isUnreadOnlyList(dialogsType);
+    }
+
     public int dialogsEmptyType() {
+        if (isUnreadOnlyList()) {
+            return MessagesController.getInstance(currentAccount).isDialogsEndReached(folderId) ?
+                    DialogsEmptyCell.TYPE_FILTER_NO_UNREAD_CHATS : DialogsEmptyCell.TYPE_FILTER_ADDING_CHATS;
+        }
         if (dialogsType == 7 || dialogsType == 8) {
             if (MessagesController.getInstance(currentAccount).isDialogsEndReached(folderId)) {
                 return DialogsEmptyCell.TYPE_FILTER_NO_CHATS_TO_DISPLAY;
@@ -1669,13 +1677,18 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         }
 
         dialogsCount = array.size();
+        final boolean unreadOnly = isUnreadOnlyList();
+        final boolean noUnreadDialogs = unreadOnly && (dialogsCount == 0 || dialogsCount == 1 && array.get(0) instanceof TLRPC.TL_dialogFolder);
+        if (unreadOnly) {
+            onlineContacts = null;
+        }
         isEmpty = false;
         if (dialogsCount == 0 && parentFragment.isArchive()) {
             itemInternals.add(new ItemInternal(VIEW_TYPE_ARCHIVE_FULLSCREEN));
             return;
         }
 
-        if (!hasHints && dialogsType == 0 && folderId == 0 && messagesController.isDialogsEndReached(folderId) && !forceUpdatingContacts) {
+        if (!unreadOnly && !hasHints && dialogsType == 0 && folderId == 0 && messagesController.isDialogsEndReached(folderId) && !forceUpdatingContacts) {
             if (messagesController.getAllFoldersDialogsCount() <= 10 && ContactsController.getInstance(currentAccount).doneLoadingContacts && !ContactsController.getInstance(currentAccount).contacts.isEmpty()) {
                 onlineContacts = new ArrayList<>(ContactsController.getInstance(currentAccount).contacts);
                 long selfId = UserConfig.getInstance(currentAccount).clientUserId;
@@ -1760,7 +1773,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         }
 
         boolean stopUpdate = false;
-        if (dialogsCount == 0 && forceUpdatingContacts) {
+        if (!unreadOnly && dialogsCount == 0 && forceUpdatingContacts) {
             isEmpty = true;
             if (requestPeerType != null) {
                 itemInternals.add(new ItemInternal(VIEW_TYPE_REQUIRED_EMPTY));
@@ -1823,12 +1836,12 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 }
             }
 
-            if (communityId == 0 && !forceShowEmptyCell && dialogsType != 7 && dialogsType != 8 && !MessagesController.getInstance(currentAccount).isDialogsEndReached(folderId)) {
+            if (!unreadOnly && communityId == 0 && !forceShowEmptyCell && dialogsType != 7 && dialogsType != 8 && !MessagesController.getInstance(currentAccount).isDialogsEndReached(folderId)) {
                 if (dialogsCount != 0) {
                     itemInternals.add(new ItemInternal(VIEW_TYPE_FLICKER));
                 }
                 itemInternals.add(new ItemInternal(VIEW_TYPE_LAST_EMPTY));
-            } else if (dialogsCount == 0) {
+            } else if (dialogsCount == 0 || noUnreadDialogs) {
                 isEmpty = true;
                 if (requestPeerType != null) {
                     itemInternals.add(new ItemInternal(VIEW_TYPE_REQUIRED_EMPTY));
@@ -1836,7 +1849,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     itemInternals.add(new ItemInternal(VIEW_TYPE_EMPTY, dialogsEmptyType()));
                 }
             } else {
-                if (folderId == 0 && dialogsCount > 10 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT) {
+                if (!unreadOnly && folderId == 0 && dialogsCount > 10 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT) {
                     itemInternals.add(new ItemInternal(VIEW_TYPE_NEW_CHAT_HINT));
                 }
                 itemInternals.add(new ItemInternal(VIEW_TYPE_LAST_EMPTY));

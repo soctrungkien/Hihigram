@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramTopicsFilterAll">All topics</string>
+    <string name="HihigramTopicsFilterOpen">Open topics</string>
+    <string name="HihigramTopicsFilterClosed">Closed topics</string>
+    <string name="HihigramTopicsNoOpenTopics">No open topics</string>
+    <string name="HihigramTopicsNoClosedTopics">No closed topics</string>
+</resources>

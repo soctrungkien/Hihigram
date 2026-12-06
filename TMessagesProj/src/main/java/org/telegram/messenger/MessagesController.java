@@ -1502,6 +1502,112 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    // Device-only list mode: never encode this in a folder's server-saved flags.
+    private final HashSet<Integer> unreadOnlyFilterIds = new HashSet<>();
+    public final ArrayList<TLRPC.Dialog> dialogsUnreadOnly = new ArrayList<>();
+
+    private void loadUnreadOnlyFilters() {
+        unreadOnlyFilterIds.clear();
+        final String ids = mainPreferences.getString("unreadOnlyFilters", null);
+        if (!TextUtils.isEmpty(ids)) {
+            for (String id : ids.split(",")) {
+                try {
+                    unreadOnlyFilterIds.add(Integer.parseInt(id));
+                } catch (NumberFormatException ignore) {}
+            }
+        }
+    }
+
+    private void saveUnreadOnlyFilters() {
+        mainPreferences.edit().putString("unreadOnlyFilters", TextUtils.join(",", unreadOnlyFilterIds)).apply();
+    }
+
+    private void pruneUnreadOnlyFilters() {
+        boolean changed = false;
+        for (Iterator<Integer> it = unreadOnlyFilterIds.iterator(); it.hasNext(); ) {
+            final int id = it.next();
+            if (id != 0 && dialogFiltersById.get(id) == null) {
+                it.remove();
+                changed = true;
+            }
+        }
+        if (changed) {
+            saveUnreadOnlyFilters();
+        }
+    }
+
+    public boolean canFilterBeUnreadOnly(DialogFilter filter) {
+        return filter != null && (filter.flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) == 0;
+    }
+
+    public boolean isFilterUnreadOnly(DialogFilter filter) {
+        return canFilterBeUnreadOnly(filter) && unreadOnlyFilterIds.contains(filter.id);
+    }
+
+    public boolean isAllChatsUnreadOnly() {
+        return dialogFilters.size() > 1 && unreadOnlyFilterIds.contains(0);
+    }
+
+    public void setFilterUnreadOnly(DialogFilter filter, boolean unreadOnly) {
+        if (!canFilterBeUnreadOnly(filter) || unreadOnly == unreadOnlyFilterIds.contains(filter.id)) {
+            return;
+        }
+        if (unreadOnly) {
+            unreadOnlyFilterIds.add(filter.id);
+        } else {
+            unreadOnlyFilterIds.remove(filter.id);
+        }
+        saveUnreadOnlyFilters();
+        sortDialogs(null);
+        getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
+    }
+
+    public boolean filterHidesRead(DialogFilter filter) {
+        return filter != null && ((filter.flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0 || isFilterUnreadOnly(filter));
+    }
+
+    public boolean dialogsListsHideRead() {
+        for (DialogFilter filter : selectedDialogFilter) {
+            if (filterHidesRead(filter)) {
+                return true;
+            }
+        }
+        return isAllChatsUnreadOnly();
+    }
+
+    /** Match the badges shown by DialogCell, including forums and collapsed communities. */
+    public boolean isDialogUnreadForList(TLRPC.Dialog dialog) {
+        if (dialog == null) {
+            return false;
+        }
+        if (dialog.unread_mark) {
+            return true;
+        }
+        if (dialog instanceof TLRPC.TL_dialogCommunity) {
+            final UnreadCounts counts = getCommunityUnreadCount(-dialog.id);
+            return counts.unreadCount > 0 || counts.mentionCount > 0;
+        }
+        final TLRPC.Chat chat = dialog.id < 0 ? getChat(-dialog.id) : null;
+        if (chat != null && (chat.forum || chat.monoforum && ChatObject.canManageMonoForum(currentAccount, chat))) {
+            if (topicsController.getTopics(chat.id) == null) {
+                return dialog.unread_count > 0 || dialog.unread_mentions_count > 0 && !chat.monoforum;
+            }
+            final int[] counts = topicsController.getForumUnreadCount(chat.id);
+            return counts[0] > 0 || counts[1] > 0 && !chat.monoforum;
+        }
+        return dialog.unread_count > 0 || dialog.unread_mentions_count > 0 && !ChatObject.isMonoForum(chat);
+    }
+
+    private void applyUnreadOnlyFilter(DialogFilter filter) {
+        if (isFilterUnreadOnly(filter)) {
+            for (int i = filter.dialogs.size() - 1; i >= 0; i--) {
+                if (!isDialogUnreadForList(filter.dialogs.get(i))) {
+                    filter.dialogs.remove(i);
+                }
+            }
+        }
+    }
+
     private DialogFilter sortingDialogFilter;
     private final Comparator<TLRPC.Dialog> dialogDateComparator = (dialog1, dialog2) -> {
         int pinnedNum1 = sortingDialogFilter == null ? Integer.MIN_VALUE : sortingDialogFilter.pinnedDialogs.get(dialog1.id, Integer.MIN_VALUE);
@@ -1692,6 +1798,7 @@ public class MessagesController extends BaseController implements NotificationCe
             mainPreferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig" + currentAccount, Activity.MODE_PRIVATE);
             emojiPreferences = ApplicationLoader.applicationContext.getSharedPreferences("emoji" + currentAccount, Activity.MODE_PRIVATE);
         }
+        loadUnreadOnlyFilters();
         long time = System.currentTimeMillis();
 
         remoteConfigLoaded = mainPreferences.getBoolean("remoteConfigLoaded", false);
@@ -2375,6 +2482,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     dialogFiltersLoaded = true;
                     // NagramX: rebuild the built-in local folders from the recipe on every load
                     LocalFolderHelper.ensureLocalFilters(currentAccount);
+                    pruneUnreadOnlyFilters();
                     getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
                     if (remote == 0) {
                         loadRemoteFilters(false);
@@ -2645,6 +2753,9 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void addFilter(DialogFilter filter, boolean atBegin) {
+        if (dialogFiltersById.get(filter.id) == null && unreadOnlyFilterIds.remove(filter.id)) {
+            saveUnreadOnlyFilters();
+        }
         if (atBegin) {
             int order = 254;
             for (int a = 0, N = dialogFilters.size(); a < N; a++) {
@@ -2759,6 +2870,10 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         dialogFilters.remove(filter);
         dialogFiltersById.remove(filter.id);
+        if (unreadOnlyFilterIds.remove(filter.id)) {
+            saveUnreadOnlyFilters();
+        }
+        sortDialogs(null);
         getNotificationCenter().postNotificationName(NotificationCenter.dialogFiltersUpdated);
     }
 
@@ -6723,6 +6838,8 @@ public class MessagesController extends BaseController implements NotificationCe
         pollsToCheckSize = 0;
         dialogsServerOnly.clear();
         dialogsForward.clear();
+        dialogsUnreadOnly.clear();
+        unreadOnlyFilterIds.clear();
         allDialogs.clear();
         dialogsLoadedTillDate = Integer.MAX_VALUE;
         dialogsCanAddUsers.clear();
@@ -14515,11 +14632,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 unreadUnmutedDialogs--;
                             }
                             if (!filterDialogsChanged) {
-                                for (int b = 0; b < selectedDialogFilter.length; b++) {
-                                    if (selectedDialogFilter[b] != null && (selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0) {
-                                        filterDialogsChanged = true;
-                                        break;
-                                    }
+                                if (dialogsListsHideRead()) {
+                                    filterDialogsChanged = true;
                                 }
                             }
                         } else if (prevCount == 0 && !currentDialog.unread_mark && currentDialog.unread_count != 0) {
@@ -14527,11 +14641,8 @@ public class MessagesController extends BaseController implements NotificationCe
                                 unreadUnmutedDialogs++;
                             }
                             if (!filterDialogsChanged) {
-                                for (int b = 0; b < selectedDialogFilter.length; b++) {
-                                    if (selectedDialogFilter[b] != null && (selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0) {
-                                        filterDialogsChanged = true;
-                                        break;
-                                    }
+                                if (dialogsListsHideRead()) {
+                                    filterDialogsChanged = true;
                                 }
                             }
                         }
@@ -14549,7 +14660,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                         if (!filterDialogsChanged) {
                             for (int b = 0; b < selectedDialogFilter.length; b++) {
-                                if (selectedDialogFilter[b] != null && ((selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 || (selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0)) {
+                                if (isAllChatsUnreadOnly() || selectedDialogFilter[b] != null && ((selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_MUTED) != 0 || filterHidesRead(selectedDialogFilter[b]))) {
                                     filterDialogsChanged = true;
                                     break;
                                 }
@@ -15350,12 +15461,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (!isDialogMuted(dialogId, 0)) {
                                 unreadUnmutedDialogs--;
                             }
-                            for (int b = 0; b < selectedDialogFilter.length; b++) {
-                                if (selectedDialogFilter[b] != null && (selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0) {
-                                    sortDialogs(null);
-                                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
-                                    break;
-                                }
+                            if (dialogsListsHideRead()) {
+                                sortDialogs(null);
+                                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
                             }
                         }
                         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
@@ -15404,12 +15512,9 @@ public class MessagesController extends BaseController implements NotificationCe
                             if (!isDialogMuted(dialogId, 0)) {
                                 unreadUnmutedDialogs--;
                             }
-                            for (int b = 0; b < selectedDialogFilter.length; b++) {
-                                if (selectedDialogFilter[b] != null && (selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0) {
-                                    sortDialogs(null);
-                                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
-                                    break;
-                                }
+                            if (dialogsListsHideRead()) {
+                                sortDialogs(null);
+                                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
                             }
                         }
                         getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
@@ -17776,12 +17881,9 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_READ_DIALOG_MESSAGE);
             getMessagesStorage().setDialogUnread(dialogId, true);
-            for (int b = 0; b < selectedDialogFilter.length; b++) {
-                if (selectedDialogFilter[b] != null && (selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0) {
-                    sortDialogs(null);
-                    getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
-                    break;
-                }
+            if (dialogsListsHideRead()) {
+                sortDialogs(null);
+                getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload);
             }
         }
         if (!DialogObject.isEncryptedDialog(dialogId)) {
@@ -21701,6 +21803,9 @@ public class MessagesController extends BaseController implements NotificationCe
                     }
                 }
             }
+            if ((updateDialogFiltersFlags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0 && dialogsListsHideRead()) {
+                forceDialogsUpdate = true;
+            }
             if (updateDialogFiltersFlags != 0) {
                 for (int a = 0; a < selectedDialogFilter.length; a++) {
                     if (selectedDialogFilter[a] != null && (selectedDialogFilter[a].flags & updateDialogFiltersFlags) != 0) {
@@ -22924,11 +23029,8 @@ public class MessagesController extends BaseController implements NotificationCe
                     unreadUnmutedDialogs++;
                 }
 
-                for (int b = 0; b < selectedDialogFilter.length; b++) {
-                    if (selectedDialogFilter[b] != null && (selectedDialogFilter[b].flags & DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0) {
-                        filterDialogsChanged = true;
-                        break;
-                    }
+                if (dialogsListsHideRead()) {
+                    filterDialogsChanged = true;
                 }
 
             }
@@ -23092,6 +23194,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 }
             }
         }
+        applyUnreadOnlyFilter(filter);
         try {
             Collections.sort(allDialogs, dialogComparator);
         } catch (Exception e) {}
@@ -23306,6 +23409,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                     }
                 }
+                applyUnreadOnlyFilter(sortingDialogFilter);
             }
         }
 
@@ -23450,6 +23554,17 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
 
+        dialogsUnreadOnly.clear();
+        if (isAllChatsUnreadOnly()) {
+            final ArrayList<TLRPC.Dialog> dialogs = dialogsByFolder.get(0);
+            if (dialogs != null) {
+                for (TLRPC.Dialog dialog : dialogs) {
+                    if (dialog instanceof TLRPC.TL_dialogFolder || isDialogUnreadForList(dialog)) {
+                        dialogsUnreadOnly.add(dialog);
+                    }
+                }
+            }
+        }
         hasArchivedChats = dialogsByFolder.get(1, null) != null;
     }
 

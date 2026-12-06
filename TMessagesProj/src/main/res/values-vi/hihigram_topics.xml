@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramTopicsFilterAll">Tất cả chủ đề</string>
+    <string name="HihigramTopicsFilterOpen">Chủ đề đang mở</string>
+    <string name="HihigramTopicsFilterClosed">Chủ đề đã đóng</string>
+    <string name="HihigramTopicsNoOpenTopics">Không có chủ đề đang mở</string>
+    <string name="HihigramTopicsNoClosedTopics">Không có chủ đề đã đóng</string>
+</resources>

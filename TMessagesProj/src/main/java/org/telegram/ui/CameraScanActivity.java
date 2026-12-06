@@ -79,6 +79,7 @@ import org.telegram.messenger.camera.CameraController;
 import org.telegram.messenger.camera.CameraSessionWrapper;
 import org.telegram.messenger.camera.CameraView;
 import org.telegram.messenger.camera.Size;
+import org.telegram.messenger.hihigram.LoginRequestFile;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -176,6 +177,10 @@ public class CameraScanActivity extends BaseFragment {
 
         default boolean validateQr(String text) {
             return true;
+        }
+
+        default boolean openGallery() {
+            return false;
         }
 
         default String getSubtitleText() {
@@ -631,7 +636,7 @@ public class CameraScanActivity extends BaseFragment {
             ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText);
             recognizedMrzView.setTypeface(Typeface.MONOSPACE);
         } else {
-            if (needGalleryButton) {
+            if (needGalleryButton && currentType != TYPE_QR_LOGIN) {
                 //titleTextView.setText(LocaleController.getString(R.string.WalletScanCode));
             } else {
                 if (currentType == TYPE_QR || currentType == TYPE_QR_WEB_BOT) {
@@ -676,7 +681,7 @@ public class CameraScanActivity extends BaseFragment {
             }
             recognizedMrzView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             recognizedMrzView.setPadding(dp(10), 0, dp(10), dp(10));
-            if (needGalleryButton) {
+            if (needGalleryButton && currentType != TYPE_QR_LOGIN) {
                 //recognizedMrzView.setText(LocaleController.getString(R.string.WalletScanCodeNotFound));
             } else {
                 recognizedMrzView.setText(LocaleController.getString(R.string.AuthAnotherClientNotFound));
@@ -691,6 +696,10 @@ public class CameraScanActivity extends BaseFragment {
                 viewGroup.addView(galleryButton);
                 galleryButton.setOnClickListener(currentImage -> {
                     if (getParentActivity() == null) {
+                        return;
+                    }
+                    if (delegate != null && delegate.openGallery()) {
+                        finishFragment();
                         return;
                     }
                     final Activity activity = getParentActivity();
@@ -719,10 +728,14 @@ public class CameraScanActivity extends BaseFragment {
                                         Bitmap bitmap = ImageLoader.loadBitmap(info.path, null, screenSize.x, screenSize.y, true);
                                         QrResult res = tryReadQr(null, null, 0, 0, 0, bitmap);
                                         if (res != null) {
-                                            if (delegate != null) {
-                                                delegate.didFindQr(res.text);
+                                            if (currentType == TYPE_QR_LOGIN) {
+                                                processGalleryQr(res.text);
+                                            } else {
+                                                if (delegate != null) {
+                                                    delegate.didFindQr(res.text);
+                                                }
+                                                removeSelfFromStack();
                                             }
-                                            removeSelfFromStack();
                                         }
                                     }
                                 }
@@ -1012,14 +1025,33 @@ public class CameraScanActivity extends BaseFragment {
                 Bitmap bitmap = ImageLoader.loadBitmap(null, data.getData(), screenSize.x, screenSize.y, true);
                 QrResult res = tryReadQr(null, null, 0, 0, 0, bitmap);
                 if (res != null) {
-                    if (delegate != null) {
-                        delegate.didFindQr(res.text);
-                    }
-                    finishFragment();
+                    processGalleryQr(res.text);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
             }
+        }
+    }
+
+    private void processGalleryQr(String text) {
+        if (delegate == null || isFinished || recognized) {
+            return;
+        }
+        if (currentType != TYPE_QR_LOGIN) {
+            delegate.didFindQr(text);
+            finishFragment();
+            return;
+        }
+        recognized = true;
+        boolean processing = delegate.processQr(text, () -> AndroidUtilities.runOnUIThread(() -> {
+            if (!isFinished) {
+                delegate.didFindQr(text);
+                finishFragment();
+            }
+        }));
+        if (!processing && !isFinished) {
+            delegate.didFindQr(text);
+            finishFragment();
         }
     }
 
@@ -1395,14 +1427,17 @@ public class CameraScanActivity extends BaseFragment {
                 onNoQrFound();
                 return null;
             }
-            if (needGalleryButton) {
-                Uri uri = Uri.parse(text);
-                String path = uri.getPath().replace("/", "");
-            } else {
-                if (currentType == TYPE_QR_LOGIN && !text.startsWith("tg://login?token=")) {
+            if (currentType == TYPE_QR_LOGIN) {
+                try {
+                    LoginRequestFile.tokenFromLink(text);
+                } catch (Exception ignored) {
                     onNoQrFound();
                     return null;
                 }
+            }
+            if (delegate != null && !delegate.validateQr(text)) {
+                onNoQrFound();
+                return null;
             }
             QrResult qrResult = new QrResult();
             if (bounds != null) {

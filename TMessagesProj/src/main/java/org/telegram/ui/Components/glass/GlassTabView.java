@@ -272,6 +272,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         textView.setTypeface(selected ? AndroidUtilities.getTypeface(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) : AndroidUtilities.bold());
     }
 
+    public CharSequence getTabTitle() {
+        return textView.getText();
+    }
+
     public boolean isTabSelected() {
         return isSelectedAnimator.getValue();
     }

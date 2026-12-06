@@ -47,7 +47,8 @@ public class DialogsEmptyCell extends LinearLayout {
     public final static int TYPE_WELCOME_NO_CONTACTS = 0,
         TYPE_WELCOME_WITH_CONTACTS = 1,
         TYPE_FILTER_NO_CHATS_TO_DISPLAY = 2,
-        TYPE_FILTER_ADDING_CHATS = 3;
+        TYPE_FILTER_ADDING_CHATS = 3,
+        TYPE_FILTER_NO_UNREAD_CHATS = 4;
     private final static int TYPE_UNSPECIFIED = -1;
 
     @Retention(RetentionPolicy.SOURCE)
@@ -56,7 +57,8 @@ public class DialogsEmptyCell extends LinearLayout {
             TYPE_WELCOME_NO_CONTACTS,
             TYPE_WELCOME_WITH_CONTACTS,
             TYPE_FILTER_NO_CHATS_TO_DISPLAY,
-            TYPE_FILTER_ADDING_CHATS
+            TYPE_FILTER_ADDING_CHATS,
+            TYPE_FILTER_NO_UNREAD_CHATS
     })
     public @interface EmptyType {}
 
@@ -138,6 +140,12 @@ public class DialogsEmptyCell extends LinearLayout {
                 icon = R.raw.utyan_newborn;
                 help = LocaleController.getString(R.string.NoChatsHelp);
                 titleView.setText(LocaleController.getString(R.string.NoChats));
+                break;
+            case TYPE_FILTER_NO_UNREAD_CHATS:
+                imageView.setAutoRepeat(false);
+                icon = R.raw.filter_no_chats;
+                titleView.setText(LocaleController.getString(R.string.FilterNoUnreadChats));
+                help = LocaleController.getString(R.string.FilterNoUnreadChatsInfo);
                 break;
             case TYPE_FILTER_NO_CHATS_TO_DISPLAY:
                 imageView.setAutoRepeat(false);

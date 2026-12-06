@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramLoginRequestImport">Nhập yêu cầu đăng nhập</string>
+    <string name="HihigramLoginRequestInvalid">Yêu cầu đăng nhập này không hợp lệ hoặc đã hết hạn. Hãy tạo mã QR mới trên thiết bị bạn muốn đăng nhập.</string>
+    <string name="HihigramLoginRequestConfirm">Cho phép thiết bị mới đăng nhập?</string>
+    <string name="HihigramLoginRequestConfirmText">Chỉ tiếp tục nếu bạn đã tạo mã QR hoặc tệp này trên thiết bị do bạn kiểm soát. Tiếp tục sẽ cấp cho thiết bị đó quyền truy cập tài khoản Telegram của bạn.</string>
+    <string name="HihigramLoginRequestExport">Lưu yêu cầu đăng nhập</string>
+    <string name="HihigramLoginFromImage">Quét QR từ ảnh</string>
+    <string name="HihigramLoginEmail">Đăng nhập bằng email</string>
+    <string name="HihigramLoginEmailHelp">Trước tiên, hãy nhập số điện thoại của bạn. Telegram quyết định phương thức đăng nhập có sẵn cho tài khoản. Nếu có thể đăng nhập bằng email, bước email sẽ tự động xuất hiện. Bạn không thể bắt đầu chỉ bằng email hoặc buộc Telegram dùng email tại đây.</string>
+    <string name="HihigramLoginSmsFeeHelp">Đăng nhập QR dùng thiết bị đã đăng nhập tài khoản Telegram của bạn và không yêu cầu mã SMS. Trên thiết bị đó, mở Cài đặt → Thiết bị để quét mã. Cách này không xóa phí SMS do máy chủ yêu cầu và không dùng được nếu bạn không còn phiên đăng nhập nào. Hãy hoàn tất hoặc hủy giao dịch đang thực hiện trước khi chuyển.</string>
+    <string name="HihigramLoginQr">Đăng nhập bằng mã QR</string>
+    <string name="HihigramLoginQrLink">**Đăng nhập bằng mã QR**</string>
+    <string name="HihigramLoginRequestHelp">Trên thiết bị đã đăng nhập tài khoản Telegram của bạn, mở Cài đặt → Thiết bị → Liên kết thiết bị máy tính rồi quét mã này. Bạn cũng có thể lưu tệp yêu cầu đăng nhập tạm thời và nhập tệp trên thiết bị đó. Chỉ chia sẻ với thiết bị do bạn kiểm soát; tệp tự hết hạn và không phải bản sao lưu phiên đăng nhập.</string>
+    <string name="HihigramLoginRequestSaved">Đã lưu yêu cầu đăng nhập. Chỉ chia sẻ tệp tạm thời này với thiết bị do bạn kiểm soát.</string>
+    <string name="HihigramLoginRequestShare">Chia sẻ yêu cầu đăng nhập</string>
+    <string name="HihigramLoginRequestSaveError">Không thể lưu yêu cầu đăng nhập. Hãy tạo mã QR mới rồi thử lại.</string>
+    <string name="HihigramLoginRequestExpired">Mã QR này đã hết hạn hoặc thay đổi trong khi lưu. Hãy tạo và lưu lại yêu cầu đăng nhập mới.</string>
+    <string name="HihigramLoginRequestLoading">Hãy chờ mã QR mới rồi lưu yêu cầu đăng nhập.</string>
+</resources>

@@ -207,6 +207,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     private static final int show_id = 13;
     private static final int boost_group_id = 14;
     private static final int report = 15;
+    private static final int topic_status_all = 16;
+    private static final int topic_status_open = 17;
+    private static final int topic_status_closed = 18;
 
     private boolean removeFragmentOnTransitionEnd;
     private boolean finishDialogRightSlidingPreviewOnTransitionEnd;
@@ -223,6 +226,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     private ActionBarMenuSubItem deleteChatSubmenu;
     private ActionBarMenuSubItem boostGroupSubmenu;
     private ActionBarMenuSubItem reportSubmenu;
+    private ActionBarMenuSubItem topicStatusAllItem;
+    private ActionBarMenuSubItem topicStatusOpenItem;
+    private ActionBarMenuSubItem topicStatusClosedItem;
+    private int topicStatusFilter = topic_status_all;
     private boolean bottomPannelVisible = true;
     private float searchAnimationProgress = 0f;
     private TL_stories.TL_premium_boostsStatus boostsStatus;
@@ -653,6 +660,11 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                 }
                 TLRPC.TL_forumTopic topic;
                 switch (id) {
+                    case topic_status_all:
+                    case topic_status_open:
+                    case topic_status_closed:
+                        setTopicStatusFilter(id);
+                        break;
                     case toggle_id:
                         getMessagesController().getTopicsController().toggleViewForumAsMessages(chatId, true);
                         finishDialogRightSlidingPreviewOnTransitionEnd = true;
@@ -873,6 +885,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         other = menu.addItem(0, R.drawable.ic_ab_other, themeDelegate);
         other.setContentDescription(getString(R.string.AccDescrMoreOptions));
         other.addSubItem(toggle_id, R.drawable.msg_discussion, getString(R.string.TopicViewAsMessages));
+        topicStatusAllItem = other.addSubItem(topic_status_all, 0, getString(R.string.HihigramTopicsFilterAll), true);
+        topicStatusOpenItem = other.addSubItem(topic_status_open, 0, getString(R.string.HihigramTopicsFilterOpen), true);
+        topicStatusClosedItem = other.addSubItem(topic_status_closed, 0, getString(R.string.HihigramTopicsFilterClosed), true);
+        updateTopicStatusFilterItems();
         addMemberSubMenu = other.addSubItem(add_member_id, R.drawable.msg_addcontact, getString(R.string.AddMember));
         boostGroupSubmenu = other.addSubItem(boost_group_id, 0, new RLottieDrawable(R.raw.boosts, AndroidUtilities.dp(24), AndroidUtilities.dp(24)), getString(R.string.BoostingBoostGroupMenu), true, false);
         createTopicSubmenu = other.addSubItem(create_topic_id, R.drawable.msg_topic_create, getString(R.string.CreateTopic));
@@ -1524,10 +1540,58 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         return fragmentView;
     }
 
+    private boolean canUseTopicStatusFilter() {
+        return !openedForSelect && !openedForForward && !openedForQuote && !openedForReply && !openedForBotShare;
+    }
+
+    private boolean isTopicStatusFiltered() {
+        return canUseTopicStatusFilter() && topicStatusFilter != topic_status_all;
+    }
+
+    private boolean matchesTopicStatus(TLRPC.TL_forumTopic topic) {
+        return !isTopicStatusFiltered() || (topicStatusFilter == topic_status_open ? !topic.closed : topic.closed);
+    }
+
+    private void updateTopicStatusFilterItems() {
+        if (topicStatusAllItem == null) {
+            return;
+        }
+        boolean visible = canUseTopicStatusFilter();
+        topicStatusAllItem.setVisibility(visible ? View.VISIBLE : View.GONE);
+        topicStatusOpenItem.setVisibility(visible ? View.VISIBLE : View.GONE);
+        topicStatusClosedItem.setVisibility(visible ? View.VISIBLE : View.GONE);
+        topicStatusAllItem.setChecked(topicStatusFilter == topic_status_all);
+        topicStatusOpenItem.setChecked(topicStatusFilter == topic_status_open);
+        topicStatusClosedItem.setChecked(topicStatusFilter == topic_status_closed);
+    }
+
+    private void setTopicStatusFilter(int filter) {
+        if (!canUseTopicStatusFilter() || topicStatusFilter == filter) {
+            return;
+        }
+        if (!selectedTopics.isEmpty()) {
+            clearSelectedTopics();
+        }
+        scrollToTop = true;
+        topicStatusFilter = filter;
+        updateTopicStatusFilterItems();
+        updateTopicsList(true, false);
+        updateReordering();
+    }
+
     private void updateTopicsEmptyViewText() {
         if (topicsEmptyView == null || topicsEmptyView.subtitle == null) {
             return;
         }
+        if (isTopicStatusFiltered()) {
+            topicsEmptyView.title.setText(getString(topicStatusFilter == topic_status_open ? R.string.HihigramTopicsNoOpenTopics : R.string.HihigramTopicsNoClosedTopics));
+            topicsEmptyView.subtitle.setVisibility(View.GONE);
+            emptyViewContainer.textView.setVisibility(View.GONE);
+            return;
+        }
+        topicsEmptyView.title.setText(getString(R.string.NoTopics));
+        emptyViewContainer.textView.setVisibility(View.VISIBLE);
+        topicsEmptyView.subtitle.setVisibility(View.VISIBLE);
         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder("d");
         ColoredImageSpan coloredImageSpan = new ColoredImageSpan(R.drawable.ic_ab_other);
         coloredImageSpan.setSize(AndroidUtilities.dp(16));
@@ -2388,7 +2452,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
     public void updateReordering() {
         boolean canReorderPins = ChatObject.canManageTopics(getCurrentChat());
-        boolean newReordering = canReorderPins && !selectedTopics.isEmpty();
+        boolean newReordering = canReorderPins && !isTopicStatusFiltered() && !selectedTopics.isEmpty();
         if (reordering != newReordering) {
             reordering = newReordering;
             adapter.notifyItemRangeChanged(0, adapter.getItemCount());
@@ -2396,6 +2460,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
     }
 
     public void sendReorder() {
+        if (isTopicStatusFiltered()) {
+            return;
+        }
         ArrayList<Integer> newOrder = new ArrayList<>();
         for (int i = 0; i < forumTopics.size(); ++i) {
             TLRPC.TL_forumTopic topic = forumTopics.get(i).topic;
@@ -2460,13 +2527,13 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
         @Override
         public boolean isLongPressDragEnabled() {
-            return !selectedTopics.isEmpty();
+            return !isTopicStatusFiltered() && !selectedTopics.isEmpty();
         }
 
         @Override
         public int getMovementFlags(@NonNull RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
             int position = viewHolder.getAdapterPosition();
-            if (position < 0 || position >= forumTopics.size() || forumTopics.get(position).topic == null || !ChatObject.canManageTopics(getCurrentChat())) {
+            if (isTopicStatusFiltered() || position < 0 || position >= forumTopics.size() || forumTopics.get(position).topic == null || !ChatObject.canManageTopics(getCurrentChat())) {
                 return makeMovementFlags(0, 0);
             }
             TLRPC.TL_forumTopic topic = forumTopics.get(position).topic;
@@ -2485,7 +2552,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
         @Override
         public boolean onMove(@NonNull RecyclerView recyclerView, RecyclerView.ViewHolder source, RecyclerView.ViewHolder target) {
-            if (source.getItemViewType() != target.getItemViewType()) {
+            if (isTopicStatusFiltered() || source.getItemViewType() != target.getItemViewType()) {
                 return false;
             }
             int position = target.getAdapterPosition();
@@ -2780,12 +2847,13 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                 forumTopics.add(new Item(VIEW_TYPE_TOPIC_CREATE, null));
             }
             for (int i = 0; i < topics.size(); i++) {
-                if (excludeTopics != null && excludeTopics.contains(topics.get(i).id)) {
+                TLRPC.TL_forumTopic topic = topics.get(i);
+                if (excludeTopics != null && excludeTopics.contains(topic.id) || !matchesTopicStatus(topic)) {
                     continue;
                 }
-                forumTopics.add(new Item(VIEW_TYPE_TOPIC, topics.get(i)));
+                forumTopics.add(new Item(VIEW_TYPE_TOPIC, topic));
             }
-            if (!forumTopics.isEmpty() && !topicsController.endIsReached(chatId) && canShowProgress) {
+            if (!topics.isEmpty() && !topicsController.endIsReached(chatId) && canShowProgress) {
                 forumTopics.add(new Item(VIEW_TYPE_LOADING_CELL, null));
             }
 
@@ -2817,6 +2885,9 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             }
         }
 
+        if (searching && searchContainer != null) {
+            searchContainer.updateLocalTopicSearchResults();
+        }
         checkLoading();
         updateTopicsEmptyViewText();
     }
@@ -3678,6 +3749,25 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             }
         }
 
+        private void updateLocalTopicSearchResults() {
+            updateLocalTopicSearchResults(searchString == null ? "" : searchString.trim().toLowerCase());
+        }
+
+        private void updateLocalTopicSearchResults(String query) {
+            searchResultTopics.clear();
+            for (int i = 0; i < forumTopics.size(); i++) {
+                TLRPC.TL_forumTopic topic = forumTopics.get(i).topic;
+                if (topic == null) {
+                    continue;
+                }
+                if (query.isEmpty() || topic.title.toLowerCase().contains(query)) {
+                    searchResultTopics.add(topic);
+                    topic.searchQuery = query.isEmpty() ? null : query;
+                }
+            }
+            updateRows();
+        }
+
         private void searchMessages(String searchString) {
             if (searchRunnable != null) {
                 AndroidUtilities.cancelRunOnUIThread(searchRunnable);
@@ -3693,14 +3783,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             updateRows();
             if (TextUtils.isEmpty(searchString)) {
                 isLoading = false;
-                searchResultTopics.clear();
-                for (int i = 0; i < forumTopics.size(); i++) {
-                    if (forumTopics.get(i).topic != null) {
-                        searchResultTopics.add(forumTopics.get(i).topic);
-                        forumTopics.get(i).topic.searchQuery = null;
-                    }
-                }
-                updateRows();
+                updateLocalTopicSearchResults("");
                 // emptyView.showProgress(true, true);
                 return;
             } else {
@@ -3712,17 +3795,7 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
             searchRunnable = () -> {
                 String searchTrimmed = searchString.trim().toLowerCase();
-                ArrayList<TLRPC.TL_forumTopic> topics = new ArrayList<>();
-                for (int i = 0; i < forumTopics.size(); i++) {
-                    if (forumTopics.get(i).topic != null && forumTopics.get(i).topic.title.toLowerCase().contains(searchTrimmed)) {
-                        topics.add(forumTopics.get(i).topic);
-                        forumTopics.get(i).topic.searchQuery = searchTrimmed;
-                    }
-                }
-
-                searchResultTopics.clear();
-                searchResultTopics.addAll(topics);
-                updateRows();
+                updateLocalTopicSearchResults(searchTrimmed);
 
                 if (!searchResultTopics.isEmpty()) {
                     isLoading = false;

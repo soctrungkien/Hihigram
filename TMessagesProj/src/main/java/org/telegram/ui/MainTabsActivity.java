@@ -151,6 +151,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private FrameLayout tabsViewWrapper;
     private LinearLayout tabsBarContainer;
     private MainTabsLayout tabsView;
+    private LiquidMainTabsHost tabsHost;
     private BlurredBackgroundDrawable tabsViewBackground;
     private BlurredBackgroundDrawable searchTabButtonBackground;
     private View fadeView;
@@ -367,6 +368,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final int paddingV = dp(mainTabsMargin + 4);
         tabsView.setPadding(paddingH, paddingV, paddingH, paddingV);
         tabsView.setMaxWidth(dp(328 + mainTabsMargin * 2));
+        tabsHost = new LiquidMainTabsHost(
+            context, tabsView, contentView,
+            iBlur3SourceTabGlass != null ? iBlur3SourceTabGlass : iBlur3SourceColor
+        );
+
 
         rebuildTabs();
 
@@ -410,7 +416,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsBarContainer.setClipToPadding(false);
         tabsBarContainer.setPadding(dp(2), 0, dp(2), 0);
         tabsView.setTranslationX(0f);
-        tabsBarContainer.addView(tabsView, LayoutHelper.createLinear(dp(MainTabsHelper.getTabsViewWidth()), MainTabsHelper.getMainTabsHeightWithMargins()));
+        tabsBarContainer.addView(tabsHost, LayoutHelper.createLinear(dp(MainTabsHelper.getTabsViewWidth()), MainTabsHelper.getMainTabsHeightWithMargins()));
 
         searchTabButton = new FrameLayout(context);
         searchTabButton.setClipChildren(false);
@@ -458,6 +464,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             updateLayout.updateAppUpdateViews(currentAccount, false);
         }
 
+        applyLiquidTabsMode();
         updateLayout();
         checkUnreadCount(false);
         updateSearchTabButtonVisibility();
@@ -779,7 +786,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         position = getSafePagerPosition(position);
         BaseFragment fragment = createFragmentForTab(getTabTypeByPosition(position));
         if (fragment instanceof TabFragmentDelegate) {
-            ((TabFragmentDelegate) fragment).setParentTabsGlassInvalidationCallback(this::blur3_invalidateBlur);
+            ((TabFragmentDelegate) fragment).setParentTabsGlassInvalidationCallback(this::blur3_onFragmentGlassCaptured);
         }
         return fragment;
     }
@@ -847,6 +854,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
             tab.setSelected(a == position, animated);
+        }
+        if (tabsHost != null) {
+            tabsHost.setSelectedTab(position);
         }
     }
 
@@ -1002,6 +1012,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         int selectedPosition = viewPager != null ? getSafePagerPosition(viewPager.getCurrentPosition()) : targetPosition;
+        tabsHost.setTabs(tabs, selectedPosition);
         selectTab(selectedPosition, false);
         tabsView.requestLayout();
         checkUnreadCount(false);
@@ -1174,6 +1185,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         } else if (id == NotificationCenter.mainTabsLayoutChanged) {
             rebuildTabs();
+        } else if (id == NotificationCenter.mainTabsLiquidGlassChanged) {
+            applyLiquidTabsMode();
         } else if (id == NotificationCenter.contactsPermissionBadgeCheck) {
             checkContactsTabBadge();
         } else if (id == NotificationCenter.feedNeedReload || id == NotificationCenter.didReceiveNewMessages) {
@@ -1203,7 +1216,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             .addGlobal(NotificationCenter.appUpdateAvailable)
             .addGlobal(NotificationCenter.appUpdateLoading)
             .addGlobal(NotificationCenter.needSetDayNightTheme)
-            .addGlobal(NotificationCenter.mainTabsLayoutChanged);
+            .addGlobal(NotificationCenter.mainTabsLayoutChanged)
+            .addGlobal(NotificationCenter.mainTabsLiquidGlassChanged);
 
         return super.onFragmentCreate();
     }
@@ -1267,8 +1281,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
             tabsView.setClickable(false);
             tabsView.setEnabled(false);
-            tabsView.setAlpha(0f);
-            tabsView.setVisibility(View.GONE);
+            tabsHost.setEnabled(false);
+            tabsHost.setAlpha(0f);
+            tabsHost.setVisibility(View.GONE);
             if (searchTabButton != null) {
                 searchTabButton.setVisibility(View.GONE);
             }
@@ -1287,12 +1302,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, visibleFactor) + scrollHideOffset * scrollHideFactor);
         tabsViewWrapper.setVisibility(combinedFactor > 0 ? View.VISIBLE : View.GONE);
-        tabsView.setScaleX(scale);
-        tabsView.setScaleY(scale);
+        tabsHost.setScaleX(scale);
+        tabsHost.setScaleY(scale);
+        tabsHost.setEnabled(combinedFactor > 0.5f);
         tabsView.setClickable(combinedFactor > 0.5f);
         tabsView.setEnabled(combinedFactor > 0.5f);
-        tabsView.setAlpha(combinedFactor);
-        tabsView.setVisibility(combinedFactor > 0 ? View.VISIBLE : View.GONE);
+        tabsHost.setAlpha(combinedFactor);
+        tabsHost.setVisibility(combinedFactor > 0 ? View.VISIBLE : View.GONE);
     }
 
     private void checkUi_callTabVisible(boolean callTabsVisible, boolean animated) {
@@ -1373,7 +1389,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 int profileTabIndex = getTabIndex(MainTabsConfigManager.TabType.PROFILE);
                 if (profileTabIndex < 0 || profileTabIndex >= tabs.length) return;
                 final View v = tabs[profileTabIndex];
-                final float translate = (contentView.getWidth() - ((tabsView.getX() + v.getX()) + v.getWidth()) + v.getWidth() / 2f) / AndroidUtilities.density;
+                final float translate = (contentView.getWidth() - ((tabsHost.getX() + v.getX()) + v.getWidth()) + v.getWidth() / 2f) / AndroidUtilities.density;
 
                 accountSwitchHint = new HintView2(getContext(), HintView2.DIRECTION_BOTTOM);
                 accountSwitchHint.setTranslationY(-navigationBarHeight + dp(4));
@@ -1395,6 +1411,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     /* * */
+
+    private void applyLiquidTabsMode() {
+        if (tabsHost == null) return;
+        final boolean enabled = LiquidMainTabsHost.isSupported()
+            && NaConfig.INSTANCE.getMainTabsLiquidGlass().Bool();
+        tabsHost.updateTheme(resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark(),
+            getThemedColor(Theme.key_windowBackgroundWhite));
+        tabsHost.setLiquidGlassEnabled(enabled);
+        blur3_invalidateBlur();
+        tabsHost.invalidateBackdrop();
+    }
 
     private final @NonNull GlassSourceColor iBlur3SourceColor;
     private final @Nullable GlassSourceRenderNode iBlur3SourceTabGlass;
@@ -1419,6 +1446,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             iBlur3SourceTabGlass.invalidateRenderer();
             iBlur3SourceTabFrosted.invalidateRenderer();
             blur3_invalidateBlur();
+            if (tabsHost != null) {
+                tabsHost.invalidateBackdrop();
+            }
         }
     }
 
@@ -1429,7 +1459,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         final float visibleFactor = animatorTabsVisible.getFloatValue() * (1f - animatorTabsScrollHide.getFloatValue());
-        final boolean captureTabs = !isBottomBarHidden() && !tabletLayout && visibleFactor > 0;
+        final boolean liquidTabs = tabsHost != null && tabsHost.isLiquidGlassEnabled();
+        final boolean captureTabs = !isBottomBarHidden() && (!tabletLayout || liquidTabs) && visibleFactor > 0;
+        final float captureInset = dp(liquidTabs ? 34 : 1);
         final float bottom = contentView.getHeight() - navigationBarHeight - dp(MainTabsHelper.getMainTabsMargin())
             + (tabsViewWrapper != null ? tabsViewWrapper.getTranslationY() : 0);
         final float top = bottom - dp(MainTabsHelper.getMainTabsHeight());
@@ -1441,10 +1473,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 continue;
             }
             if (!captureTabs || !ViewPositionWatcher.computeRectInParent(view, contentView, fragmentPosition)
-                || top - fragmentPosition.top >= view.getHeight() || bottom - fragmentPosition.top <= 0) {
+                || top - captureInset - fragmentPosition.top >= view.getHeight()
+                || bottom + captureInset - fragmentPosition.top <= 0) {
                 fragment.setParentGlass(null, null);
             } else {
-                tabsCapturePosition.set(0, top - fragmentPosition.top - dp(1), view.getWidth(), bottom - fragmentPosition.top + dp(1));
+                tabsCapturePosition.set(0, top - fragmentPosition.top - captureInset,
+                    view.getWidth(), bottom - fragmentPosition.top + captureInset);
                 fragment.setParentGlass(tabsCapturePosition, onFragmentGlassCaptured);
             }
         }
@@ -1464,6 +1498,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             source.setSize(width, height);
             source.updateDisplayListIfNeeded();
         }
+        if (tabsHost != null && tabsHost.isLiquidGlassEnabled() && source != iBlur3SourceTabGlass) {
+            iBlur3SourceTabGlass.setSize(width, height);
+            iBlur3SourceTabGlass.updateDisplayListIfNeeded();
+        }
     }
 
     private void blur3_updateFadeColors() {
@@ -1477,6 +1515,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         blur3_updateFadeColors();
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();
+        }
+        if (tabsHost != null) {
+            tabsHost.updateTheme(resourceProvider != null ? resourceProvider.isDark() : Theme.isCurrentThemeDark(),
+                getThemedColor(Theme.key_windowBackgroundWhite));
+            tabsHost.invalidateBackdrop();
         }
         if (searchTabButtonBackground != null) {
             searchTabButtonBackground.updateColors();
@@ -1785,16 +1828,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void repositionSearchButton() {
-        if (searchTabButton == null || tabsView == null || tabsViewWrapper == null || tabsBarContainer == null) return;
+        if (searchTabButton == null || tabsHost == null || tabsViewWrapper == null || tabsBarContainer == null) return;
         boolean show = NaConfig.INSTANCE.getMainTabsShowSearchButton().Bool() && !isBottomBarHidden();
 
-        ViewGroup.LayoutParams tabsBaseLp = tabsView.getLayoutParams();
+        ViewGroup.LayoutParams tabsBaseLp = tabsHost.getLayoutParams();
         LinearLayout.LayoutParams tabsLp;
         if (tabsBaseLp instanceof LinearLayout.LayoutParams) {
             tabsLp = (LinearLayout.LayoutParams) tabsBaseLp;
         } else {
             tabsLp = new LinearLayout.LayoutParams(dp(MainTabsHelper.getTabsViewWidth()), dp(MainTabsHelper.getMainTabsHeightWithMargins()));
-            tabsView.setLayoutParams(tabsLp);
+            tabsHost.setLayoutParams(tabsLp);
         }
 
         ViewGroup.LayoutParams searchBaseLp = searchTabButton.getLayoutParams();
@@ -1808,7 +1851,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             searchTabButton.setLayoutParams(searchLp);
         }
 
-        tabsView.setTranslationX(0f);
+        tabsHost.setTranslationX(0f);
         searchTabButton.setTranslationX(0f);
         tabsBarContainer.setTranslationX(0f);
 
@@ -1823,7 +1866,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
             if (tabsLp.width != baseTabsWidth) {
                 tabsLp.width = baseTabsWidth;
-                tabsView.setLayoutParams(tabsLp);
+                tabsHost.setLayoutParams(tabsLp);
             }
             searchTabButton.setVisibility(View.GONE);
             return;
@@ -1843,7 +1886,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         int maxTabsWidth = Math.max(0, wrapperWidth - containerPadding - searchBtnWidth - gap - endInset - outerInset * 2);
         if (tabsLp.width != maxTabsWidth) {
             tabsLp.width = maxTabsWidth;
-            tabsView.setLayoutParams(tabsLp);
+            tabsHost.setLayoutParams(tabsLp);
         }
         searchTabButton.setVisibility(View.VISIBLE);
 

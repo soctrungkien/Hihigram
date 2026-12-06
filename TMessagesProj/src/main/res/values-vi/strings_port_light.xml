@@ -17,4 +17,8 @@
 
     <string name="FilterZalgo">Lọc ký tự \"Zalgo\"</string>
     <string name="FilterZalgoInfo">Xóa các ký tự \"%1$s\" trong tên và tin nhắn.</string>
+    <string name="FilterShowAllChats">Hiện tất cả cuộc trò chuyện</string>
+    <string name="FilterShowUnread">Hiện cuộc trò chuyện chưa đọc</string>
+    <string name="FilterNoUnreadChats">Không có cuộc trò chuyện chưa đọc</string>
+    <string name="FilterNoUnreadChatsInfo">Bạn đã đọc tất cả cuộc trò chuyện trong danh sách này. Chọn Hiện tất cả cuộc trò chuyện trong menu thư mục để xem lại.</string>
 </resources>

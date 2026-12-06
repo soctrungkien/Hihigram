@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramLoginRequestImport">Import login request</string>
+    <string name="HihigramLoginRequestInvalid">This login request is invalid or expired. Generate a new QR code on the device you want to sign in to.</string>
+    <string name="HihigramLoginRequestConfirm">Authorize a new device?</string>
+    <string name="HihigramLoginRequestConfirmText">Only continue if you generated this QR code or file on a device you control. Continuing grants that device access to your Telegram account.</string>
+    <string name="HihigramLoginRequestExport">Save login request</string>
+    <string name="HihigramLoginFromImage">Scan QR from image</string>
+    <string name="HihigramLoginEmail">Login by email</string>
+    <string name="HihigramLoginEmailHelp">Enter your phone number first. Telegram chooses the available sign-in method for your account. If email login is available, the email step appears automatically. You cannot start an email-only login or force Telegram to use email here.</string>
+    <string name="HihigramLoginSmsFeeHelp">QR login uses a device already signed in to your Telegram account and does not request an SMS code. Scan the code from Settings → Devices on that device. This does not remove a server-required SMS fee or let you sign in without an existing session. Finish or cancel any payment in progress before switching.</string>
+    <string name="HihigramLoginQr">Log in with QR code</string>
+    <string name="HihigramLoginQrLink">**Log in with QR code**</string>
+    <string name="HihigramLoginRequestHelp">On a device already signed in to your Telegram account, open Settings → Devices → Link Desktop Device and scan this code. You can also save a temporary login request file and import it there. Only share it with a device you control; it expires automatically and is not a session backup.</string>
+    <string name="HihigramLoginRequestSaved">Login request saved. Share this temporary file only with a device you control.</string>
+    <string name="HihigramLoginRequestShare">Share login request</string>
+    <string name="HihigramLoginRequestSaveError">Could not save the login request. Generate a new QR code and try again.</string>
+    <string name="HihigramLoginRequestExpired">This QR code expired or changed while you were saving it. Generate a new login request and save it again.</string>
+    <string name="HihigramLoginRequestLoading">Wait for a new QR code, then save the login request.</string>
+</resources>

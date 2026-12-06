@@ -386,11 +386,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
                 @Override
                 public void onSelectedChanged(RecyclerView.ViewHolder viewHolder, int actionState) {
-                    if (actionState == ItemTouchHelper.ACTION_STATE_IDLE) {
-                        if (list != null) {
-                            list.reorderDone();
-                        }
-                    } else {
+                    if (actionState != ItemTouchHelper.ACTION_STATE_IDLE) {
                         if (listView != null) {
                             listView.cancelClickRunnables(false);
                         }
@@ -583,9 +579,23 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             return false;
         }
 
+        private ArrayList<TL_stars.SavedStarGift> reorderSnapshot;
+        private final HashMap<TL_stars.SavedStarGift, Boolean> reorderPinnedSnapshot = new HashMap<>();
+        private final HashSet<TL_stars.SavedStarGift> reorderHiddenSnapshot = new HashSet<>();
+
         private void setReordering(boolean reordering) {
             if (this.reordering == reordering) return;
             this.reordering = reordering;
+            if (reordering) {
+                reorderSnapshot = list != null ? list.getOrderSnapshot() : null;
+                reorderPinnedSnapshot.clear();
+                reorderHiddenSnapshot.clear();
+                if (reorderSnapshot != null && !isCollection) {
+                    for (final TL_stars.SavedStarGift gift : reorderSnapshot) {
+                        reorderPinnedSnapshot.put(gift, gift.pinned_to_top);
+                    }
+                }
+            }
             parent.updatedReordering(parent.isReordering());
             for (int i = 0; i < listView.getChildCount(); ++i) {
                 final View child = listView.getChildAt(i);
@@ -607,11 +617,74 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             }
         }
 
-        public void resetReordering() {
+        public void saveReordering() {
             if (!reordering) return;
             if (list != null) {
-                list.sendPinnedOrder();
+                final boolean changed = hasReorderChanges();
+                if (changed) {
+                    for (final TL_stars.SavedStarGift gift : reorderHiddenSnapshot) {
+                        if (!gift.unsaved) {
+                            final TL_stars.saveStarGift req = new TL_stars.saveStarGift();
+                            req.stargift = list.getInput(gift);
+                            req.unsave = false;
+                            ConnectionsManager.getInstance(currentAccount).sendRequest(req, null, ConnectionsManager.RequestFlagInvokeAfter);
+                        }
+                    }
+                }
+                // Pin membership may have changed without changing the order of the gifts.
+                list.sendReorder(changed ? null : reorderSnapshot);
             }
+            clearReorderSnapshot();
+            setReordering(false);
+        }
+
+        public boolean hasReorderChanges() {
+            if (!reordering || list == null) return false;
+            if (list.isOrderChanged(reorderSnapshot)) return true;
+            for (final TL_stars.SavedStarGift gift : list.gifts) {
+                final Boolean pinned = reorderPinnedSnapshot.get(gift);
+                if ((pinned != null && pinned != gift.pinned_to_top) || (reorderHiddenSnapshot.contains(gift) && !gift.unsaved)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void clearReorderSnapshot() {
+            reorderSnapshot = null;
+            reorderPinnedSnapshot.clear();
+            reorderHiddenSnapshot.clear();
+        }
+
+        /** Leaves the reordering with the order it started with, sending nothing. */
+        public void discardReordering() {
+            if (!reordering) return;
+            if (list != null) {
+                final boolean changed = hasReorderChanges();
+                for (final TL_stars.SavedStarGift gift : list.gifts) {
+                    final Boolean pinned = reorderPinnedSnapshot.get(gift);
+                    if (pinned != null) {
+                        gift.pinned_to_top = pinned;
+                    }
+                    if (reorderHiddenSnapshot.contains(gift)) {
+                        gift.unsaved = true;
+                    }
+                }
+                list.restoreOrder(reorderSnapshot);
+                if (changed) {
+                    if (isCollection) {
+                        parent.collections.updateIcon(list.collectionId);
+                        parent.fillTabs(true);
+                    }
+                    if (parent.fragment instanceof ProfileActivity && ((ProfileActivity) parent.fragment).giftsView != null) {
+                        ((ProfileActivity) parent.fragment).giftsView.update();
+                    }
+                    if (listView.adapter != null) {
+                        listView.adapter.update(true);
+                    }
+                }
+            }
+            clearReorderSnapshot();
             setReordering(false);
         }
 
@@ -726,15 +799,14 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                         return;
                     }
                     final boolean newPinned = !userGift.pinned_to_top;
-                    if (newPinned && userGift.unsaved) {
-                        userGift.unsaved = false;
-
-                        final TL_stars.saveStarGift req = new TL_stars.saveStarGift();
-                        req.stargift = list.getInput(userGift);
-                        req.unsave = userGift.unsaved;
-                        ConnectionsManager.getInstance(currentAccount).sendRequest(req, null, ConnectionsManager.RequestFlagInvokeAfter);
+                    if (!reorderPinnedSnapshot.containsKey(userGift)) {
+                        reorderPinnedSnapshot.put(userGift, userGift.pinned_to_top);
                     }
-                    if (list.togglePinned(userGift, newPinned, true)) {
+                    if (newPinned && userGift.unsaved) {
+                        reorderHiddenSnapshot.add(userGift);
+                        userGift.unsaved = false;
+                    }
+                    if (list.togglePinned(userGift, newPinned, true, false)) {
                         BulletinFactory.of(parent.fragment)
                             .createSimpleBulletin(R.raw.chats_infotip, LocaleController.formatPluralStringComma("GiftsPinLimit", MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit))
                             .show();
@@ -1224,8 +1296,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     tabsView.selectTab(position, position, 0.0f);
                 }
 
-                AndroidUtilities.cancelRunOnUIThread(sendCollectionsOrder);
-                AndroidUtilities.runOnUIThread(sendCollectionsOrder, 1000);
+                // Save sends the order; Back can still discard this reordering.
             }
         });
         addView(viewPager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
@@ -1555,8 +1626,40 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         ProfileGiftsContainer.this.collections.sendOrder();
     };
 
+    private ArrayList<Integer> collectionsSnapshot;
+
+    private ArrayList<Integer> getCollectionIds() {
+        final ArrayList<Integer> ids = new ArrayList<>();
+        for (final TL_stars.TL_starGiftCollection collection : collections.getCollections()) {
+            ids.add(collection.collection_id);
+        }
+        return ids;
+    }
+
     public void setReorderingCollections(boolean reordering) {
+        setReorderingCollections(reordering, false);
+    }
+
+    private void setReorderingCollections(boolean reordering, boolean save) {
         if (this.reorderingCollections == reordering) return;
+        if (reordering) {
+            collectionsSnapshot = getCollectionIds();
+        } else if (!save && collectionsSnapshot != null && !collectionsSnapshot.equals(getCollectionIds())) {
+            // Keep collections added while reordering, after the original collections.
+            final ArrayList<Integer> restored = new ArrayList<>(collectionsSnapshot);
+            for (final int id : getCollectionIds()) {
+                if (!restored.contains(id)) {
+                    restored.add(id);
+                }
+            }
+            collections.reorder(restored);
+            fillTabs(false);
+            final Page current = getCurrentPage();
+            if (current != null) {
+                final int position = !current.isCollection ? 0 : 1 + collections.indexOf(current.list.collectionId);
+                tabsView.selectTab(position, position, 0.0f);
+            }
+        }
         this.reorderingCollections = reordering;
         updatedReordering(isReordering());
         tabsView.setReordering(reordering);
@@ -1571,16 +1674,42 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         }
         if (!reordering) {
             AndroidUtilities.cancelRunOnUIThread(sendCollectionsOrder);
-            AndroidUtilities.runOnUIThread(sendCollectionsOrder);
+            if (save && (collectionsSnapshot == null || !collectionsSnapshot.equals(getCollectionIds()))) {
+                AndroidUtilities.runOnUIThread(sendCollectionsOrder);
+            }
+            collectionsSnapshot = null;
         }
     }
 
-    public void resetReordering() {
+    /** Persists gift and collection reordering only after an explicit Save. */
+    public void saveReordering() {
         final Page currentPage = getCurrentPage();
         if (currentPage != null) {
-            currentPage.resetReordering();
+            currentPage.saveReordering();
         }
-        setReorderingCollections(false);
+        setReorderingCollections(false, true);
+    }
+
+    /** Navigation and detach reset paths discard without sending any order requests. */
+    public void resetReordering() {
+        discardReordering();
+    }
+
+    public boolean hasReorderChanges() {
+        final Page currentPage = getCurrentPage();
+        if (currentPage != null && currentPage.hasReorderChanges()) {
+            return true;
+        }
+        return reorderingCollections && collectionsSnapshot != null && !collectionsSnapshot.equals(getCollectionIds());
+    }
+
+    /** Leaves gift and collection reordering with their original order, sending nothing. */
+    public void discardReordering() {
+        final Page currentPage = getCurrentPage();
+        if (currentPage != null) {
+            currentPage.discardReordering();
+        }
+        setReorderingCollections(false, false);
     }
 
     public boolean canAdd() {
@@ -1735,11 +1864,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
     @Override
     protected void onDetachedFromWindow() {
-        final Page currentPage = getCurrentPage();
         resetReordering();
-        if (currentPage != null) {
-            currentPage.resetReordering();
-        }
         super.onDetachedFromWindow();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftCollectionsLoaded);

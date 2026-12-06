@@ -13,11 +13,14 @@ import static org.telegram.messenger.LocaleController.formatSpannable;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.net.Uri;
 import android.os.Build;
@@ -26,7 +29,6 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.URLSpan;
-import android.util.Base64;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -48,6 +50,8 @@ import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.DocumentObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.Utilities;
+import org.telegram.messenger.hihigram.LoginRequestFile;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessagesController;
@@ -62,6 +66,8 @@ import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
+import org.telegram.ui.QrShare.QrScanOverlay;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -92,6 +98,9 @@ import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Objects;
@@ -100,6 +109,12 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
 
     public static final int TYPE_DEVICES = 0;
     public static final int TYPE_WEB_SESSIONS = 1;
+    private static final int IMPORT_LOGIN_REQUEST = 101;
+    private static final int IMPORT_LOGIN_IMAGE = 102;
+    private static final int MENU_LOGIN_REQUEST = 10;
+    private static final int MENU_LOGIN_IMAGE = 11;
+    private boolean authorizingLoginRequest;
+    private boolean loginRequestConfirmationVisible;
 
     private ListAdapter listAdapter;
     private RecyclerListView listView;
@@ -218,9 +233,19 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
+                } else if (id == MENU_LOGIN_REQUEST) {
+                    pickLoginRequest(false);
+                } else if (id == MENU_LOGIN_IMAGE) {
+                    pickLoginRequest(true);
                 }
             }
         });
+        if (currentType == TYPE_DEVICES) {
+            ActionBarMenuItem loginMenu = simpleActionBar.createMenu().addItem(1, R.drawable.ic_ab_other);
+            loginMenu.addSubItem(MENU_LOGIN_REQUEST, R.drawable.msg_qrcode, getString(R.string.HihigramLoginRequestImport));
+            loginMenu.addSubItem(MENU_LOGIN_IMAGE, R.drawable.msg_qrcode, getString(R.string.HihigramLoginFromImage));
+            loginMenu.setContentDescription(getString(R.string.AccDescrMoreOptions));
+        }
         if (parentLayout != null && parentLayout.isRightLayout()) {
             simpleActionBar.setBackButtonImage(R.drawable.ic_ab_close);
         }
@@ -1273,16 +1298,168 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
 }
 
     private void openCameraScanActivity() {
-        CameraScanActivity.showAsSheet(SessionsActivity.this, false, CameraScanActivity.TYPE_QR_LOGIN, new CameraScanActivity.CameraScanActivityDelegate() {
-
-            private TLObject response = null;
-            private TLRPC.TL_error error = null;
+        CameraScanActivity.showAsSheet(SessionsActivity.this, true, CameraScanActivity.TYPE_QR_LOGIN, new CameraScanActivity.CameraScanActivityDelegate() {
+            @Override
+            public boolean openGallery() {
+                pickLoginRequest(true);
+                return true;
+            }
 
             @Override
-            public void didFindQr(String link) {
+            public boolean processQr(String link, Runnable onLoadEnd) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    try {
+                        confirmLoginRequest(LoginRequestFile.tokenFromLink(link), onLoadEnd);
+                    } catch (Exception ignored) {
+                        onLoadEnd.run();
+                        showInvalidLoginRequest();
+                    }
+                });
+                return true;
+            }
+        });
+    }
+
+    private void pickLoginRequest(boolean image) {
+        if (getParentActivity() == null || authorizingLoginRequest || loginRequestConfirmationVisible) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType(image ? "image/*" : "*/*");
+            startActivityForResult(intent, image ? IMPORT_LOGIN_IMAGE : IMPORT_LOGIN_REQUEST);
+        } catch (Exception ignored) {
+            showInvalidLoginRequest();
+        }
+    }
+
+    private Bitmap decodeLoginQrImage(Context context, Uri uri) throws Exception {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        try (InputStream input = context.getContentResolver().openInputStream(uri)) {
+            if (input == null) {
+                return null;
+            }
+            BitmapFactory.decodeStream(input, null, options);
+        }
+        if (options.outWidth <= 0 || options.outHeight <= 0) {
+            return null;
+        }
+        options.inSampleSize = 1;
+        while (Math.max(options.outWidth, options.outHeight) / options.inSampleSize > 2048) {
+            options.inSampleSize *= 2;
+        }
+        options.inJustDecodeBounds = false;
+        try (InputStream input = context.getContentResolver().openInputStream(uri)) {
+            return input == null ? null : BitmapFactory.decodeStream(input, null, options);
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if ((requestCode != IMPORT_LOGIN_REQUEST && requestCode != IMPORT_LOGIN_IMAGE)
+                || resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        final Uri uri = data.getData();
+        if (!"content".equals(uri.getScheme())) {
+            showInvalidLoginRequest();
+            return;
+        }
+        final Context context = ApplicationLoader.applicationContext;
+        Utilities.globalQueue.postRunnable(() -> {
+            byte[] decoded = null;
+            try {
+                if (requestCode == IMPORT_LOGIN_IMAGE) {
+                    Bitmap bitmap = decodeLoginQrImage(context, uri);
+                    if (bitmap != null) {
+                        try {
+                            String link = QrScanOverlay.readQr(bitmap, value -> {
+                                try {
+                                    LoginRequestFile.tokenFromLink(value);
+                                    return true;
+                                } catch (Exception ignored) {
+                                    return false;
+                                }
+                            });
+                            decoded = LoginRequestFile.tokenFromLink(link);
+                        } finally {
+                            bitmap.recycle();
+                        }
+                    }
+                } else {
+                    try (InputStream input = context.getContentResolver().openInputStream(uri);
+                         ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+                        if (input == null) {
+                            throw new IllegalArgumentException("Invalid login request");
+                        }
+                        byte[] buffer = new byte[1024];
+                        int count;
+                        while ((count = input.read(buffer)) != -1) {
+                            if (output.size() + count > 8192) {
+                                throw new IllegalArgumentException("Invalid login request");
+                            }
+                            output.write(buffer, 0, count);
+                        }
+                        decoded = LoginRequestFile.decode(new String(output.toByteArray(), StandardCharsets.UTF_8), getConnectionsManager().getCurrentTime());
+                    }
+                }
+            } catch (Exception ignored) {
+                // Login tokens and selected URIs must never be logged.
+            }
+            final byte[] token = decoded;
+            AndroidUtilities.runOnUIThread(() -> {
+                if (isFinished || getParentActivity() == null) {
+                    return;
+                }
+                if (token == null) {
+                    showInvalidLoginRequest();
+                } else {
+                    confirmLoginRequest(token, () -> {});
+                }
+            });
+        });
+    }
+
+    private void showInvalidLoginRequest() {
+        if (!isFinished && getParentActivity() != null) {
+            AlertsCreator.showSimpleAlert(this, getString(R.string.AuthAnotherClient), getString(R.string.HihigramLoginRequestInvalid));
+        }
+    }
+
+    private void confirmLoginRequest(byte[] token, Runnable onComplete) {
+        if (isFinished || getParentActivity() == null || authorizingLoginRequest || loginRequestConfirmationVisible) {
+            onComplete.run();
+            return;
+        }
+        final boolean[] started = {false};
+        final boolean[] completed = {false};
+        final Runnable complete = () -> {
+            if (!completed[0]) {
+                completed[0] = true;
+                onComplete.run();
+            }
+        };
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
+        builder.setTitle(getString(R.string.HihigramLoginRequestConfirm));
+        builder.setMessage(getString(R.string.HihigramLoginRequestConfirmText));
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        builder.setPositiveButton(getString(R.string.Continue), (dialog, which) -> {
+            started[0] = true;
+            authorizingLoginRequest = true;
+            TLRPC.TL_auth_acceptLoginToken request = new TLRPC.TL_auth_acceptLoginToken();
+            request.token = token;
+            int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                authorizingLoginRequest = false;
+                complete.run();
+                if (isFinished || getParentActivity() == null) {
+                    return;
+                }
                 if (response instanceof TLRPC.TL_authorization) {
                     TLRPC.TL_authorization authorization = (TLRPC.TL_authorization) response;
-                    if (((TLRPC.TL_authorization) response).password_pending) {
+                    if (authorization.password_pending) {
                         passwordSessions.add(0, authorization);
                         repeatLoad = 4;
                         loadSessions(false);
@@ -1290,49 +1467,31 @@ public class SessionsActivity extends BaseFragment implements NotificationCenter
                         sessions.add(0, authorization);
                     }
                     updateRows();
-                    listAdapter.notifyDataSetChanged();
-                    undoView.showWithAction(0, UndoView.ACTION_QR_SESSION_ACCEPTED, response);
-                } else if (error != null) {
-                    AndroidUtilities.runOnUIThread(() -> {
-                        final String text;
-                        if (error.text != null && error.text.equals("AUTH_TOKEN_EXCEPTION")) {
-                            text = getString(R.string.AccountAlreadyLoggedIn);
-                        } else {
-                            text = getString(R.string.ErrorOccurred) + "\n" + error.text;
-                        }
-                        AlertsCreator.showSimpleAlert(SessionsActivity.this, getString(R.string.AuthAnotherClient), text);
-                    });
-                }
-            }
-
-            @Override
-            public boolean processQr(String link, Runnable onLoadEnd) {
-                this.response = null;
-                this.error = null;
-                AndroidUtilities.runOnUIThread(() -> {
-                    try {
-                        String code = link.substring("tg://login?token=".length());
-                        code = code.replaceAll("\\/", "_");
-                        code = code.replaceAll("\\+", "-");
-                        byte[] token = Base64.decode(code, Base64.URL_SAFE);
-                        TLRPC.TL_auth_acceptLoginToken req = new TLRPC.TL_auth_acceptLoginToken();
-                        req.token = token;
-                        getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                            this.response = response;
-                            this.error = error;
-                            onLoadEnd.run();
-                        }));
-                    } catch (Exception e) {
-                        FileLog.e("Failed to pass qr code auth", e);
-                        AndroidUtilities.runOnUIThread(() -> {
-                            AlertsCreator.showSimpleAlert(SessionsActivity.this, getString(R.string.AuthAnotherClient), getString(R.string.ErrorOccurred));
-                        });
-                        onLoadEnd.run();
+                    if (listAdapter != null) {
+                        listAdapter.notifyDataSetChanged();
                     }
-                }, 750);
-                return true;
-            }
+                    if (undoView != null) {
+                        undoView.showWithAction(0, UndoView.ACTION_QR_SESSION_ACCEPTED, response);
+                    }
+                } else {
+                    final String text = error != null && "AUTH_TOKEN_EXCEPTION".equals(error.text)
+                            ? getString(R.string.AccountAlreadyLoggedIn)
+                            : getString(R.string.HihigramLoginRequestInvalid);
+                    AlertsCreator.showSimpleAlert(SessionsActivity.this, getString(R.string.AuthAnotherClient), text);
+                }
+            }));
+            getConnectionsManager().bindRequestToGuid(requestId, classGuid);
         });
+        loginRequestConfirmationVisible = true;
+        if (showDialog(builder.create(), dialog -> {
+            loginRequestConfirmationVisible = false;
+            if (!started[0]) {
+                complete.run();
+            }
+        }) == null) {
+            loginRequestConfirmationVisible = false;
+            complete.run();
+        }
     }
 
     @Override

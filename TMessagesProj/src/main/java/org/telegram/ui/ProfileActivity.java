@@ -2677,6 +2677,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         stopTabsReorder();
                         return;
                     }
+                    if (handleGiftReorderBack(true)) {
+                        return;
+                    }
                     finishFragment();
                 } else if (handlePluginProfileMenuOption(id)) {
                     return;
@@ -8258,6 +8261,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     return;
                 }
+                if (handleGiftReorderBack(true)) {
+                    return;
+                }
                 if (sharedMediaLayout != null && sharedMediaLayout.closeActionMode(true)) {
                     return;
                 }
@@ -10381,6 +10387,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             return false;
         }
+        if (handleGiftReorderBack(invoked)) {
+            return false;
+        }
         if (sharedMediaRow != -1 && sharedMediaLayout != null && sharedMediaLayout.isActionModeShown()) {
             if (invoked) {
                 sharedMediaLayout.closeActionMode();
@@ -10388,6 +10397,41 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return false;
         }
         return actionBar.isEnabled();
+    }
+
+    private boolean handleGiftReorderBack(boolean invoked) {
+        if (sharedMediaLayout == null || sharedMediaLayout.giftsContainer == null || !sharedMediaLayout.giftsContainer.isReordering()) {
+            return false;
+        }
+        if (invoked) {
+            if (sharedMediaLayout.giftsContainer.hasReorderChanges()) {
+                showDiscardGiftReorderAlert();
+            } else {
+                sharedMediaLayout.giftsContainer.discardReordering();
+            }
+        }
+        return true;
+    }
+
+    private void showDiscardGiftReorderAlert() {
+        if (getParentActivity() == null || visibleDialog != null) {
+            return;
+        }
+        final AlertDialog dialog = new AlertDialog.Builder(getParentActivity(), resourcesProvider)
+            .setTitle(getString(R.string.ReorderDiscardTitle))
+            .setMessage(getString(R.string.ReorderDiscardText))
+            .setPositiveButton(getString(R.string.Discard), (di, w) -> {
+                if (sharedMediaLayout != null && sharedMediaLayout.giftsContainer != null) {
+                    sharedMediaLayout.giftsContainer.discardReordering();
+                }
+            })
+            .setNegativeButton(getString(R.string.Cancel), null)
+            .create();
+        showDialog(dialog);
+        final TextView button = (TextView) dialog.getButton(DialogInterface.BUTTON_POSITIVE);
+        if (button != null) {
+            ThemeBind.textColor(button, Theme.key_text_RedBold, resourcesProvider);
+        }
     }
 
     public boolean isSettings() {

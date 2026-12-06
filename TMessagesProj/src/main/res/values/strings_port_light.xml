@@ -17,4 +17,8 @@
 
     <string name="FilterZalgo">Filter \"Zalgo\"</string>
     <string name="FilterZalgoInfo">Removes \"%1$s\" symbols in names and messages.</string>
+    <string name="FilterShowAllChats">Show All Chats</string>
+    <string name="FilterShowUnread">Show Unread</string>
+    <string name="FilterNoUnreadChats">No unread chats</string>
+    <string name="FilterNoUnreadChatsInfo">You have read all chats in this list. Switch to Show All Chats in the folder menu to see them again.</string>
 </resources>

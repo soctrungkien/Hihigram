@@ -25,6 +25,7 @@ import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
@@ -142,6 +143,7 @@ import org.telegram.messenger.SRPHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.hihigram.LoginRequestFile;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.SerializedData;
@@ -205,6 +207,7 @@ import org.telegram.ui.bots.BotWebViewSheet;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.nio.charset.StandardCharsets;
@@ -379,6 +382,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     private ImageView backButtonView;
     private ActionBarMenuItem moreButtonView;
     private RadialProgressView radialProgressView;
+
+    private static final int REQUEST_SAVE_LOGIN_REQUEST = 7421;
+    // Keep picker results tied to their original view, never a subsequently shown QR.
+    private LoginActivityQrView loginRequestExportOwner;
 
     private ImageView proxyButtonView;
     private ProxyDrawable proxyDrawable;
@@ -814,7 +821,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         moreButtonView = new ActionBarMenuItem(context, null, 0, Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         moreButtonView.setIcon(R.drawable.ic_ab_other);
         moreButtonView.addSubItem(0, R.drawable.msg_policy, getString(R.string.Proxy));
-        moreButtonView.addSubItem(1, R.drawable.msg_qrcode, getString(R.string.ImportLogin));
+        moreButtonView.addSubItem(1, R.drawable.msg_qrcode, getString(R.string.HihigramLoginQr));
+        moreButtonView.addSubItem(6, R.drawable.msg_info, getString(R.string.HihigramLoginEmail));
         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
         moreButtonView.addSubItem(2, R.drawable.msg_permissions, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
         moreButtonView.addSubItem(3, R.drawable.msg_retry, getString(R.string.TestBackend));
@@ -842,6 +850,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             } else if (id == 5) {
                 showBotLoginDialog();
+            } else if (id == 6) {
+                needShowAlert(getString(R.string.HihigramLoginEmail), getString(R.string.HihigramLoginEmailHelp));
             }
         });
         moreButtonView.setSubMenuOpenSide(1);
@@ -1230,6 +1240,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_SAVE_LOGIN_REQUEST) {
+            LoginActivityQrView owner = loginRequestExportOwner;
+            loginRequestExportOwner = null;
+            if (owner != null) {
+                owner.onRequestFileResult(resultCode, data);
+            }
+            return;
+        }
         LoginActivityRegisterView registerView = (LoginActivityRegisterView) views[VIEW_REGISTER];
         if (registerView != null) {
             registerView.imageUpdater.onActivityResult(requestCode, resultCode, data);
@@ -2185,7 +2203,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             });
 
             subtitleView = new LinkSpanDrawable.LinksTextView(context);
-            subtitleView.setText(getString(activityMode == MODE_CHANGE_PHONE_NUMBER ? R.string.ChangePhoneHelp : R.string.StartText));
+            setPhoneSubtitle(false);
             subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             subtitleView.setGravity(Gravity.CENTER);
             subtitleView.setLineSpacing(dp(2), 1.0f);
@@ -3745,6 +3763,26 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     });
         }
 
+        private void setPhoneSubtitle(boolean offerPasskey) {
+            if (activityMode != MODE_LOGIN) {
+                subtitleView.setText(getString(activityMode == MODE_CHANGE_PHONE_NUMBER ? R.string.ChangePhoneHelp : R.string.StartText));
+                return;
+            }
+            SpannableStringBuilder text = new SpannableStringBuilder();
+            if (offerPasskey) {
+                text.append(replaceArrows(replaceSingleTag(getString(R.string.StartTextPasskey), () -> requestPasskey(true, false)), true));
+            } else {
+                text.append(getString(R.string.StartText));
+            }
+            text.append('\n').append(replaceSingleTag(getString(R.string.HihigramLoginQrLink), () -> {
+                if (currentViewNum == VIEW_PHONE_INPUT && !nextPressed && phoneNumberConfirmView == null) {
+                    AndroidUtilities.hideKeyboard(phoneField);
+                    setPage(VIEW_QR_LOGIN, true, null, false);
+                }
+            }));
+            subtitleView.setText(text);
+        }
+
         private boolean requestedPasskey = false;
         private boolean requestingPasskey = false;
         private Runnable cancelRequestingPasskey;
@@ -3768,9 +3806,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 requestingPasskey = false;
                 if (err != null && ("EMPTY".equals(err) || "CANCELLED".equals(err))) {
                     if (subtitleView != null && "CANCELLED".equals(err)) {
-                        subtitleView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(getString(R.string.StartTextPasskey), () -> {
-                            requestPasskey(true, false);
-                        }), true));
+                        setPhoneSubtitle(true);
                     }
                     if ("EMPTY".equals(err)) {
                         BulletinFactory.of(LoginActivity.this).createSimpleBulletin(R.raw.info, getString(R.string.PasskeyNoCredentialAvailable)).show();
@@ -8797,8 +8833,23 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private final TextView titleView;
         private final TextView confirmTextView;
         private final QrView qrView;
+        private final TextView saveRequestButton;
+        private final Runnable refreshRunnable = () -> exportLoginToken(false);
 
+        private boolean active;
         private boolean waitingForEvent;
+        private boolean observing;
+        private boolean requestPending;
+        private boolean refreshPending;
+        private int generation;
+        private int tokenGeneration;
+        private int requestId;
+        private String loginRequestUrl;
+        private int loginRequestExpires;
+        private String pendingExportUrl;
+        private int pendingExportExpires;
+        private int pendingExportGeneration;
+        private int pendingExportTokenGeneration;
 
         public LoginActivityQrView(Context context) {
             super(context);
@@ -8809,7 +8860,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             titleView = new TextView(context);
             titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
             titleView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
-            titleView.setText(LocaleController.getString(R.string.ImportLogin));
+            titleView.setText(getString(R.string.HihigramLoginQr));
             titleView.setGravity(Gravity.CENTER);
             titleView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 16, 32, 0));
@@ -8818,12 +8869,23 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
-            confirmTextView.setText(LocaleController.getString(R.string.QRLoginMessage));
+            confirmTextView.setText(getString(R.string.HihigramLoginRequestHelp));
             addView(confirmTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 8, 12, 0));
 
             qrView = new QrView(context);
             qrView.setData(null);
-            addView(qrView, LayoutHelper.createLinear(280, 280, Gravity.CENTER_HORIZONTAL, 30, 30,30, 30));
+            addView(qrView, LayoutHelper.createLinear(240, 240, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 8));
+
+            saveRequestButton = new TextView(context);
+            saveRequestButton.setText(getString(R.string.HihigramLoginRequestExport));
+            saveRequestButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            saveRequestButton.setGravity(Gravity.CENTER);
+            saveRequestButton.setMinHeight(dp(48));
+            saveRequestButton.setPadding(dp(12), dp(8), dp(12), dp(8));
+            saveRequestButton.setEnabled(false);
+            saveRequestButton.setAlpha(0.5f);
+            addView(saveRequestButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 0, 12, 8));
+            saveRequestButton.setOnClickListener(v -> saveRequestFile());
         }
 
         @Override
@@ -8831,11 +8893,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             titleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             confirmTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText6));
             confirmTextView.setLinkTextColor(Theme.getColor(Theme.key_chats_actionBackground));
+            saveRequestButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            saveRequestButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(6), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector)));
         }
 
         @Override
         public String getHeaderName() {
-            return LocaleController.getString(R.string.ImportLogin);
+            return getString(R.string.HihigramLoginQr);
         }
 
         @Override
@@ -8845,40 +8909,187 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onDestroyActivity() {
+            active = false;
+            generation++;
             removeObserver();
+            clearPendingExport();
             super.onDestroyActivity();
         }
 
         @Override
         public void onShow() {
             super.onShow();
+            if (active) {
+                return;
+            }
+            generation++;
+            active = true;
             waitingForEvent = true;
             exportLoginToken(true);
         }
 
         @Override
         public void onHide() {
+            active = false;
+            generation++;
             removeObserver();
+            clearPendingExport();
             super.onHide();
             qrView.clear();
         }
 
+        private boolean isActiveGeneration(int expectedGeneration) {
+            return active && generation == expectedGeneration && currentViewNum == VIEW_QR_LOGIN;
+        }
+
+        private void clearLoginRequest() {
+            loginRequestUrl = null;
+            loginRequestExpires = 0;
+            tokenGeneration++;
+            qrView.setData(null);
+            updateSaveButton();
+        }
+
+        private void clearPendingExport() {
+            pendingExportUrl = null;
+            pendingExportExpires = 0;
+        }
+
+        private void updateSaveButton() {
+            boolean enabled = active && waitingForEvent && loginRequestExportOwner == null
+                    && loginRequestUrl != null && loginRequestExpires > getConnectionsManager().getCurrentTime();
+            saveRequestButton.setEnabled(enabled);
+            saveRequestButton.setAlpha(enabled ? 1f : 0.5f);
+        }
+
         private void removeObserver() {
             waitingForEvent = false;
-            getNotificationCenter().removeObserver(this, NotificationCenter.updateLoginToken);
+            refreshPending = false;
+            AndroidUtilities.cancelRunOnUIThread(refreshRunnable);
+            if (observing) {
+                observing = false;
+                getNotificationCenter().removeObserver(this, NotificationCenter.updateLoginToken);
+            }
+            if (requestId != 0) {
+                getConnectionsManager().cancelRequest(requestId, true);
+                requestId = 0;
+            }
+            requestPending = false;
+            clearLoginRequest();
+        }
+
+        private void saveRequestFile() {
+            if (!isActiveGeneration(generation) || !waitingForEvent || getParentActivity() == null
+                    || loginRequestExportOwner != null) {
+                return;
+            }
+            if (loginRequestUrl == null || loginRequestExpires <= getConnectionsManager().getCurrentTime()) {
+                clearLoginRequest();
+                exportLoginToken(false);
+                needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestLoading));
+                return;
+            }
+            pendingExportUrl = loginRequestUrl;
+            pendingExportExpires = loginRequestExpires;
+            pendingExportGeneration = generation;
+            pendingExportTokenGeneration = tokenGeneration;
+            loginRequestExportOwner = this;
+            updateSaveButton();
+            try {
+                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                intent.addCategory(Intent.CATEGORY_OPENABLE);
+                intent.setType("application/json");
+                intent.putExtra(Intent.EXTRA_TITLE, "hihigram-login-request.json");
+                startActivityForResult(intent, REQUEST_SAVE_LOGIN_REQUEST);
+            } catch (Exception ignored) {
+                loginRequestExportOwner = null;
+                clearPendingExport();
+                updateSaveButton();
+                needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestSaveError));
+            }
+        }
+
+        private void onRequestFileResult(int resultCode, Intent data) {
+            String url = pendingExportUrl;
+            int expires = pendingExportExpires;
+            int exportGeneration = pendingExportGeneration;
+            int exportTokenGeneration = pendingExportTokenGeneration;
+            clearPendingExport();
+            updateSaveButton();
+            if (resultCode != Activity.RESULT_OK || !isActiveGeneration(exportGeneration)) {
+                return;
+            }
+            if (!waitingForEvent || url == null || exportTokenGeneration != tokenGeneration
+                    || expires <= getConnectionsManager().getCurrentTime()) {
+                needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestExpired));
+                return;
+            }
+            Uri uri = data == null ? null : data.getData();
+            if (uri == null || !"content".equals(uri.getScheme()) || getParentActivity() == null) {
+                needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestSaveError));
+                return;
+            }
+            try {
+                String text = LoginRequestFile.encode(url, expires);
+                LoginRequestFile.decode(text, getConnectionsManager().getCurrentTime());
+                try (OutputStream output = getParentActivity().getContentResolver().openOutputStream(uri, "wt")) {
+                    // A document provider may have taken time to open: recheck the original deadline.
+                    if (output == null || !isActiveGeneration(exportGeneration) || exportTokenGeneration != tokenGeneration
+                            || expires <= getConnectionsManager().getCurrentTime()) {
+                        throw new IllegalStateException();
+                    }
+                    output.write(text.getBytes(StandardCharsets.UTF_8));
+                    output.flush();
+                }
+                if (expires <= getConnectionsManager().getCurrentTime()) {
+                    needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestExpired));
+                    return;
+                }
+                new AlertDialog.Builder(getParentActivity())
+                        .setTitle(getString(R.string.HihigramLoginRequestExport))
+                        .setMessage(getString(R.string.HihigramLoginRequestSaved))
+                        .setPositiveButton(getString(R.string.HihigramLoginRequestShare), (dialog, which) -> {
+                            if (!isActiveGeneration(exportGeneration) || !waitingForEvent
+                                    || exportTokenGeneration != tokenGeneration || expires <= getConnectionsManager().getCurrentTime()) {
+                                needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestExpired));
+                                return;
+                            }
+                            try {
+                                Intent share = new Intent(Intent.ACTION_SEND);
+                                share.setType("application/json");
+                                share.putExtra(Intent.EXTRA_STREAM, uri);
+                                share.setClipData(ClipData.newRawUri("Login request", uri));
+                                share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivityForResult(Intent.createChooser(share, getString(R.string.HihigramLoginRequestShare)), 500);
+                            } catch (Exception ignored) {
+                                needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestSaveError));
+                            }
+                        })
+                        .setNegativeButton(getString(R.string.OK), null)
+                        .show();
+            } catch (Exception ignored) {
+                // Provider and parser exceptions can contain a URI or token; never log them.
+                needShowAlert(getString(R.string.HihigramLoginRequestExport), getString(R.string.HihigramLoginRequestSaveError));
+            }
         }
 
         public void exportLoginToken(boolean show) {
-            if (!waitingForEvent) {
+            if (!isActiveGeneration(generation) || !waitingForEvent || getContext() == null) {
                 return;
             }
-            Context context = getContext();
-            if (context == null) {
+            AndroidUtilities.cancelRunOnUIThread(refreshRunnable);
+            if (requestPending) {
+                refreshPending = true;
                 return;
             }
-
-            if (show)  {
-                getNotificationCenter().addObserver(this, NotificationCenter.updateLoginToken);
+            if (loginRequestExpires <= getConnectionsManager().getCurrentTime()) {
+                clearLoginRequest();
+            }
+            if (show) {
+                if (!observing) {
+                    observing = true;
+                    getNotificationCenter().addObserver(this, NotificationCenter.updateLoginToken);
+                }
                 boolean testBackend = getConnectionsManager().isTestBackend();
                 if (testBackend != LoginActivity.this.testBackend) {
                     getConnectionsManager().switchBackend(false);
@@ -8886,64 +9097,110 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 getConnectionsManager().cleanup(false);
             }
 
+            final int expectedGeneration = generation;
+            requestPending = true;
+            refreshPending = false;
             TLRPC.TL_auth_exportLoginToken req = new TLRPC.TL_auth_exportLoginToken();
             req.api_hash = NekoXConfig.currentAppHash();
             req.api_id = NekoXConfig.currentAppId();
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 UserConfig userConfig = UserConfig.getInstance(a);
                 if (userConfig.isClientActivated()) {
-                    long uid = userConfig.getClientUserId();
-                    req.except_ids.add(uid);
+                    req.except_ids.add(userConfig.getClientUserId());
                 }
             }
 
-            getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            requestId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                if (!isActiveGeneration(expectedGeneration) || !waitingForEvent) {
+                    return;
+                }
+                requestId = 0;
+                requestPending = false;
                 if (error == null) {
                     if (response instanceof TLRPC.TL_auth_loginToken) {
                         TLRPC.TL_auth_loginToken res = (TLRPC.TL_auth_loginToken) response;
-                        String link = "tg://login?token=" + Base64.encodeToString(res.token, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-                        qrView.setData(link);
-                        long expires = res.expires - getConnectionsManager().getCurrentTime();
-                        if (expires < 0) {
-                            expires = 20;
+                        long remaining = (long) res.expires - getConnectionsManager().getCurrentTime();
+                        if (remaining <= 0) {
+                            clearLoginRequest();
+                            AndroidUtilities.runOnUIThread(refreshRunnable, 1000);
+                            return;
                         }
-                        AndroidUtilities.runOnUIThread(() -> exportLoginToken(false), expires * 1000L);
+                        String link = "tg://login?token=" + Base64.encodeToString(res.token, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+                        try {
+                            LoginRequestFile.tokenFromLink(link);
+                        } catch (Exception ignored) {
+                            removeObserver();
+                            needShowAlert(getString(R.string.HihigramLoginQr), getString(R.string.HihigramLoginRequestInvalid));
+                            return;
+                        }
+                        loginRequestUrl = link;
+                        loginRequestExpires = res.expires;
+                        tokenGeneration++;
+                        qrView.setData(link);
+                        updateSaveButton();
+                        if (refreshPending) {
+                            refreshPending = false;
+                            exportLoginToken(false);
+                        } else {
+                            AndroidUtilities.runOnUIThread(refreshRunnable, remaining * 1000L);
+                        }
                     } else if (response instanceof TLRPC.TL_auth_loginTokenSuccess) {
                         removeObserver();
-                        postDelayed(() -> onAuthSuccess((TLRPC.TL_auth_authorization) ((TLRPC.TL_auth_loginTokenSuccess) response).authorization), 150);
+                        postDelayed(() -> {
+                            if (isActiveGeneration(expectedGeneration)) {
+                                onAuthSuccess((TLRPC.TL_auth_authorization) ((TLRPC.TL_auth_loginTokenSuccess) response).authorization);
+                            }
+                        }, 150);
                     } else if (response instanceof TLRPC.TL_auth_loginTokenMigrateTo) {
                         removeObserver();
                         showDoneButton(true, true);
                         TLRPC.TL_auth_loginTokenMigrateTo res = (TLRPC.TL_auth_loginTokenMigrateTo) response;
-
                         ConnectionsManager.native_moveToDatacenter(currentAccount, res.dc_id);
                         TLRPC.TL_auth_importLoginToken request = new TLRPC.TL_auth_importLoginToken();
                         request.token = res.token;
-                        getConnectionsManager().sendRequest(request, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
+                        requestPending = true;
+                        requestId = getConnectionsManager().sendRequest(request, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
+                            if (!isActiveGeneration(expectedGeneration)) {
+                                return;
+                            }
+                            requestId = 0;
+                            requestPending = false;
                             if (error1 == null) {
                                 if (response1 instanceof TLRPC.TL_auth_loginTokenSuccess) {
                                     postDelayed(() -> {
-                                        showDoneButton(false, true);
-                                        onAuthSuccess((TLRPC.TL_auth_authorization) ((TLRPC.TL_auth_loginTokenSuccess) response1).authorization);
+                                        if (isActiveGeneration(expectedGeneration)) {
+                                            showDoneButton(false, true);
+                                            onAuthSuccess((TLRPC.TL_auth_authorization) ((TLRPC.TL_auth_loginTokenSuccess) response1).authorization);
+                                        }
                                     }, 150);
                                 }
                             } else if (error1.text != null) {
-                                handleError(error1.text);
+                                handleError(error1.text, expectedGeneration);
                             }
                         }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
                     }
-                } else if (error.text != null) {
+                } else {
                     removeObserver();
-                    handleError(error.text);
+                    if (error.text != null) {
+                        handleError(error.text, expectedGeneration);
+                    }
                 }
-
             }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
         }
 
-        private void handleError(String errorText) {
+        private void handleError(String errorText, int expectedGeneration) {
+            if (!isActiveGeneration(expectedGeneration)) {
+                return;
+            }
             if (errorText.contains("SESSION_PASSWORD_NEEDED")) {
                 TL_account.getPassword req = new TL_account.getPassword();
-                getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                requestPending = true;
+                requestId = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (!isActiveGeneration(expectedGeneration)) {
+                        return;
+                    }
+                    requestId = 0;
+                    requestPending = false;
                     showDoneButton(false, true);
                     if (error == null) {
                         TL_account.Password password = (TL_account.Password) response;
@@ -8969,7 +9226,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void didReceivedNotification(int id, int account, Object... args) {
-            if (id == NotificationCenter.updateLoginToken) {
+            if (id == NotificationCenter.updateLoginToken && active && waitingForEvent) {
                 exportLoginToken(false);
             }
         }
@@ -10523,6 +10780,34 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             }), true, dp(8f / 3f), dp(1)), getString(R.string.SMSFee3Text));
             addView(cells[2], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP, 0, 0, 0, 6));
 
+            if (activityMode == MODE_LOGIN) {
+                TextView qrLoginButton = new TextView(context);
+                qrLoginButton.setText(getString(R.string.HihigramLoginQr));
+                qrLoginButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+                qrLoginButton.setGravity(Gravity.CENTER);
+                qrLoginButton.setMinHeight(dp(48));
+                qrLoginButton.setPadding(dp(12), dp(8), dp(12), dp(8));
+                ThemeBind.textColor(qrLoginButton, Theme.key_windowBackgroundWhiteBlueText4);
+                qrLoginButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(6), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector)));
+                qrLoginButton.setOnClickListener(v -> {
+                    if (currentViewNum != VIEW_PAY || getParentActivity() == null) {
+                        return;
+                    }
+                    showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                            .setTitle(getString(R.string.HihigramLoginQr))
+                            .setMessage(getString(R.string.HihigramLoginSmsFeeHelp))
+                            .setPositiveButton(getString(R.string.Continue), (dialog, which) -> {
+                                if (!isFinished && currentViewNum == VIEW_PAY) {
+                                    stopPoll();
+                                    setPage(VIEW_QR_LOGIN, true, null, false);
+                                }
+                            })
+                            .setNegativeButton(getString(R.string.Cancel), null)
+                            .create());
+                });
+                addView(qrLoginButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 12, 0, 12, 0));
+            }
+
             addView(new Space(context), LayoutHelper.createLinear(0, 0, 1, Gravity.FILL));
 
             button = new ButtonWithCounterView(context, null).setRound();
@@ -10936,8 +11221,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private String pollingPhoneCodeHash;
         private long pollingFormId;
         private int pollingRequestId = -1;
+        private int pollingGeneration;
+        private final Runnable pollRunnable = this::poll;
+
         private void startPoll(String phone_number, String phone_code_hash, long form_id) {
-            if (polling) return;
+            if (polling || isFinished || currentViewNum != VIEW_PAY) return;
+            pollingGeneration++;
 
             polling = true;
             pollingPhoneNumber = phone_number;
@@ -10950,7 +11239,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private void poll() {
-            if (!polling) return;
+            if (!polling || isFinished || currentViewNum != VIEW_PAY) return;
+            final int expectedGeneration = pollingGeneration;
 
             final TLRPC.TL_checkPaidAuth req = new TLRPC.TL_checkPaidAuth();
 
@@ -10959,6 +11249,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             req.phone_code_hash = pollingPhoneCodeHash;
 
             pollingRequestId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+                if (!polling || expectedGeneration != pollingGeneration || isFinished || currentViewNum != VIEW_PAY) {
+                    return;
+                }
                 pollingRequestId = -1;
                 if (res instanceof TLRPC.auth_SentCode) {
                     polling = false;
@@ -10968,7 +11261,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 } else if (err != null) {
                     if (err.text != null && err.text.startsWith("FLOOD_WAIT_")) {
                         final int seconds = Integer.parseInt(err.text.substring("FLOOD_WAIT_".length()));
-                        AndroidUtilities.runOnUIThread(this::poll, seconds * 1000);
+                        AndroidUtilities.runOnUIThread(pollRunnable, seconds * 1000L);
                     } else if (err.text != null && "PHONE_CODE_EXPIRED".equalsIgnoreCase(err.text)) {
                         onBackPressed(true);
                         setPage(VIEW_PHONE_INPUT, true, null, true);
@@ -10984,6 +11277,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         }
 
         private void stopPoll() {
+            pollingGeneration++;
+            AndroidUtilities.cancelRunOnUIThread(pollRunnable);
             if (pollingRequestId >= 0) {
                 ConnectionsManager.getInstance(currentAccount).cancelRequest(pollingRequestId, true);
                 pollingRequestId = -1;
@@ -10996,6 +11291,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         public void onHide() {
             super.onHide();
             stopPoll();
+        }
+
+        @Override
+        public void onDestroyActivity() {
+            stopPoll();
+            super.onDestroyActivity();
         }
     }
 

@@ -2336,7 +2336,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             saveItem.setOnClickListener(view -> {
                 if (saveItem.getAlpha() < 0.1f) return;
                 if (giftsContainer != null && giftsContainer.isReordering()) {
-                    giftsContainer.resetReordering();
+                    giftsContainer.saveReordering();
                 }
                 if (storiesContainer != null && storiesContainer.isReordering()) {
                     saveAndStopAlbumsReorder();

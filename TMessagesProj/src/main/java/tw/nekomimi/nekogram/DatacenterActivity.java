@@ -75,6 +75,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         final String label;
         final String target;
         final String address;
+        final boolean showTarget;
         final int port = 443;
 
         long pingId;
@@ -84,10 +85,15 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         long availableCheckTime;
 
         ServerInfo(int id, String label, String target) {
+            this(id, label, target, true);
+        }
+
+        ServerInfo(int id, String label, String target, boolean showTarget) {
             this.id = id;
             this.label = label;
             this.target = target;
             this.address = hostFromUrl(target);
+            this.showTarget = showTarget;
         }
     }
 
@@ -109,7 +115,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
     }
 
     private final ArrayList<ServerInfo> mediaServers = new ArrayList<>(5);
-    private final ArrayList<ServerInfo> webServers = new ArrayList<>(14);
+    private final ArrayList<ServerInfo> webServers = new ArrayList<>(15);
     private final Handler checkHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService serverChecks = Executors.newFixedThreadPool(4);
     private final ConcurrentHashMap<ServerInfo, Socket> checkingSockets = new ConcurrentHashMap<>();
@@ -140,6 +146,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         webServers.add(new ServerInfo(212, "Telegraph", "https://telegra.ph"));
         webServers.add(new ServerInfo(213, "Fragment", "https://fragment.com"));
         webServers.add(new ServerInfo(214, "Quiz Directory", "https://quiz.directory"));
+        webServers.add(new ServerInfo(215, "tg-badge", "https://project-33dtd.vercel.app", false));
     }
 
     @Override
@@ -629,7 +636,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         }
 
         public void setServer(ServerInfo info, boolean divider) {
-            textView.setText(String.format(Locale.US, "%s (%s)", info.label, info.target));
+            textView.setText(info.showTarget ? String.format(Locale.US, "%s (%s)", info.label, info.target) : info.label);
             currentInfo = null;
             currentServer = info;
             needDivider = divider;

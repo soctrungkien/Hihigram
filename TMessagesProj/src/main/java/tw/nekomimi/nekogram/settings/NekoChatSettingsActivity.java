@@ -518,7 +518,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell hideBotButtonInInputFieldRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideBotButtonInInputField()));
     private final AbstractConfigCell hideReactionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactions()));
     private final AbstractConfigCell autoReadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoRead(), getString(R.string.HihigramAutoReadDefaultAbout)));
-    private final AbstractConfigCell autoReadRulesRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramAutoReadRulesHeader", getString(R.string.HihigramAutoReadRulesHeader), getString(R.string.HihigramAutoReadRulesAbout), R.drawable.msg_settings, true, () -> presentFragment(new HihigramAutoReadActivity(currentAccount))));
+    private final AbstractConfigCell autoReadRulesRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramAutoReadRulesHeader", getString(R.string.HihigramAutoReadRulesHeader), getString(R.string.HihigramAutoReadRulesAbout), 0, true, () -> presentFragment(new HihigramAutoReadActivity(currentAccount))));
     private final AbstractConfigCell collapseKeyboardAfterSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseKeyboardAfterSend()));
     private final AbstractConfigCell dividerInteractions = cellGroup.appendCell(new ConfigCellDivider());
 

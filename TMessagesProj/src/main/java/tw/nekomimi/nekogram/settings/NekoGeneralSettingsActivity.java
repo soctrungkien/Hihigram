@@ -95,7 +95,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             getString(R.string.LastFirst),
             getString(R.string.FirstLast)
     }, null));
-    private final AbstractConfigCell performanceMonitorRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramPerformanceMonitor", getString(R.string.HihigramPerformanceMonitor), getString(R.string.HihigramExtrasPerformanceAbout), R.drawable.msg_stats, true, () -> {
+    private final AbstractConfigCell performanceMonitorRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramPerformanceMonitor", getString(R.string.HihigramPerformanceMonitor), getString(R.string.HihigramExtrasPerformanceAbout), 0, true, () -> {
         PerformanceMonitorActivity monitor = new PerformanceMonitorActivity();
         monitor.setCurrentAccount(currentAccount);
         presentFragment(monitor);
@@ -153,7 +153,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell replaceBlockedMyInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getReplaceBlockedMyInfo(), getString(R.string.ReplaceBlockedMyInfoDescription)));
     private final AbstractConfigCell disableSystemAccountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableSystemAccount));
     private final AbstractConfigCell disableCrashlyticsCollectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCrashlyticsCollection()));
-    private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramSecurityCheck", getString(R.string.HihigramSecurityCheck), getString(R.string.HihigramExtrasSecurityAbout), R.drawable.msg_settings, true, () -> presentFragment(new HihigramSecurityActivity(currentAccount))));
+    private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramSecurityCheck", getString(R.string.HihigramSecurityCheck), getString(R.string.HihigramExtrasSecurityAbout), 0, true, () -> presentFragment(new HihigramSecurityActivity(currentAccount))));
     private final AbstractConfigCell scamWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScamWarning()));
     private final AbstractConfigCell dividerPrivacy = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -168,12 +168,12 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell pushServiceTypeUnifiedGatewayRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getPushServiceTypeUnifiedGateway(), UnifiedPushService.UP_GATEWAY_DEFAULT, null, (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getPushServiceTypeUnifiedGateway().defaultValue : input));
     private final AbstractConfigCell pushServiceTypeInAppDialogRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPushServiceTypeInAppDialog()));
     private final AbstractConfigCell disableNotificationBubblesRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableNotificationBubbles));
-    private final AbstractConfigCell keywordRemindersRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramKeywordReminders", getString(R.string.HihigramKeywordReminders), null, R.drawable.msg_settings, true, () -> presentFragment(new org.telegram.ui.HihigramKeywordRemindersActivity(currentAccount))));
-    private final AbstractConfigCell notificationRulesRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramNotificationRules", getString(R.string.HihigramNotificationRules), null, R.drawable.msg_settings, true, () -> presentFragment(new org.telegram.ui.HihigramNotificationRulesActivity(currentAccount))));
+    private final AbstractConfigCell keywordRemindersRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramKeywordReminders", getString(R.string.HihigramKeywordReminders), null, 0, true, () -> presentFragment(new org.telegram.ui.HihigramKeywordRemindersActivity(currentAccount))));
+    private final AbstractConfigCell notificationRulesRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramNotificationRules", getString(R.string.HihigramNotificationRules), null, 0, true, () -> presentFragment(new org.telegram.ui.HihigramNotificationRulesActivity(currentAccount))));
     private final AbstractConfigCell dividerNotifications = cellGroup.appendCell(new ConfigCellDivider());
 
     private final AbstractConfigCell headerSearch = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Search)));
-    private final AbstractConfigCell pinnedSearchChannelsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramPinnedSearchChannels", getString(R.string.HihigramPinnedSearchChannels), getString(R.string.HihigramExtrasPinnedAbout), R.drawable.msg_settings, true, () -> presentFragment(new HihigramPinnedChannelsActivity(currentAccount))));
+    private final AbstractConfigCell pinnedSearchChannelsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramPinnedSearchChannels", getString(R.string.HihigramPinnedSearchChannels), getString(R.string.HihigramExtrasPinnedAbout), 0, true, () -> presentFragment(new HihigramPinnedChannelsActivity(currentAccount))));
     private final AbstractConfigCell dividerSearch = cellGroup.appendCell(new ConfigCellDivider());
 
     // AutoDownload
@@ -347,10 +347,10 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
                 HihigramNotificationRules rules = HihigramNotificationRules.forAccount(currentAccount);
                 boolean enabled = row == keywordRemindersRow ? rules.keywords().isEnabled() : rules.isEnabled();
                 detailCell.setMultilineDetail(true);
-                detailCell.setTextAndValueAndIcon(
+                detailCell.setTextAndValue(
                         getString(row == keywordRemindersRow ? R.string.HihigramKeywordReminders : R.string.HihigramNotificationRules),
                         getString(enabled ? R.string.HihigramExtrasEnabledEdit : R.string.HihigramExtrasDisabledEdit),
-                        R.drawable.msg_settings, cellGroup.needSetDivider(row));
+                        cellGroup.needSetDivider(row));
             }
         }
 

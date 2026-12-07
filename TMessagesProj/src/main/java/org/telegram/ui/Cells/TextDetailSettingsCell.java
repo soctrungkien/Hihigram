@@ -102,6 +102,8 @@ public class TextDetailSettingsCell extends FrameLayout {
     }
 
     public void setTextAndValue(CharSequence text, CharSequence value, boolean divider) {
+        textView.setPadding(0, 0, 0, 0);
+        valueTextView.setPadding(0, 0, 0, multiline ? AndroidUtilities.dp(12) : 0);
         textView.setText(text);
         if (TextUtils.isEmpty(value)) {
             valueTextView.setVisibility(GONE);
@@ -115,8 +117,10 @@ public class TextDetailSettingsCell extends FrameLayout {
     }
 
     public void setTextAndValueAndIcon(String text, CharSequence value, int resId, boolean divider) {
-        textView.setText(text);
-        valueTextView.setText(value);
+        setTextAndValue(text, value, divider);
+        if (resId == 0) {
+            return;
+        }
         imageView.setImageResource(resId);
         imageView.setVisibility(VISIBLE);
         textView.setPadding(LocaleController.isRTL ? 0 : AndroidUtilities.dp(50), 0, LocaleController.isRTL ? AndroidUtilities.dp(50) : 0, 0);

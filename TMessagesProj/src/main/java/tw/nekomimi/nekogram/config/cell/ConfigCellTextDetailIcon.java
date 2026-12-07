@@ -46,7 +46,11 @@ public class ConfigCellTextDetailIcon extends AbstractConfigCell implements With
 
     public void onBindViewHolder(RecyclerView.ViewHolder holder) {
         TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
-        cell.setTextAndValueAndIcon(title, subtitle, iconResId, cellGroup.needSetDivider(this));
+        if (iconResId == 0) {
+            cell.setTextAndValue(title, subtitle, cellGroup.needSetDivider(this));
+        } else {
+            cell.setTextAndValueAndIcon(title, subtitle, iconResId, cellGroup.needSetDivider(this));
+        }
     }
 
     public void onClick() {

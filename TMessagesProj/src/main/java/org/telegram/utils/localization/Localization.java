@@ -1,12 +1,14 @@
 package org.telegram.utils.localization;
 
 import android.content.Context;
+import android.content.res.Resources;
 import android.util.SparseArray;
 import android.util.SparseIntArray;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import org.telegram.messenger.FileLog;
 import org.telegram.tgnet.SerializedData;
 
 import java.io.BufferedInputStream;
@@ -19,7 +21,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class Localization {
-    private static SparseIntArray rawResBindings;
+    private static volatile SparseIntArray rawResBindings;
 
     public static final Localization EMPTY = new Localization();
 
@@ -39,14 +41,28 @@ public class Localization {
             return null;
         }
 
-        if (rawResBindings == null) {
-            rawResBindings = loadStringResBindings(context);
+        SparseIntArray bindings = rawResBindings;
+        if (bindings == null) {
+            synchronized (Localization.class) {
+                bindings = rawResBindings;
+                if (bindings == null) {
+                    rawResBindings = bindings = loadStringResBindings(context);
+                }
+            }
         }
-        final int hash = rawResBindings.get(resId);
-        if (hash == 0) {
+        final int index = bindings.indexOfKey(resId);
+        if (index >= 0) {
+            final String value = get(bindings.valueAt(index));
+            if (value != null) {
+                return value;
+            }
+        }
+        // Resources outside the generated ID table can still have asset translations.
+        try {
+            return getByResName(context.getResources().getResourceEntryName(resId));
+        } catch (Resources.NotFoundException ignored) {
             return null;
         }
-        return get(hash);
     }
 
     public String getByResName(String resName) {
@@ -157,8 +173,11 @@ public class Localization {
                 result.append(resId, resHash);
             }
             return result;
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        } catch (Exception e) {
+            FileLog.e(e);
+            // Preserve resource-name and Android-resource fallbacks if the table
+            // is absent or damaged, rather than failing every string lookup.
+            return new SparseIntArray();
         }
     }
 }

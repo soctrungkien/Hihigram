@@ -1528,10 +1528,20 @@ public class LocaleController {
 
     private String getStringInternal(String key, String fallback, int res) {
         final String value = getStringV2(key, res, fallback);
-        if (value == null) {
-            return "LOC_ERR:" + key;
+        if (value != null) {
+            return value;
         }
-        return value;
+        if (TextUtils.isEmpty(key)) {
+            if (res == 0) {
+                return "";
+            }
+            try {
+                key = ApplicationLoader.applicationContext.getResources().getResourceEntryName(res);
+            } catch (Resources.NotFoundException ignored) {
+                key = "0x" + Integer.toHexString(res);
+            }
+        }
+        return "LOC_ERR:" + key;
     }
 
     public static String getServerString(String key) {
@@ -1556,7 +1566,7 @@ public class LocaleController {
     @Deprecated
     public static String getString(String key) {
         if (TextUtils.isEmpty(key)) {
-            return "LOC_ERR:" + key;
+            return "";
         }
         return getString(key, 0);
     }
@@ -4951,7 +4961,33 @@ public class LocaleController {
             return value;
         }
 
-        return localizationInternal.getByResName(fallback);
+        value = localizationInternal.getByResName(fallback);
+        if (value != null) {
+            return value;
+        }
+
+        // Not every string is stored in a localization asset (branding, plugins,
+        // variant-specific resources). Keep their Android resource as a fallback.
+        try {
+            if (stringRes != 0) {
+                return context.getString(stringRes);
+            }
+            final Resources resources = context.getResources();
+            if (!TextUtils.isEmpty(key)) {
+                final int res = resources.getIdentifier(key, "string", context.getPackageName());
+                if (res != 0) {
+                    return resources.getString(res);
+                }
+            }
+            if (!TextUtils.isEmpty(fallback)) {
+                final int res = resources.getIdentifier(fallback, "string", context.getPackageName());
+                if (res != 0) {
+                    return resources.getString(res);
+                }
+            }
+        } catch (Resources.NotFoundException ignored) {
+        }
+        return null;
     }
 
 

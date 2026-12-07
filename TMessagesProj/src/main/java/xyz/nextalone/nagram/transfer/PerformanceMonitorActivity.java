@@ -90,22 +90,28 @@ public final class PerformanceMonitorActivity extends BaseFragment {
 
     private TextView addMetric(LinearLayout content, int title) {
         Context context = content.getContext();
-        LinearLayout card = new LinearLayout(context);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(12));
+        // Keep each metric atomic: SectionsScrollView flattens full-width vertical
+        // LinearLayouts, otherwise its background follows the text instead of the card.
+        FrameLayout card = new FrameLayout(context);
+        LinearLayout labels = new LinearLayout(context);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(14), AndroidUtilities.dp(16), AndroidUtilities.dp(14));
+        card.addView(labels, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         TextView name = new TextView(context);
         name.setText(LocaleController.getString(title));
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         name.setGravity(Gravity.START);
         ThemeBind.textColor(name, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());
-        card.addView(name, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        labels.addView(name, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         TextView value = new TextView(context);
         value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        value.setTypeface(AndroidUtilities.bold());
+        value.setFontFeatureSettings("tnum");
         value.setText(LocaleController.getString(R.string.HihigramTransferMeasuring));
         value.setGravity(Gravity.START);
         value.setTextIsSelectable(true);
         ThemeBind.textColor(value, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
-        card.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
+        labels.addView(value, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
         content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         return value;
     }

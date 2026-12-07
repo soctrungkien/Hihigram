@@ -10,6 +10,7 @@ import static org.telegram.ui.ActionBar.Theme.multAlpha;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -73,6 +74,7 @@ public class ProfileMusicView extends View {
     }
 
     private final Paint backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint highlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path clipPath = new Path();
 
     private final ButtonBounce bounce = new ButtonBounce(this);
@@ -360,6 +362,10 @@ public class ProfileMusicView extends View {
             backgroundPaint.setAlpha((int) (wasAlpha * alpha * bgAlpha));
             canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
             backgroundPaint.setAlpha(wasAlpha);
+            highlightPaint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
+                Color.argb(38, 255, 255, 255), Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP));
+            highlightPaint.setAlpha((int) (0xFF * alpha));
+            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, highlightPaint);
             if (hasColorById && buttonColor != 0) {
                 if (radialGradient == null || radialGradientWidth != rect.width()) {
                     radialGradientWidth = rect.width();

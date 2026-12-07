@@ -26,6 +26,7 @@ import android.text.Layout;
 import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.URLSpan;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -33,6 +34,7 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -78,6 +80,11 @@ import java.util.HashSet;
 public class MessagePreviewView extends FrameLayout {
 
     TLRPC.Peer sendAsPeer;
+
+    // Display-only option: messages.forwardMessages has a single batch-level reply_to and cannot
+    // preserve each selected message's own reply/quote, so toggling this must not change the request.
+    private boolean keepReply;
+
     public void setSendAsPeer(TLRPC.Peer defPeer) {
         sendAsPeer = defPeer;
         for (int i = 0; i < viewPager.viewPages.length; ++i) {
@@ -1106,6 +1113,22 @@ public class MessagePreviewView extends FrameLayout {
                         updateSubtitle(true);
                     });
                 }
+
+                ActionBarMenuSubItem keepReplyButton = new ActionBarMenuSubItem(context, true, false, false, resourcesProvider);
+                keepReplyButton.setTextAndIcon("Keep reply", R.drawable.msg_reply_small);
+                keepReplyButton.setChecked(keepReply);
+                keepReplyButton.setOnClickListener(view -> {
+                    keepReply = !keepReply;
+                    keepReplyButton.setChecked(keepReply);
+                });
+                menu.addView(keepReplyButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+
+                TextView keepReplyNote = new TextView(context);
+                keepReplyNote.setText("Note: Telegram's forward format cannot carry the original reply/quote, so this option has no effect.");
+                keepReplyNote.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+                keepReplyNote.setTextColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
+                keepReplyNote.setPadding(dp(43), dp(2), dp(16), dp(8));
+                menu.addView(keepReplyNote, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             } else if (tab == TAB_LINK && messagePreviewParams.linkMessage != null) {
 

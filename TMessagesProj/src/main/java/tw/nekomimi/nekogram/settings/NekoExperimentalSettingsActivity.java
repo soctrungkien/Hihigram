@@ -45,6 +45,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellDivider;
 import tw.nekomimi.nekogram.config.cell.ConfigCellHeader;
 import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
+import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
@@ -170,6 +171,8 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell keywordRemindersRow = cellGroup.appendCell(new ConfigCellCustom("HihigramKeywordReminders", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
     private final AbstractConfigCell notificationRulesRow = cellGroup.appendCell(new ConfigCellCustom("HihigramNotificationRules", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
     private final AbstractConfigCell downloadSpeedHudRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDownloadSpeedHud()));
+    private final AbstractConfigCell transferHudOpacityRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getTransferHudOpacity(), null, null));
+    private final AbstractConfigCell transferHudBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTransferHudBlur(), getString(R.string.HihigramTransferHudBlurAbout)));
     private final AbstractConfigCell performanceMonitorRow = cellGroup.appendCell(new ConfigCellCustom("HihigramPerformanceMonitor", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
     private final AbstractConfigCell largeFileGuardRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getLargeFileGuard(), getString(R.string.HihigramTransferThresholdInfo)));
     private final AbstractConfigCell largeFileGuardThresholdRow = cellGroup.appendCell(new ConfigCellCustom("HihigramLargeFileGuardThresholdMb", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
@@ -178,6 +181,10 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellCustom("HihigramSecurityCheck", CellGroup.ITEM_TYPE_TEXT_DETAIL, true));
     private final AbstractConfigCell scamWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScamWarning()));
     private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
+    private final AbstractConfigCell forceLiquidGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceLiquidGlass()));
+    private final AbstractConfigCell forceChatBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceChatBlur()));
+    private final AbstractConfigCell blurMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBlurMessages(), getString(R.string.HihigramBlurMessagesAbout)));
+    private final AbstractConfigCell bypassLiteModeForGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassLiteModeForGlass()));
     private final AbstractConfigCell dividerHihigramExtras = cellGroup.appendCell(new ConfigCellDivider());
 
     public NekoExperimentalSettingsActivity() {
@@ -235,6 +242,11 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 getNotificationCenter().postNotificationName(NotificationCenter.updateSearchSettings);
             } else if (key.equals(NaConfig.INSTANCE.getShowOnlineBadge().getKey())) {
                 getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
+            } else if (key.equals(NaConfig.INSTANCE.getForceLiquidGlass().getKey())
+                    || key.equals(NaConfig.INSTANCE.getForceChatBlur().getKey())
+                    || key.equals(NaConfig.INSTANCE.getBypassLiteModeForGlass().getKey())) {
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces,
+                    org.telegram.messenger.MessagesController.UPDATE_MASK_ALL);
             }
         };
 

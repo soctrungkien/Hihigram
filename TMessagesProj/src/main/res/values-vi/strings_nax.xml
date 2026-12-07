@@ -454,7 +454,8 @@
     <string name="SingleCornerRadius">Bán kính góc thống nhất</string>
     <string name="SingleCornerRadiusInfo">Nhóm chủ đề sẽ dùng hình dạng ảnh đại diện giống như tin nhắn trò chuyện.</string>
     <string name="BlurOptions">Tùy chọn làm mờ</string>
-    <string name="AyuMoments">AyuMoments</string>
+    <string name="AyuMoments">Moments</string>
+    <string name="Moments">Moments</string>
     <string name="SaveAttachmentsCardTitle">Lưu tệp đính kèm</string>
     <string name="SaveAttachmentsCardSubtitle">Cấu hình trò chuyện và giới hạn</string>
     <string name="AttachmentFolder">Thư mục tệp đính kèm</string>

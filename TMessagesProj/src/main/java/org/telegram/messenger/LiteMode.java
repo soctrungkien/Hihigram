@@ -213,6 +213,9 @@ public class LiteMode {
     }
 
     public static boolean isEnabledSetting(int flag) {
+        if (flag == FLAG_LIQUID_GLASS && xyz.nextalone.nagram.NaConfig.INSTANCE.getBypassLiteModeForGlass().Bool()) {
+            return true;
+        }
         return (getValue(true) & flag) > 0;
     }
 

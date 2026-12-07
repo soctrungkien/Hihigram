@@ -80,6 +80,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
     private ActionBarMenuItem overflowItem;
 
+    private int brandHeaderRow;
     private int generalRow;
     private int appearanceRow;
     private int ayuMomentsRow;
@@ -98,6 +99,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
+        brandHeaderRow = addRow();
         generalRow = addRow();
         appearanceRow = addRow();
         ayuMomentsRow = addRow();
@@ -429,6 +431,18 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_TEXT: {
                     TextCell textCell = (TextCell) holder.itemView;
+                    boolean brandHeader = position == brandHeaderRow;
+                    textCell.getImageView().setAdjustViewBounds(brandHeader);
+                    textCell.getImageView().setScaleType(brandHeader ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER);
+                    if (brandHeader) {
+                        textCell.setTextAndIcon("Hihigram", R.drawable.ic_launcher_hihigram_foreground, true);
+                        textCell.getImageView().setColorFilter(null);
+                        textCell.getImageView().setPadding(0, 0, 0, 0);
+                        textCell.imageLeft = 12;
+                        textCell.offsetFromImage = 70;
+                    } else {
+                        textCell.getImageView().setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN));
+                    }
                     if (position == chatRow) {
                         textCell.setTextAndIcon(getString(R.string.Chat), R.drawable.msg_discussion, true);
                     } else if (position == generalRow) {
@@ -460,7 +474,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         public int getItemViewType(int position) {
             if (position == categoriesEndRow || position == cloudSyncEndRow) {
                 return TYPE_SHADOW;
-            } else if (position == chatRow || position == generalRow || position == appearanceRow || position == ayuMomentsRow || position == pluginsRow || position == passcodeRow || position == experimentRow || position == cloudSyncRow || position == translatorRow || position == aboutRow) {
+            } else if (position == brandHeaderRow || position == chatRow || position == generalRow || position == appearanceRow || position == ayuMomentsRow || position == pluginsRow || position == passcodeRow || position == experimentRow || position == cloudSyncRow || position == translatorRow || position == aboutRow) {
                 return TYPE_TEXT;
             }
             return TYPE_SHADOW;

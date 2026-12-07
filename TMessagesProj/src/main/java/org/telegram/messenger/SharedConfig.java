@@ -1903,6 +1903,9 @@ public class SharedConfig {
     }
 
     public static boolean chatBlurEnabled() {
+        if (xyz.nextalone.nagram.NaConfig.INSTANCE.getForceChatBlur().Bool()) {
+            return true;
+        }
         return canBlurChat() && LiteMode.isEnabled(LiteMode.FLAG_CHAT_BLUR);
     }
 

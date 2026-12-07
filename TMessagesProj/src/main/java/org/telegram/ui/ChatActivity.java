@@ -10159,7 +10159,7 @@ public class ChatActivity extends BaseFragment implements
             });
         }
 
-        headerItem.lazilyAddSwipeBackItem(R.drawable.msg2_reactions2, null, getString(R.string.AyuGramMenu), ayuGramMenuPopupWrapper.swipeBack);
+        headerItem.lazilyAddSwipeBackItem(R.drawable.msg2_reactions2, null, getString(R.string.Moments), ayuGramMenuPopupWrapper.swipeBack);
     }
 
     private void checkInsets() {
@@ -17148,6 +17148,9 @@ public class ChatActivity extends BaseFragment implements
         if (beforeSend != NekoConfig.sendCommentAfterForward.Bool()) return;
         if (messagePreviewParams != null && messagePreviewParams.forwardMessages != null) {
             forbidForwardingWithDismiss = false;
+            // The preview's "Keep reply" option is deliberately a no-op: messages.forwardMessages
+            // has only one batch-level reply_to and cannot carry each selected message's original
+            // reply/quote, so forwarding stays exactly the same whether the checkbox is on or off.
             // if (messagePreviewParams.quote == null) {
                 ArrayList<MessageObject> messagesToForward = new ArrayList<>();
                 if (messagePreviewParams.forwardMessages != null) {

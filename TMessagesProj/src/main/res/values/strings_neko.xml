@@ -109,6 +109,8 @@
     <string name="MutualContactDescription">This contact is a mutual contact.</string>
     <string name="DatacenterStatusAbout">Check the status of Telegram\'s **datacenters**.</string>
     <string name="DatacenterStatus">Datacenter Status</string>
+    <string name="HihigramSpeedMediaServers">Media servers</string>
+    <string name="HihigramSpeedWebServices">Web services</string>
     <string name="enhancedFileLoader">Download Speed Boost</string>
     <string name="downloadSpeedBoost">Download Speed Boost</string>
     <string name="DownloadSpeedBoostNone">Off</string>

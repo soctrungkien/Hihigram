@@ -468,7 +468,7 @@
     <string name="SingleCornerRadius">Єдиний радіус скруглення</string>
     <string name="SingleCornerRadiusInfo">Елементи тем використовуватимуть той самий радіус скруглення, що й бульбашки повідомлень.</string>
     <string name="BlurOptions">Параметри розмиття</string>
-    <string name="AyuMoments">AyuMoments</string>
+    <string name="AyuMoments">Moments</string>
     <string name="SaveAttachmentsCardTitle">Зберігати вкладення</string>
     <string name="SaveAttachmentsCardSubtitle">Налаштування чатів і лімітів</string>
     <string name="AttachmentFolder">Папка вкладень</string>

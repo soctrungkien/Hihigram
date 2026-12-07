@@ -558,7 +558,7 @@
     <string name="PluginsRestartEngine">플러그인 엔진 다시 시작</string>
     <string name="AppIconNagram">Nagram</string>
     <string name="AppIconTelegram">Telegram</string>
-    <string name="AyuMoments">AyuMoments</string>
+    <string name="AyuMoments">Moments</string>
     <string name="ChatHistory_ChatsRemoved_few">채팅 %1$d개를 제거했습니다.</string>
     <string name="ChatHistory_ChatsRemoved_many">채팅 %1$d개를 제거했습니다.</string>
     <string name="LlmApiUrl">API 주소</string>

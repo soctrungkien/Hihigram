@@ -60,7 +60,7 @@
     <string name="RegexFiltersShadowBannedGroup">Група</string>
     <string name="UseSystemAiService">Системний ШІ-сервіс</string>
     <string name="UseSystemAiServiceDesc">Підтримується лише на HyperOS та ColorOS</string>
-    <string name="AyuGramMenu" translatable="false">AyuGram</string>
+    <string name="AyuGramMenu" translatable="false">Moments</string>
     <string name="DeletedMarkText">Мітка видаленого</string>
     <string name="DeletedMarkNothing">Нічого</string>
     <string name="DeletedMarkTrashBin">Кошик</string>

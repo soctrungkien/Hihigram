@@ -32,6 +32,7 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -39,6 +40,7 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.CornerPathEffect;
 import android.graphics.LinearGradient;
+import android.graphics.MaskFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -284,6 +286,7 @@ import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.BookmarksHelper;
 import xyz.nextalone.nagram.transfer.LargeDownloadGuard;
+import xyz.nextalone.nagram.transfer.TransferFormat;
 
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.utils.chats.WidePosts;
@@ -1334,6 +1337,38 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     AnimatedTextView.AnimatedTextDrawable animatedInfoLayout2;
     StaticLayout loadingProgressLayout;
     private long loadingProgressLayoutHash;
+
+    // Native (source-only) download speed/ETA model. UI-thread only, bounded, keyed by (account, message).
+    private static final int MAX_TRANSFER_RATE_SAMPLES = 64;
+    private static final long TRANSFER_RATE_STALE_MS = 15_000L;
+    private static final long TRANSFER_RATE_MIN_SAMPLE_MS = 250L;
+    private static final float TRANSFER_RATE_EMA_ALPHA = 0.35f;
+    private static final HashMap<Long, TransferRateSample> transferRateSamples = new HashMap<>();
+    private long trackedTransferKey;
+
+    private static final class TransferRateSample {
+        long lastAdvanceMs;
+        long rateTimeMs;
+        long rateLoaded;
+        long loaded;
+        long total;
+        double bytesPerSecond;
+        boolean measured;
+
+        TransferRateSample(long loaded, long total, long now) {
+            reset(loaded, total, now);
+        }
+
+        void reset(long loaded, long total, long now) {
+            lastAdvanceMs = rateTimeMs = now;
+            rateLoaded = loaded;
+            this.loaded = loaded;
+            this.total = total;
+            bytesPerSecond = 0;
+            measured = false;
+        }
+    }
+
     private int infoX;
     int infoWidth;
 
@@ -1387,6 +1422,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     LinkSpanDrawable pressedLink;
     MessageObject.TextLayoutBlock pressedCopyCode;
     int pressedBlock = -1;
+
+    // Hihigram: locally blur message text until the message is pressed/tapped.
+    private static final long BLUR_REVEAL_MS = 1500L;
+    private static final int BLUR_REVEAL_CACHE_LIMIT = 64;
+    private static final SparseArray<Long> blurRevealTimes = new SparseArray<>();
+    private static BlurMaskFilter hihigramBlurFilter;
+    private boolean blurPressHeld;
+    private final Runnable blurRevealInvalidate = () -> invalidate();
     public LinkSpanDrawable.LinkCollector links = new LinkSpanDrawable.LinkCollector(this);
     int pressedLinkType;
     private ArrayList<LinkPath> urlPathCache = new ArrayList<>();
@@ -4474,6 +4517,24 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
+        // Hihigram: reveal while held, and briefly after a tap; no touch handling is changed.
+        if (NaConfig.INSTANCE.getBlurMessages().Bool() && currentMessageObject != null) {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                blurPressHeld = true;
+                removeCallbacks(blurRevealInvalidate);
+            } else if (action == MotionEvent.ACTION_UP) {
+                blurPressHeld = false;
+                markHihigramBlurRevealed(currentMessageObject.getId());
+                removeCallbacks(blurRevealInvalidate);
+                postDelayed(blurRevealInvalidate, BLUR_REVEAL_MS);
+                invalidate();
+            } else if (action == MotionEvent.ACTION_CANCEL) {
+                blurPressHeld = false;
+                removeCallbacks(blurRevealInvalidate);
+                invalidate();
+            }
+        }
         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
             if (currentMessageObject != null && currentMessageObject.richLayout != null
                     && (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
@@ -10623,6 +10684,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             loadingProgressLayout = null;
             animatingLoadingProgressProgress = 0;
             lastLoadingSizeTotal = 0;
+            if (trackedTransferKey != 0) {
+                resetTransferSample(trackedTransferKey);
+                trackedTransferKey = 0;
+            }
             selectedBackgroundProgress = 0f;
             if (statusDrawableAnimator != null) {
                 statusDrawableAnimator.removeAllListeners();
@@ -12160,6 +12225,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                  boolean topNear,
                                  boolean firstInChat,
                                  boolean lastInChatList) {
+        blurPressHeld = false;
         ayuDeleted = messageObject.isAyuDeleted();
         if (attachedToWindow && !frozen) {
             setMessageContent(messageObject, groupedMessages, bottomNear, topNear, firstInChat, lastInChatList);
@@ -14320,6 +14386,37 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
+    private static BlurMaskFilter getHihigramBlurFilter() {
+        if (hihigramBlurFilter == null) {
+            hihigramBlurFilter = new BlurMaskFilter(AndroidUtilities.dp(2), BlurMaskFilter.NORMAL);
+        }
+        return hihigramBlurFilter;
+    }
+
+    private static void markHihigramBlurRevealed(int messageId) {
+        final long now = SystemClock.elapsedRealtime();
+        for (int i = blurRevealTimes.size() - 1; i >= 0; i--) {
+            if (now - blurRevealTimes.valueAt(i) >= BLUR_REVEAL_MS) {
+                blurRevealTimes.removeAt(i);
+            }
+        }
+        blurRevealTimes.put(messageId, now);
+        while (blurRevealTimes.size() > BLUR_REVEAL_CACHE_LIMIT) {
+            blurRevealTimes.removeAt(0);
+        }
+    }
+
+    private boolean shouldBlurHihigramText() {
+        if (!NaConfig.INSTANCE.getBlurMessages().Bool() || currentMessageObject == null || currentMessageObject.isSponsored()) {
+            return false;
+        }
+        if (blurPressHeld || isPressed || isPressed() || isHighlighted || isHighlightedAnimated) {
+            return false;
+        }
+        final Long revealedAt = blurRevealTimes.get(currentMessageObject.getId());
+        return revealedAt == null || SystemClock.elapsedRealtime() - revealedAt >= BLUR_REVEAL_MS;
+    }
+
     public void drawMessageText(Canvas canvas) {
         if (currentMessageObject == null || currentMessageObject.isSponsored()) {
             return;
@@ -14409,6 +14506,31 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawMessageText(float textX, float textY, Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, float rtlOffset, boolean origin, float alpha, boolean drawAllBlocks, boolean drawOnlyText, boolean caption, boolean explanation) {
+        // Hihigram: keep the blur scoped to this text draw; date/time and other cells use different paints.
+        final boolean hihigramBlur = shouldBlurHihigramText();
+        final MaskFilter oldMsgMaskFilter;
+        final MaskFilter oldGameMaskFilter;
+        if (hihigramBlur) {
+            oldMsgMaskFilter = Theme.chat_msgTextPaint.getMaskFilter();
+            oldGameMaskFilter = Theme.chat_msgGameTextPaint.getMaskFilter();
+            final BlurMaskFilter filter = getHihigramBlurFilter();
+            Theme.chat_msgTextPaint.setMaskFilter(filter);
+            Theme.chat_msgGameTextPaint.setMaskFilter(filter);
+        } else {
+            oldMsgMaskFilter = null;
+            oldGameMaskFilter = null;
+        }
+        try {
+            drawMessageTextInternal(textX, textY, canvas, textLayoutBlocks, rtlOffset, origin, alpha, drawAllBlocks, drawOnlyText, caption, explanation);
+        } finally {
+            if (hihigramBlur) {
+                Theme.chat_msgTextPaint.setMaskFilter(oldMsgMaskFilter);
+                Theme.chat_msgGameTextPaint.setMaskFilter(oldGameMaskFilter);
+            }
+        }
+    }
+
+    private void drawMessageTextInternal(float textX, float textY, Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, float rtlOffset, boolean origin, float alpha, boolean drawAllBlocks, boolean drawOnlyText, boolean caption, boolean explanation) {
         if (textLayoutBlocks == null || textLayoutBlocks.isEmpty() || alpha == 0 || currentMessageObject == null) {
             return;
         }
@@ -16037,6 +16159,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public void onProgressDownload(String fileName, long downloadedSize, long totalSize) {
         float progress = totalSize == 0 ? 0 : Math.min(1f, downloadedSize / (float) totalSize);
         currentMessageObject.loadedFileSize = downloadedSize;
+        long transferKey = transferKey();
+        if (transferKey != 0) {
+            onTransferProgress(transferKey, downloadedSize, totalSize, SystemClock.elapsedRealtime());
+        }
         createLoadingProgressLayout(downloadedSize, totalSize);
         if (drawVideoImageButton) {
             videoRadialProgress.setProgress(progress, true);
@@ -16084,8 +16210,96 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (lastLoadingSizeTotal > 0 && Math.abs(lastLoadingSizeTotal - totalSize) > UPLOADING_ALLOWABLE_ERROR) {
             lastLoadingSizeTotal = totalSize;
         }
+        resetTransferSample(transferKey());
         createLoadingProgressLayout(uploadedSize, totalSize);
         if (currentFocusedVirtualView == -1 && hasFocus()) announceForAccessibility((progress * 100) + "%");
+    }
+
+    private long transferKey() {
+        return currentMessageObject == null ? 0L : (((long) currentAccount) << 32) | (currentMessageObject.getId() & 0xffffffffL);
+    }
+
+    /** Records a monotonic download tick; the first report only establishes a baseline. */
+    private void onTransferProgress(long key, long loaded, long total, long now) {
+        if (key == 0 || total <= 0 || loaded < 0) {
+            return;
+        }
+        TransferRateSample sample = transferRateSamples.get(key);
+        if (sample == null) {
+            if (transferRateSamples.size() >= MAX_TRANSFER_RATE_SAMPLES) {
+                pruneTransferSamples(now);
+                if (transferRateSamples.size() >= MAX_TRANSFER_RATE_SAMPLES) {
+                    long oldestKey = 0;
+                    long oldestAt = Long.MAX_VALUE;
+                    for (Long k : transferRateSamples.keySet()) {
+                        TransferRateSample s = transferRateSamples.get(k);
+                        if (s != null && s.lastAdvanceMs < oldestAt) {
+                            oldestAt = s.lastAdvanceMs;
+                            oldestKey = k;
+                        }
+                    }
+                    if (oldestKey != 0) {
+                        transferRateSamples.remove(oldestKey);
+                    }
+                }
+            }
+            transferRateSamples.put(key, new TransferRateSample(loaded, total, now));
+            trackedTransferKey = key;
+            return;
+        }
+        if (loaded < sample.loaded || total != sample.total || now < sample.lastAdvanceMs || now - sample.lastAdvanceMs >= TRANSFER_RATE_STALE_MS) {
+            // Restart, size change, clock jump or an idle ticker: drop the old baseline.
+            sample.reset(loaded, total, now);
+            trackedTransferKey = key;
+            return;
+        }
+        if (loaded == sample.loaded) {
+            return;
+        }
+        sample.lastAdvanceMs = now;
+        sample.loaded = loaded;
+        sample.total = total;
+        long window = now - sample.rateTimeMs;
+        if (window >= TRANSFER_RATE_MIN_SAMPLE_MS && loaded > sample.rateLoaded) {
+            double instant = (loaded - sample.rateLoaded) * 1000.0 / window;
+            sample.bytesPerSecond = sample.measured
+                    ? sample.bytesPerSecond + TRANSFER_RATE_EMA_ALPHA * (instant - sample.bytesPerSecond)
+                    : instant;
+            sample.measured = true;
+            sample.rateTimeMs = now;
+            sample.rateLoaded = loaded;
+        }
+        trackedTransferKey = key;
+    }
+
+    private static void resetTransferSample(long key) {
+        if (key != 0) {
+            transferRateSamples.remove(key);
+        }
+    }
+
+    private static void pruneTransferSamples(long now) {
+        for (Long k : new ArrayList<>(transferRateSamples.keySet())) {
+            TransferRateSample s = transferRateSamples.get(k);
+            if (s != null && (now < s.lastAdvanceMs || now - s.lastAdvanceMs >= TRANSFER_RATE_STALE_MS)) {
+                transferRateSamples.remove(k);
+            }
+        }
+    }
+
+    /** Returns a fresh EMA rate in bytes/second, or -1 when it is not yet measurable. */
+    private static double getTransferRate(long key, long loaded, long total, long now) {
+        if (key == 0 || total <= 0 || loaded >= total) {
+            return -1;
+        }
+        TransferRateSample s = transferRateSamples.get(key);
+        if (s == null || !s.measured || now < s.lastAdvanceMs || now - s.lastAdvanceMs >= TRANSFER_RATE_STALE_MS) {
+            if (s != null && now - s.lastAdvanceMs >= TRANSFER_RATE_STALE_MS) {
+                transferRateSamples.remove(key);
+            }
+            return -1;
+        }
+        return s.bytesPerSecond > 0 ? s.bytesPerSecond : -1;
     }
 
     private void createLoadingProgressLayout(TLRPC.Document document) {
@@ -16105,12 +16319,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             loadingProgressLayout = null;
             return;
         }
-        long hash = (loadedSize << 16) + totalSize;
-        if (loadingProgressLayout != null && loadingProgressLayoutHash == hash) {
-            return;
-        }
-        loadingProgressLayoutHash = hash;
-
         if (lastLoadingSizeTotal == 0) {
             lastLoadingSizeTotal = totalSize;
         } else {
@@ -16119,6 +16327,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 loadedSize = lastLoadingSizeTotal;
             }
         }
+
+        long transferKey = transferKey();
+        double transferRate = getTransferRate(transferKey, loadedSize, totalSize, SystemClock.elapsedRealtime());
+        long etaSeconds = -1;
+        if (transferRate > 0 && totalSize > loadedSize) {
+            double seconds = Math.ceil((totalSize - loadedSize) / transferRate);
+            if (seconds < Integer.MAX_VALUE) {
+                etaSeconds = Math.max(1, (long) seconds);
+            }
+        }
+        long hash = (loadedSize << 16) + totalSize + ((long) (transferRate * 100)) * 31 + etaSeconds;
+        if (loadingProgressLayout != null && loadingProgressLayoutHash == hash) {
+            return;
+        }
+        loadingProgressLayoutHash = hash;
 
         String totalStr = AndroidUtilities.formatFileSize(totalSize);
         String maxAvailableString = String.format("000.0 mm / %s", totalStr);
@@ -16157,6 +16380,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 str = String.format(Locale.US, "%2d%%", percent);
             }
+            w = (int) Math.ceil(Theme.chat_infoPaint.measureText(str));
+        }
+        if (transferRate > 0 && etaSeconds > 0 && loadedSize < totalSize) {
+            // Native counterpart of the transfer HUD: percent • rate • ~ETA, one line under the file name.
+            int percent = (int) (Math.min(1f, loadedSize / (float) totalSize) * 100);
+            String percentStr = percent >= 100 ? "100%" : String.format(Locale.US, "%2d%%", percent);
+            String combined = formatString(R.string.HihigramDownloadSpeedEta,
+                    percentStr,
+                    TransferFormat.rate(transferRate),
+                    "~" + LocaleController.formatTTLString((int) Math.min(Integer.MAX_VALUE, etaSeconds)));
+            int available = Math.max(dp(60), backgroundWidth - dp(48));
+            CharSequence ellipsized = TextUtils.ellipsize(combined, Theme.chat_infoPaint, available, TextUtils.TruncateAt.END);
+            str = ellipsized.toString();
             w = (int) Math.ceil(Theme.chat_infoPaint.measureText(str));
         }
         loadingProgressLayout = new StaticLayout(str, Theme.chat_infoPaint, w, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);

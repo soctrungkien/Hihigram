@@ -877,7 +877,10 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
     }
 
     private boolean isLiquidGlassEffectEnabled() {
-        return liquidGlassEffectAllowed && getGlassSettings().isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33;
+        final boolean forced = xyz.nextalone.nagram.NaConfig.INSTANCE.getForceLiquidGlass().Bool();
+        return (liquidGlassEffectAllowed || forced)
+            && (getGlassSettings().isLiquidGlassEnabled || forced)
+            && Build.VERSION.SDK_INT >= 33;
     }
 
     private GlassSource pickSource() {

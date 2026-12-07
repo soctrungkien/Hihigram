@@ -4,7 +4,12 @@
     <string name="HihigramTransferUnsupported">Unavailable on this device</string>
     <string name="HihigramTransferHudLine">↓ %1$s · Active: %2$d</string>
     <string name="HihigramTransferEta">ETA ≈ %1$s</string>
+    <string name="HihigramDownloadSpeedEta">%1$s • %2$s • ~%3$s</string>
     <string name="HihigramTransferHudAccessibility">Recent active downloads. %1$s. Speed measures downloaded file bytes, not total network traffic.</string>
+    <string name="HihigramTransferHudOpacity">HUD background opacity</string>
+    <string name="HihigramTransferHudOpacityAbout">Background opacity of the download speed HUD, in percent. 100% is fully opaque, 0% is fully transparent.</string>
+    <string name="HihigramTransferHudBlur">Frosted HUD background</string>
+    <string name="HihigramTransferHudBlurAbout">Use a translucent, frosted glass style background for the download speed HUD instead of a flat one.</string>
 
     <string name="HihigramTransferMonitorTitle">App performance monitor</string>
     <string name="HihigramTransferMonitorScope" formatted="false">Updates once a second only while this screen is open. CPU and memory describe this app process, not the whole device. CPU is sampled from process CPU time: 100% means one busy core and can be exceeded on multiple cores.</string>

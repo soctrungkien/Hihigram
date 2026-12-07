@@ -5,6 +5,7 @@
 package com.exteragram.messenger.plugins.ui.components
 
 import android.content.Context
+import android.graphics.PorterDuff
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
@@ -24,20 +25,22 @@ import org.telegram.ui.Components.LayoutHelper
 
 /** No permission or safety verdict: these are static indicators in the selected file. */
 class PluginAnalysisSection(context: Context, private val provider: Theme.ResourcesProvider?) : LinearLayout(context) {
-    private var detailsExpanded = false
-    private var content: LinearLayout = this
+    private val panel = AyuStyleAnalysisPanel(context)
+    private var content: LinearLayout = panel.mainPage
 
     init {
         orientation = VERTICAL
         setPadding(dp(16), dp(16), dp(16), dp(16))
         background = Theme.createRoundRectDrawable(dp(16), color(Theme.key_windowBackgroundWhite))
+        addView(panel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
         showLoading()
     }
 
     fun showLoading() {
-        removeAllViews()
-        detailsExpanded = false
-        content = this
+        panel.reset()
+        content = panel.mainPage
+        panel.mainPage.removeAllViews()
+        panel.detailPage.removeAllViews()
         heading(PluginStrings.get(R.string.HihigramPluginAnalysisTitle))
         paragraph(PluginStrings.get(R.string.HihigramPluginAnalysisLoading))
     }
@@ -46,9 +49,12 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
         showResult(result, integrityMatches, true, retry)
 
     fun showResult(result: PluginAnalyzer.Result, integrityMatches: Boolean, metadataMatches: Boolean, retry: Runnable) {
-        removeAllViews()
-        detailsExpanded = false
-        content = this
+        panel.reset()
+        content = panel.mainPage
+        panel.mainPage.removeAllViews()
+        panel.detailPage.removeAllViews()
+
+        // Main page: title, severity, short summary and the row that opens the detail page.
         heading(PluginStrings.get(R.string.HihigramPluginAnalysisTitle))
         if (!integrityMatches && result.sha256 != null) {
             paragraph(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch), Theme.key_text_RedRegular)
@@ -81,15 +87,28 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
                 ?: AnalyzerReport.SEVERITY_NONE)
         } ?: AnalyzerReport.SEVERITY_NONE
         chip(maximumSeverity)?.let {
-            content.addView(it, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f))
+            panel.mainPage.addView(it, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0f, 0f, 0f, 8f))
         }
 
-        // Findings are collapsed by default; tapping the row reveals the full report.
-        val details = LinearLayout(context).apply {
-            orientation = VERTICAL
-            visibility = View.GONE
-        }
-        content = details
+        val openDetails = action(PluginStrings.get(R.string.HihigramPluginAnalysisShowDetails)) { panel.openDetail() }
+        openDetails.typeface = AndroidUtilities.bold()
+        openDetails.setTextColor(color(Theme.key_windowBackgroundWhiteBlueText))
+        openDetails.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.msg_arrowright, 0)
+        openDetails.compoundDrawables[2]?.mutate()?.setColorFilter(color(Theme.key_windowBackgroundWhiteBlueText), PorterDuff.Mode.SRC_IN)
+        openDetails.compoundDrawablePadding = dp(6)
+        openDetails.contentDescription = openDetails.text
+        panel.mainPage.addView(openDetails, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+
+        // Detail page: the full report, limits, checksum and retry row.
+        content = panel.detailPage
+        val closeDetails = action(PluginStrings.get(R.string.HihigramPluginAnalysisHideDetails)) { panel.closeDetail() }
+        closeDetails.typeface = AndroidUtilities.bold()
+        closeDetails.setTextColor(color(Theme.key_windowBackgroundWhiteBlueText))
+        closeDetails.setCompoundDrawablesWithIntrinsicBounds(R.drawable.msg_arrow_back, 0, 0, 0)
+        closeDetails.compoundDrawables[0]?.mutate()?.setColorFilter(color(Theme.key_windowBackgroundWhiteBlueText), PorterDuff.Mode.SRC_IN)
+        closeDetails.compoundDrawablePadding = dp(6)
+        panel.detailPage.addView(closeDetails, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+
         val required = listOf(AnalysisCatalog.Category.APP, AnalysisCatalog.Category.CODE,
             AnalysisCatalog.Category.MESSAGES, AnalysisCatalog.Category.NETWORK, AnalysisCatalog.Category.FILES,
             AnalysisCatalog.Category.DEVICE)
@@ -142,27 +161,12 @@ class PluginAnalysisSection(context: Context, private val provider: Theme.Resour
             content.addView(label("SHA-256\n$hash", 12f).apply { setTextIsSelectable(true) },
                 LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0f, 10f, 0f, 0f))
         }
-        content = this
-        addView(details, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
-
-        val toggle = action(PluginStrings.get(R.string.HihigramPluginAnalysisShowDetails)) {}
-        toggle.typeface = AndroidUtilities.bold()
-        toggle.setTextColor(color(Theme.key_windowBackgroundWhiteBlueText))
-        toggle.setOnClickListener {
-            detailsExpanded = !detailsExpanded
-            details.visibility = if (detailsExpanded) View.VISIBLE else View.GONE
-            val label = PluginStrings.get(if (detailsExpanded) R.string.HihigramPluginAnalysisHideDetails
-                else R.string.HihigramPluginAnalysisShowDetails)
-            toggle.text = label
-            toggle.contentDescription = label
-        }
-        addView(toggle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
 
         val retryLabel = action(PluginStrings.get(R.string.HihigramPluginAnalysisRetry)) { retry.run() }.apply {
             typeface = AndroidUtilities.bold()
             setTextColor(color(Theme.key_windowBackgroundWhiteBlueText))
         }
-        addView(retryLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
+        panel.detailPage.addView(retryLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT))
     }
 
     private fun showDetails(report: AnalyzerReport, statement: AnalyzerReport.Statement, local: Boolean) {

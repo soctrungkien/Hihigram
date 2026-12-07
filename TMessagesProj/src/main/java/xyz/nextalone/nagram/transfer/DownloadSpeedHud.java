@@ -3,7 +3,10 @@ package xyz.nextalone.nagram.transfer;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.TypedValue;
@@ -13,6 +16,8 @@ import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -57,6 +62,11 @@ public final class DownloadSpeedHud extends FrameLayout implements
         }
     };
     private final Runnable refresh = this::refreshState;
+    private final Runnable appearance = () -> {
+        if (!destroyed) {
+            updateColors();
+        }
+    };
 
     public DownloadSpeedHud(Context context) {
         super(context);
@@ -123,6 +133,7 @@ public final class DownloadSpeedHud extends FrameLayout implements
         preferences.unregisterOnSharedPreferenceChangeListener(this);
         stopObserving();
         AndroidUtilities.cancelRunOnUIThread(refresh);
+        AndroidUtilities.cancelRunOnUIThread(appearance);
         super.onDetachedFromWindow();
     }
 
@@ -147,6 +158,12 @@ public final class DownloadSpeedHud extends FrameLayout implements
         if (key == null || key.equals(NaConfig.INSTANCE.getDownloadSpeedHud().getKey())) {
             AndroidUtilities.cancelRunOnUIThread(refresh);
             AndroidUtilities.runOnUIThread(refresh);
+        }
+        if (key == null || key.equals(NaConfig.INSTANCE.getTransferHudOpacity().getKey())
+                || key.equals(NaConfig.INSTANCE.getTransferHudBlur().getKey())) {
+            // Appearance is independent of observer state, so rebuild it even while the HUD is hidden.
+            AndroidUtilities.cancelRunOnUIThread(appearance);
+            AndroidUtilities.runOnUIThread(appearance);
         }
     }
 
@@ -279,11 +296,50 @@ public final class DownloadSpeedHud extends FrameLayout implements
             return;
         }
         label.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        background.setCornerRadius(AndroidUtilities.dp(14));
-        background.setStroke(AndroidUtilities.dp(1), Theme.getColor(Theme.key_divider));
-        label.setBackground(background);
+        int percent = NaConfig.INSTANCE.getTransferHudOpacity().Int();
+        if (percent < 0) {
+            percent = 0;
+        } else if (percent > 100) {
+            percent = 100;
+        }
+        label.setBackground(buildBackground(Math.round(percent * 2.55f),
+                NaConfig.INSTANCE.getTransferHudBlur().Bool()));
+    }
+
+    /**
+     * Fill alpha follows the opacity setting. Frosted mode layers a soft gradient and a thin glass
+     * rim over the translucent fill: a frosted-glass look that needs no window-capture/blur engine
+     * (this HUD is an in-activity view, not a WindowManager overlay).
+     */
+    private Drawable buildBackground(int alpha, boolean frosted) {
+        int base = Theme.getColor(Theme.key_windowBackgroundWhite);
+        float radius = AndroidUtilities.dp(14);
+
+        GradientDrawable fill = new GradientDrawable();
+        fill.setCornerRadius(radius);
+        if (frosted) {
+            fill.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+            fill.setColors(new int[]{
+                    ColorUtils.setAlphaComponent(base, Math.round(alpha * 0.72f)),
+                    ColorUtils.setAlphaComponent(base, alpha)
+            });
+        } else {
+            fill.setColor(ColorUtils.setAlphaComponent(base, alpha));
+        }
+        fill.setStroke(AndroidUtilities.dp(1), Theme.getColor(Theme.key_divider));
+        if (!frosted) {
+            return fill;
+        }
+
+        GradientDrawable rim = new GradientDrawable();
+        rim.setShape(GradientDrawable.RECTANGLE);
+        rim.setCornerRadius(radius);
+        rim.setColor(Color.TRANSPARENT);
+        rim.setStroke(AndroidUtilities.dp(1), ColorUtils.setAlphaComponent(
+                Theme.isCurrentThemeDark() ? Color.WHITE : Color.BLACK, 28));
+        LayerDrawable layered = new LayerDrawable(new Drawable[]{fill, rim});
+        layered.setLayerInset(1, 1, 1, 1, 1);
+        return layered;
     }
 
     /** Main-thread, idempotent cleanup. Removes the view, all observers, and every pending runnable. */
@@ -295,6 +351,7 @@ public final class DownloadSpeedHud extends FrameLayout implements
         hostResumed = false;
         preferences.unregisterOnSharedPreferenceChangeListener(this);
         AndroidUtilities.cancelRunOnUIThread(refresh);
+        AndroidUtilities.cancelRunOnUIThread(appearance);
         stopObserving();
         ViewParent parent = getParent();
         if (parent instanceof ViewGroup) {

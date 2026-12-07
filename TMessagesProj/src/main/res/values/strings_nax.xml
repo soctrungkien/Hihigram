@@ -467,7 +467,8 @@
     <string name="SingleCornerRadius">Unified corner radius</string>
     <string name="SingleCornerRadiusInfo">Topic groups will use the same avatar shape as chat messages.</string>
     <string name="BlurOptions">Blur Options</string>
-    <string name="AyuMoments">AyuMoments</string>
+    <string name="AyuMoments">Moments</string>
+    <string name="Moments">Moments</string>
     <string name="SaveAttachmentsCardTitle">Save Attachments</string>
     <string name="SaveAttachmentsCardSubtitle">Configure chats and limits</string>
     <string name="AttachmentFolder">Attachment Folder</string>

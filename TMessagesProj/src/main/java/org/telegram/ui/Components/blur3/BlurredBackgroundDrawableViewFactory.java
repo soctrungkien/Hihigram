@@ -98,7 +98,8 @@ public class BlurredBackgroundDrawableViewFactory {
     private boolean isLiquidGlassEffectAllowed;
 
     public void setLiquidGlassEffectAllowed(boolean liquidGlassEffectAllowed) {
-        isLiquidGlassEffectAllowed = liquidGlassEffectAllowed;
+        isLiquidGlassEffectAllowed = liquidGlassEffectAllowed
+            || xyz.nextalone.nagram.NaConfig.INSTANCE.getForceLiquidGlass().Bool();
     }
 
     public BlurredBackgroundDrawable create() {

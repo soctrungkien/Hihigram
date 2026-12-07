@@ -6,4 +6,9 @@
     <string name="HihigramExtrasPinnedAbout">Enable search shortcuts and manage your locally pinned channels. No channel is joined automatically.</string>
     <string name="HihigramExtrasSecurityAbout">Review local protection and open Telegram’s passcode, two-step verification and active-session controls.</string>
     <string name="MainTabsLiquidGlass">Liquid Glass tab bar</string>
+    <string name="HihigramForceLiquidGlass">Force Liquid Glass</string>
+    <string name="HihigramForceChatBlur">Force chat blur</string>
+    <string name="HihigramBlurMessages">Blur message text</string>
+    <string name="HihigramBlurMessagesAbout">Blur message text and captions until you press the message. Text stays visible briefly after a tap.</string>
+    <string name="HihigramBypassLiteMode">Ignore Lite Mode for Liquid Glass</string>
 </resources>

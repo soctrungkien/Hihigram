@@ -4,7 +4,12 @@
     <string name="HihigramTransferUnsupported">Không khả dụng trên thiết bị này</string>
     <string name="HihigramTransferHudLine">↓ %1$s · Đang tải: %2$d</string>
     <string name="HihigramTransferEta">Còn khoảng %1$s</string>
+    <string name="HihigramDownloadSpeedEta">%1$s • %2$s • ~%3$s</string>
     <string name="HihigramTransferHudAccessibility">Các tệp đang tải gần đây. %1$s. Tốc độ đo theo số byte của tệp đã tải, không phải toàn bộ lưu lượng mạng.</string>
+    <string name="HihigramTransferHudOpacity">Độ mờ nền HUD</string>
+    <string name="HihigramTransferHudOpacityAbout">Độ mờ nền của HUD tốc độ tải, tính theo phần trăm. 100% là hoàn toàn đặc, 0% là hoàn toàn trong suốt.</string>
+    <string name="HihigramTransferHudBlur">Nền HUD dạng kính mờ</string>
+    <string name="HihigramTransferHudBlurAbout">Dùng nền kính mờ, bán trong suốt cho HUD tốc độ tải thay vì nền đặc màu.</string>
 
     <string name="HihigramTransferMonitorTitle">Theo dõi hiệu năng ứng dụng</string>
     <string name="HihigramTransferMonitorScope" formatted="false">Chỉ cập nhật mỗi giây khi màn hình này đang mở. CPU và bộ nhớ là của tiến trình ứng dụng này, không phải toàn bộ thiết bị. CPU được đo từ thời gian CPU của tiến trình: 100% tương ứng với một lõi chạy hết công suất và có thể vượt 100% khi dùng nhiều lõi.</string>

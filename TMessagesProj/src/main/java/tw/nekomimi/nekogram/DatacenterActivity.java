@@ -33,6 +33,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 
+import java.util.ArrayList;
 import java.util.Locale;
 
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
@@ -53,9 +54,83 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
     private int datacentersRow;
     private int datacenters2Row;
 
+    private int mediaServersHeaderRow;
+    private int mediaServers2Row;
+
+    private int webServersHeaderRow;
+    private int webServers2Row;
+
+    /**
+     * Small, local counterpart of {@link NekoConfig.DatacenterInfo} for hosts that are not
+     * Telegram datacenters. Web URLs keep their display form, but checkProxy gets only the
+     * bare host (scheme, path and port stripped) on port 443.
+     */
+    private static class ServerInfo {
+
+        final int id;
+        final String label;
+        final String target;
+        final String address;
+        final int port = 443;
+
+        long pingId;
+        long ping;
+        boolean checking;
+        boolean available;
+        long availableCheckTime;
+
+        ServerInfo(int id, String label, String target) {
+            this.id = id;
+            this.label = label;
+            this.target = target;
+            this.address = hostFromUrl(target);
+        }
+    }
+
+    private static String hostFromUrl(String target) {
+        String host = target;
+        int scheme = host.indexOf("://");
+        if (scheme >= 0) {
+            host = host.substring(scheme + 3);
+        }
+        int slash = host.indexOf('/');
+        if (slash >= 0) {
+            host = host.substring(0, slash);
+        }
+        int colon = host.indexOf(':');
+        if (colon >= 0) {
+            host = host.substring(0, colon);
+        }
+        return host;
+    }
+
+    private final ArrayList<ServerInfo> mediaServers = new ArrayList<>(5);
+    private final ArrayList<ServerInfo> webServers = new ArrayList<>(14);
+
     public DatacenterActivity(int dcToHighlight) {
         super();
         this.dcToHighlight = dcToHighlight;
+
+        mediaServers.add(new ServerInfo(101, "Media DC 1", "149.154.175.50"));
+        mediaServers.add(new ServerInfo(102, "Media DC 2", "149.154.167.51"));
+        mediaServers.add(new ServerInfo(103, "Media DC 3", "149.154.175.100"));
+        mediaServers.add(new ServerInfo(104, "Media DC 4", "149.154.167.91"));
+        mediaServers.add(new ServerInfo(105, "Media DC 5", "91.108.56.115"));
+
+        webServers.add(new ServerInfo(201, "Telegram", "https://telegram.org"));
+        webServers.add(new ServerInfo(202, "FAQ", "https://telegram.org/faq"));
+        webServers.add(new ServerInfo(203, "Documentation", "https://core.telegram.org"));
+        webServers.add(new ServerInfo(204, "Cloudflare", "https://1.1.1.1"));
+        webServers.add(new ServerInfo(205, "GitHub", "https://github.com"));
+        webServers.add(new ServerInfo(206, "Google DNS", "https://8.8.8.8"));
+        webServers.add(new ServerInfo(207, "Telegram Core", "https://my.telegram.org"));
+        webServers.add(new ServerInfo(208, "Translations", "https://translations.telegram.org"));
+        webServers.add(new ServerInfo(209, "Contest", "https://contest.com"));
+        webServers.add(new ServerInfo(210, "Ads", "https://ads.telegram.org"));
+        webServers.add(new ServerInfo(211, "Gateway", "https://gateway.telegram.org"));
+        webServers.add(new ServerInfo(212, "Telegraph", "https://telegra.ph"));
+        webServers.add(new ServerInfo(213, "Fragment", "https://fragment.com"));
+        webServers.add(new ServerInfo(214, "Quiz Directory", "https://quiz.directory"));
     }
 
     @Override
@@ -90,6 +165,11 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
                 return;
             }
             checkDatacenter(datacenterInfo, true);
+            return;
+        }
+        ServerInfo serverInfo = getServerInfo(position);
+        if (serverInfo != null && !serverInfo.checking) {
+            checkServer(serverInfo, true);
         }
     }
 
@@ -109,9 +189,87 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         rowCount += 5;
         datacenters2Row = rowCount++;
 
+        mediaServersHeaderRow = rowCount++;
+        rowCount += mediaServers.size();
+        mediaServers2Row = rowCount++;
+
+        webServersHeaderRow = rowCount++;
+        rowCount += webServers.size();
+        webServers2Row = rowCount++;
+
         for (var datacenterInfo : NekoConfig.datacenterInfos) {
             checkDatacenter(datacenterInfo, false);
         }
+        for (var serverInfo : mediaServers) {
+            checkServer(serverInfo, false);
+        }
+        for (var serverInfo : webServers) {
+            checkServer(serverInfo, false);
+        }
+    }
+
+    private ServerInfo getServerInfo(int position) {
+        if (position > mediaServersHeaderRow && position < mediaServers2Row) {
+            return mediaServers.get(position - mediaServersHeaderRow - 1);
+        }
+        if (position > webServersHeaderRow && position < webServers2Row) {
+            return webServers.get(position - webServersHeaderRow - 1);
+        }
+        return null;
+    }
+
+    private int getServerPosition(ServerInfo info) {
+        int index = mediaServers.indexOf(info);
+        if (index >= 0) {
+            return mediaServersHeaderRow + 1 + index;
+        }
+        index = webServers.indexOf(info);
+        if (index >= 0) {
+            return webServersHeaderRow + 1 + index;
+        }
+        return -1;
+    }
+
+    private ServerInfo findServerInfo(int id) {
+        for (var info : mediaServers) {
+            if (info.id == id) {
+                return info;
+            }
+        }
+        for (var info : webServers) {
+            if (info.id == id) {
+                return info;
+            }
+        }
+        return null;
+    }
+
+    private void checkServer(ServerInfo info, boolean force) {
+        if (info.checking) {
+            return;
+        }
+        if (!force && SystemClock.elapsedRealtime() - info.availableCheckTime < 2 * 60 * 1000) {
+            return;
+        }
+        info.checking = true;
+        if (force && listAdapter != null) {
+            int position = getServerPosition(info);
+            if (position >= 0) {
+                listAdapter.notifyItemChanged(position);
+            }
+        }
+        info.pingId = ConnectionsManager.getInstance(currentAccount).checkProxy(ProxySettings.builder().setAddress(info.address).setPort(info.port).build(), time -> AndroidUtilities.runOnUIThread(() -> {
+            info.availableCheckTime = SystemClock.elapsedRealtime();
+            info.checking = false;
+            if (time == -1) {
+                info.available = false;
+                info.ping = 0;
+            } else {
+                info.ping = time;
+                info.available = true;
+            }
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, null, info.id);
+        }));
     }
 
     private void checkDatacenter(NekoConfig.DatacenterInfo datacenterInfo, boolean force) {
@@ -152,9 +310,18 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.proxyCheckDone) {
-            if (listAdapter != null && args.length > 1) {
-                listAdapter.notifyItemChanged(datacentersRow + ((int) args[1]));
+        if (id == NotificationCenter.proxyCheckDone && listAdapter != null && args.length > 1) {
+            int infoId = (int) args[1];
+            if (infoId > 0 && infoId <= NekoConfig.datacenterInfos.size()) {
+                listAdapter.notifyItemChanged(datacentersRow + infoId);
+                return;
+            }
+            ServerInfo serverInfo = findServerInfo(infoId);
+            if (serverInfo != null) {
+                int position = getServerPosition(serverInfo);
+                if (position >= 0) {
+                    listAdapter.notifyItemChanged(position);
+                }
             }
         }
     }
@@ -169,7 +336,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             switch (holder.getItemViewType()) {
                 case 1: {
-                    if (position == datacenters2Row) {
+                    if (position == datacenters2Row || position == mediaServers2Row || position == webServers2Row) {
                         holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider_bottom, getThemedColor(Theme.key_windowBackgroundGrayShadow)));
                     } else {
                         holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, getThemedColor(Theme.key_windowBackgroundGrayShadow)));
@@ -178,12 +345,26 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
                 }
                 case 4: {
                     HeaderCell cell = (HeaderCell) holder.itemView;
-                    cell.setText(getString(R.string.DatacenterStatus));
+                    if (position == mediaServersHeaderRow) {
+                        cell.setText(getString(R.string.HihigramSpeedMediaServers));
+                    } else if (position == webServersHeaderRow) {
+                        cell.setText(getString(R.string.HihigramSpeedWebServices));
+                    } else {
+                        cell.setText(getString(R.string.DatacenterStatus));
+                    }
                     break;
                 }
                 case Integer.MAX_VALUE: {
                     DatacenterCell cell = (DatacenterCell) holder.itemView;
-                    cell.setDC(NekoConfig.datacenterInfos.get(position - datacentersRow - 1), position + 1 != datacenters2Row);
+                    if (position > datacentersRow && position < datacenters2Row) {
+                        cell.setDC(NekoConfig.datacenterInfos.get(position - datacentersRow - 1), position + 1 != datacenters2Row);
+                    } else {
+                        ServerInfo serverInfo = getServerInfo(position);
+                        if (serverInfo != null) {
+                            int endRow = mediaServers.contains(serverInfo) ? mediaServers2Row : webServers2Row;
+                            cell.setServer(serverInfo, position + 1 != endRow);
+                        }
+                    }
                     break;
                 }
             }
@@ -213,16 +394,19 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
             if (position > datacentersRow && position < datacenters2Row) {
                 var datacenterInfo = NekoConfig.datacenterInfos.get(position - datacentersRow - 1);
                 return !datacenterInfo.checking;
-            } else {
-                return super.isEnabled(holder);
             }
+            ServerInfo serverInfo = getServerInfo(position);
+            if (serverInfo != null) {
+                return !serverInfo.checking;
+            }
+            return super.isEnabled(holder);
         }
 
         @Override
         public int getItemViewType(int position) {
-            if (position == header2Row || position == datacenters2Row) {
+            if (position == header2Row || position == datacenters2Row || position == mediaServers2Row || position == webServers2Row) {
                 return 1;
-            } else if (position == datacentersRow) {
+            } else if (position == datacentersRow || position == mediaServersHeaderRow || position == webServersHeaderRow) {
                 return 4;
             } else if (position == headerRow) {
                 return Integer.MAX_VALUE - 1;
@@ -325,6 +509,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         private final TextView textView;
         private final TextView valueTextView;
         private NekoConfig.DatacenterInfo currentInfo;
+        private ServerInfo currentServer;
 
         private boolean needDivider;
 
@@ -361,22 +546,35 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         public void setDC(NekoConfig.DatacenterInfo info, boolean divider) {
             textView.setText(String.format(Locale.US, "DC%d %s, %s", info.id, getDCName(info.id), getDCLocation(info.id)));
             currentInfo = info;
+            currentServer = null;
+            needDivider = divider;
+            setWillNotDraw(!needDivider);
+            updateStatus();
+        }
+
+        public void setServer(ServerInfo info, boolean divider) {
+            textView.setText(String.format(Locale.US, "%s (%s)", info.label, info.target));
+            currentInfo = null;
+            currentServer = info;
             needDivider = divider;
             setWillNotDraw(!needDivider);
             updateStatus();
         }
 
         public void updateStatus() {
+            boolean checking = currentServer != null ? currentServer.checking : currentInfo.checking;
+            boolean available = currentServer != null ? currentServer.available : currentInfo.available;
+            long ping = currentServer != null ? currentServer.ping : currentInfo.ping;
             int colorKey;
-            if (currentInfo.checking) {
+            if (checking) {
                 valueTextView.setText(getString(R.string.Checking));
                 colorKey = Theme.key_windowBackgroundWhiteGrayText2;
-            } else if (currentInfo.available) {
-                if (currentInfo.ping >= 1000) {
-                    valueTextView.setText(String.format("%s, %s", getString(R.string.SpeedSlow), LocaleController.formatString(R.string.Ping, currentInfo.ping)));
+            } else if (available) {
+                if (ping >= 1000) {
+                    valueTextView.setText(String.format("%s, %s", getString(R.string.SpeedSlow), LocaleController.formatString(R.string.Ping, ping)));
                     colorKey = Theme.key_windowBackgroundWhiteRedText4;
-                } else if (currentInfo.ping != 0) {
-                    valueTextView.setText(String.format("%s, %s", getString(R.string.Available), LocaleController.formatString(R.string.Ping, currentInfo.ping)));
+                } else if (ping != 0) {
+                    valueTextView.setText(String.format("%s, %s", getString(R.string.Available), LocaleController.formatString(R.string.Ping, ping)));
                     colorKey = Theme.key_windowBackgroundWhiteGreenText;
                 } else {
                     valueTextView.setText(getString(R.string.Available));

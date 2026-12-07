@@ -109,6 +109,8 @@
     <string name="MutualContactDescription">Liên hệ này là liên hệ chung.</string>
     <string name="DatacenterStatusAbout">Kiểm tra trạng thái **máy chủ dữ liệu** của Telegram.</string>
     <string name="DatacenterStatus">Trạng thái máy chủ dữ liệu</string>
+    <string name="HihigramSpeedMediaServers">Máy chủ phương tiện</string>
+    <string name="HihigramSpeedWebServices">Dịch vụ web</string>
     <string name="enhancedFileLoader">Tăng tốc tải xuống</string>
     <string name="downloadSpeedBoost">Tăng tốc tải xuống</string>
     <string name="DownloadSpeedBoostNone">Tắt</string>

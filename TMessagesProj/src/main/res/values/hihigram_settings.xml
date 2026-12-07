@@ -8,7 +8,7 @@
     <string name="MainTabsLiquidGlass">Liquid Glass tab bar</string>
     <string name="HihigramForceLiquidGlass">Force Liquid Glass</string>
     <string name="HihigramForceChatBlur">Force chat blur</string>
-    <string name="HihigramBlurMessages">Blur message text</string>
-    <string name="HihigramBlurMessagesAbout">Blur message text and captions until you press the message. Text stays visible briefly after a tap.</string>
+    <string name="HihigramBlurMessages">Dim message bubbles</string>
+    <string name="HihigramBlurMessagesAbout">Dim the message bubble until you press it. It stays bright briefly after a tap.</string>
     <string name="HihigramBypassLiteMode">Ignore Lite Mode for Liquid Glass</string>
 </resources>

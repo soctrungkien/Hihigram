@@ -136,6 +136,7 @@ import androidx.viewpager.widget.PagerAdapter;
 import androidx.viewpager.widget.ViewPager;
 
 import com.exteragram.messenger.badges.ApiBadgeController;
+import com.exteragram.messenger.debug.DebugConfig;
 import com.exteragram.messenger.badges.BadgesController;
 import com.exteragram.messenger.api.dto.BadgeDTO;
 import com.exteragram.messenger.export.ui.ExportActivity;
@@ -3979,6 +3980,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             musicView = new ProfileMusicView(context, resourcesProvider);
             balanceView = new ProfileBalanceView(context, resourcesProvider);
             musicView.setTrailingView(balanceView);
+            musicView.setKeepColorsOnPhoto(DebugConfig.getProfileColorDesign());
             if (buttonsGlass != null) {
                 musicView.setGlassFactory(buttonsGlass.actionsFactory);
             }

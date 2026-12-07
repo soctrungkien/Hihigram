@@ -32,7 +32,6 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -40,7 +39,6 @@ import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
 import android.graphics.CornerPathEffect;
 import android.graphics.LinearGradient;
-import android.graphics.MaskFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PixelFormat;
@@ -1423,13 +1421,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     MessageObject.TextLayoutBlock pressedCopyCode;
     int pressedBlock = -1;
 
-    // Hihigram: locally blur message text until the message is pressed/tapped.
-    private static final long BLUR_REVEAL_MS = 1500L;
-    private static final int BLUR_REVEAL_CACHE_LIMIT = 64;
-    private static final SparseArray<Long> blurRevealTimes = new SparseArray<>();
-    private static BlurMaskFilter hihigramBlurFilter;
-    private boolean blurPressHeld;
-    private final Runnable blurRevealInvalidate = () -> invalidate();
+    // Hihigram: locally dim the message bubble until the message is pressed/tapped.
+    private static final long DIM_REVEAL_MS = 1500L;
+    private static final int DIM_REVEAL_CACHE_LIMIT = 64;
+    private static final SparseArray<Long> dimRevealTimes = new SparseArray<>();
+    private boolean dimPressHeld;
+    private final Runnable dimRevealInvalidate = () -> invalidate();
     public LinkSpanDrawable.LinkCollector links = new LinkSpanDrawable.LinkCollector(this);
     int pressedLinkType;
     private ArrayList<LinkPath> urlPathCache = new ArrayList<>();
@@ -4521,17 +4518,17 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (NaConfig.INSTANCE.getBlurMessages().Bool() && currentMessageObject != null) {
             final int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
-                blurPressHeld = true;
-                removeCallbacks(blurRevealInvalidate);
+                dimPressHeld = true;
+                removeCallbacks(dimRevealInvalidate);
             } else if (action == MotionEvent.ACTION_UP) {
-                blurPressHeld = false;
-                markHihigramBlurRevealed(currentMessageObject.getId());
-                removeCallbacks(blurRevealInvalidate);
-                postDelayed(blurRevealInvalidate, BLUR_REVEAL_MS);
+                dimPressHeld = false;
+                markHihigramDimRevealed(currentMessageObject.getId());
+                removeCallbacks(dimRevealInvalidate);
+                postDelayed(dimRevealInvalidate, DIM_REVEAL_MS);
                 invalidate();
             } else if (action == MotionEvent.ACTION_CANCEL) {
-                blurPressHeld = false;
-                removeCallbacks(blurRevealInvalidate);
+                dimPressHeld = false;
+                removeCallbacks(dimRevealInvalidate);
                 invalidate();
             }
         }
@@ -12225,7 +12222,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                  boolean topNear,
                                  boolean firstInChat,
                                  boolean lastInChatList) {
-        blurPressHeld = false;
+        dimPressHeld = false;
         ayuDeleted = messageObject.isAyuDeleted();
         if (attachedToWindow && !frozen) {
             setMessageContent(messageObject, groupedMessages, bottomNear, topNear, firstInChat, lastInChatList);
@@ -14386,35 +14383,28 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private static BlurMaskFilter getHihigramBlurFilter() {
-        if (hihigramBlurFilter == null) {
-            hihigramBlurFilter = new BlurMaskFilter(AndroidUtilities.dp(2), BlurMaskFilter.NORMAL);
-        }
-        return hihigramBlurFilter;
-    }
-
-    private static void markHihigramBlurRevealed(int messageId) {
+    private static void markHihigramDimRevealed(int messageId) {
         final long now = SystemClock.elapsedRealtime();
-        for (int i = blurRevealTimes.size() - 1; i >= 0; i--) {
-            if (now - blurRevealTimes.valueAt(i) >= BLUR_REVEAL_MS) {
-                blurRevealTimes.removeAt(i);
+        for (int i = dimRevealTimes.size() - 1; i >= 0; i--) {
+            if (now - dimRevealTimes.valueAt(i) >= DIM_REVEAL_MS) {
+                dimRevealTimes.removeAt(i);
             }
         }
-        blurRevealTimes.put(messageId, now);
-        while (blurRevealTimes.size() > BLUR_REVEAL_CACHE_LIMIT) {
-            blurRevealTimes.removeAt(0);
+        dimRevealTimes.put(messageId, now);
+        while (dimRevealTimes.size() > DIM_REVEAL_CACHE_LIMIT) {
+            dimRevealTimes.removeAt(0);
         }
     }
 
-    private boolean shouldBlurHihigramText() {
+    private boolean shouldDimHihigramBubble() {
         if (!NaConfig.INSTANCE.getBlurMessages().Bool() || currentMessageObject == null || currentMessageObject.isSponsored()) {
             return false;
         }
-        if (blurPressHeld || isPressed || isPressed() || isHighlighted || isHighlightedAnimated) {
+        if (dimPressHeld || isPressed || isPressed() || isHighlighted || isHighlightedAnimated) {
             return false;
         }
-        final Long revealedAt = blurRevealTimes.get(currentMessageObject.getId());
-        return revealedAt == null || SystemClock.elapsedRealtime() - revealedAt >= BLUR_REVEAL_MS;
+        final Long revealedAt = dimRevealTimes.get(currentMessageObject.getId());
+        return revealedAt == null || SystemClock.elapsedRealtime() - revealedAt >= DIM_REVEAL_MS;
     }
 
     public void drawMessageText(Canvas canvas) {
@@ -14506,28 +14496,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawMessageText(float textX, float textY, Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, float rtlOffset, boolean origin, float alpha, boolean drawAllBlocks, boolean drawOnlyText, boolean caption, boolean explanation) {
-        // Hihigram: keep the blur scoped to this text draw; date/time and other cells use different paints.
-        final boolean hihigramBlur = shouldBlurHihigramText();
-        final MaskFilter oldMsgMaskFilter;
-        final MaskFilter oldGameMaskFilter;
-        if (hihigramBlur) {
-            oldMsgMaskFilter = Theme.chat_msgTextPaint.getMaskFilter();
-            oldGameMaskFilter = Theme.chat_msgGameTextPaint.getMaskFilter();
-            final BlurMaskFilter filter = getHihigramBlurFilter();
-            Theme.chat_msgTextPaint.setMaskFilter(filter);
-            Theme.chat_msgGameTextPaint.setMaskFilter(filter);
-        } else {
-            oldMsgMaskFilter = null;
-            oldGameMaskFilter = null;
-        }
-        try {
-            drawMessageTextInternal(textX, textY, canvas, textLayoutBlocks, rtlOffset, origin, alpha, drawAllBlocks, drawOnlyText, caption, explanation);
-        } finally {
-            if (hihigramBlur) {
-                Theme.chat_msgTextPaint.setMaskFilter(oldMsgMaskFilter);
-                Theme.chat_msgGameTextPaint.setMaskFilter(oldGameMaskFilter);
-            }
-        }
+        drawMessageTextInternal(textX, textY, canvas, textLayoutBlocks, rtlOffset, origin, alpha, drawAllBlocks, drawOnlyText, caption, explanation);
     }
 
     private void drawMessageTextInternal(float textX, float textY, Canvas canvas, ArrayList<MessageObject.TextLayoutBlock> textLayoutBlocks, float rtlOffset, boolean origin, float alpha, boolean drawAllBlocks, boolean drawOnlyText, boolean caption, boolean explanation) {
@@ -18612,7 +18581,18 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @SuppressLint("WrongCall")
     @Override
     protected void onDraw(Canvas canvas) {
+        if (!shouldDimHihigramBubble()) {
+            drawInternal(canvas);
+            return;
+        }
+        Rect bounds = currentBackgroundDrawable != null ? currentBackgroundDrawable.getBounds() : null;
+        final int left = bounds != null && !bounds.isEmpty() ? bounds.left : 0;
+        final int top = bounds != null && !bounds.isEmpty() ? bounds.top : 0;
+        final int right = bounds != null && !bounds.isEmpty() ? bounds.right : getWidth();
+        final int bottom = bounds != null && !bounds.isEmpty() ? bounds.bottom : getHeight();
+        final int save = canvas.saveLayerAlpha(left, top, right, bottom, (int) (255 * 0.45f));
         drawInternal(canvas);
+        canvas.restoreToCount(save);
     }
     @SuppressLint("WrongCall")
     public void drawInternal(Canvas canvas) {

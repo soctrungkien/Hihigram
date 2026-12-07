@@ -67,6 +67,8 @@ import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import tw.nekomimi.nekogram.helpers.SettingsBackupHelper;
 import tw.nekomimi.nekogram.helpers.SettingsHelper;
 import tw.nekomimi.nekogram.helpers.SettingsSearchResult;
+import tw.nekomimi.nekogram.ui.cells.HeaderCell;
+import tw.nekomimi.nekogram.ui.cells.HihigramSettingsHeaderCell;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 
 public class NekoSettingsActivity extends BaseNekoSettingsActivity {
@@ -77,10 +79,12 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
     private static final int MENU_EXPORT = 4;
     private static final int MENU_RESET = 5;
     private static final int MENU_RESTART = 6;
+    private static final int TYPE_BRAND_HEADER = 100;
 
     private ActionBarMenuItem overflowItem;
 
     private int brandHeaderRow;
+    private int categoriesHeaderRow;
     private int generalRow;
     private int appearanceRow;
     private int ayuMomentsRow;
@@ -100,6 +104,7 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
         super.updateRows();
 
         brandHeaderRow = addRow();
+        categoriesHeaderRow = addRow();
         generalRow = addRow();
         appearanceRow = addRow();
         ayuMomentsRow = addRow();
@@ -421,6 +426,17 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
             super(context);
         }
 
+        @NonNull
+        @Override
+        public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == TYPE_BRAND_HEADER) {
+                View view = new HihigramSettingsHeaderCell(mContext, resourcesProvider);
+                view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+                return new RecyclerListView.Holder(view);
+            }
+            return super.onCreateViewHolder(parent, viewType);
+        }
+
         @Override
         public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position, boolean partial) {
             int viewType = holder.getItemViewType();
@@ -429,20 +445,18 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
                     holder.itemView.setBackground(Theme.getThemedDrawable(mContext, R.drawable.greydivider, Theme.key_windowBackgroundGrayShadow));
                     break;
                 }
+                case TYPE_BRAND_HEADER: {
+                    ((HihigramSettingsHeaderCell) holder.itemView).updateColors();
+                    break;
+                }
+                case TYPE_HEADER: {
+                    HeaderCell headerCell = (HeaderCell) holder.itemView;
+                    headerCell.setText(getString(R.string.Categories));
+                    headerCell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                    break;
+                }
                 case TYPE_TEXT: {
                     TextCell textCell = (TextCell) holder.itemView;
-                    boolean brandHeader = position == brandHeaderRow;
-                    textCell.getImageView().setAdjustViewBounds(brandHeader);
-                    textCell.getImageView().setScaleType(brandHeader ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER);
-                    if (brandHeader) {
-                        textCell.setTextAndIcon("Hihigram", R.drawable.ic_launcher_hihigram_foreground, true);
-                        textCell.getImageView().setColorFilter(null);
-                        textCell.getImageView().setPadding(0, 0, 0, 0);
-                        textCell.imageLeft = 12;
-                        textCell.offsetFromImage = 70;
-                    } else {
-                        textCell.getImageView().setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteGrayIcon), PorterDuff.Mode.SRC_IN));
-                    }
                     if (position == chatRow) {
                         textCell.setTextAndIcon(getString(R.string.Chat), R.drawable.msg_discussion, true);
                     } else if (position == generalRow) {
@@ -472,9 +486,13 @@ public class NekoSettingsActivity extends BaseNekoSettingsActivity {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == categoriesEndRow || position == cloudSyncEndRow) {
+            if (position == brandHeaderRow) {
+                return TYPE_BRAND_HEADER;
+            } else if (position == categoriesHeaderRow) {
+                return TYPE_HEADER;
+            } else if (position == categoriesEndRow || position == cloudSyncEndRow) {
                 return TYPE_SHADOW;
-            } else if (position == brandHeaderRow || position == chatRow || position == generalRow || position == appearanceRow || position == ayuMomentsRow || position == pluginsRow || position == passcodeRow || position == experimentRow || position == cloudSyncRow || position == translatorRow || position == aboutRow) {
+            } else if (position == chatRow || position == generalRow || position == appearanceRow || position == ayuMomentsRow || position == pluginsRow || position == passcodeRow || position == experimentRow || position == cloudSyncRow || position == translatorRow || position == aboutRow) {
                 return TYPE_TEXT;
             }
             return TYPE_SHADOW;

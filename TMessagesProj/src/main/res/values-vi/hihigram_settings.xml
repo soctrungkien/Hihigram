@@ -7,8 +7,9 @@
     <string name="HihigramExtrasSecurityAbout">Xem bảo vệ cục bộ và mở cài đặt mã khóa, xác minh hai bước cùng phiên đăng nhập của Telegram.</string>
     <string name="MainTabsLiquidGlass">Thanh tab Liquid Glass</string>
     <string name="HihigramForceLiquidGlass">Bắt buộc Liquid Glass</string>
-    <string name="HihigramForceChatBlur">Bắt buộc làm mờ trò chuyện</string>
-    <string name="HihigramBlurMessages">Làm tối bong bóng tin nhắn</string>
-    <string name="HihigramBlurMessagesAbout">Làm tối tất cả bong bóng tin nhắn. Tắt tuỳ chọn này để khôi phục độ sáng; chạm vào tin nhắn không làm hết mờ.</string>
+    <string name="HihigramBlurMessages">Bong bóng tin nhắn trong suốt</string>
+    <string name="HihigramBlurMessagesAbout">Chỉnh độ trong suốt của bong bóng tin nhắn bên dưới. 0% là hoàn toàn đặc, 100% là hoàn toàn trong suốt; chạm hoặc nhấn giữ không đổi độ trong suốt.</string>
+    <string name="HihigramMessageTransparency">Độ trong suốt tin nhắn</string>
     <string name="HihigramBypassLiteMode">Bỏ qua chế độ Lite cho Liquid Glass</string>
+    <string name="HihigramSettingsDescription">Ứng dụng Telegram với nhiều tuỳ chỉnh và tiện ích hằng ngày.</string>
 </resources>

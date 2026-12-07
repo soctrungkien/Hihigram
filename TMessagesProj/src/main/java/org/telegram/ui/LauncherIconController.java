@@ -9,19 +9,34 @@ import org.telegram.messenger.R;
 
 public class LauncherIconController {
     public static void tryFixLauncherIconIfNeeded() {
+        Context ctx = ApplicationLoader.applicationContext;
+        PackageManager pm = ctx.getPackageManager();
+        LauncherIcon selectedIcon = null;
+        int enabledIcons = 0;
         for (LauncherIcon icon : LauncherIcon.values()) {
-            if (isEnabled(icon)) {
-                return;
+            int state = pm.getComponentEnabledSetting(icon.getComponentName(ctx));
+            if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                // Preserve an explicitly chosen icon when a new default alias is added on upgrade.
+                selectedIcon = icon;
+            }
+            if (isEnabled(icon, state)) {
+                enabledIcons++;
             }
         }
 
-        setIcon(LauncherIcon.DARKBLUE);
+        if (enabledIcons != 1) {
+            setIcon(selectedIcon != null ? selectedIcon : LauncherIcon.HIHIGRAM);
+        }
     }
 
     public static boolean isEnabled(LauncherIcon icon) {
         Context ctx = ApplicationLoader.applicationContext;
-        int i = ctx.getPackageManager().getComponentEnabledSetting(icon.getComponentName(ctx));
-        return i == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || i == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.DARKBLUE;
+        int state = ctx.getPackageManager().getComponentEnabledSetting(icon.getComponentName(ctx));
+        return isEnabled(icon, state);
+    }
+
+    private static boolean isEnabled(LauncherIcon icon, int state) {
+        return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && icon == LauncherIcon.HIHIGRAM;
     }
 
     public static void setIcon(LauncherIcon icon) {
@@ -34,6 +49,7 @@ public class LauncherIconController {
     }
 
     public enum LauncherIcon {
+        HIHIGRAM("HihigramIcon", R.drawable.ic_launcher_hihigram_background, R.drawable.ic_launcher_hihigram_foreground, R.string.AppIconHihigram),
         DEFAULT("DefaultIcon", R.mipmap.ic_launcher_nagram, R.mipmap.icon_background_nagram, R.string.AppIconNagram),
         GOOGLE("GoogleIcon", R.mipmap.icon_background_google, R.mipmap.icon_foreground_google, R.string.AppIconGoogle),
         COLORFUL("ColorfulIcon", R.mipmap.icon_background_colorful, R.mipmap.icon_foreground_colorful, R.string.AppIconColorful),

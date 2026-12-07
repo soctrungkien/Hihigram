@@ -5970,7 +5970,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-
         if (observersGroup != null) {
             observersGroup.removeAllObservers();
             observersGroup = null;
@@ -13217,6 +13216,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawContent(Canvas canvas, boolean preview) {
+        int save = saveMessageTransparencyLayer(canvas);
+        try {
+            drawContentInternal(canvas, preview);
+        } finally {
+            restoreMessageTransparencyLayer(canvas, save);
+        }
+    }
+
+    private void drawContentInternal(Canvas canvas, boolean preview) {
         if (preview != (currentMessageObject != null && currentMessageObject.preview)) {
             return;
         }
@@ -14358,11 +14366,39 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private boolean shouldDimHihigramBubble() {
-        return NaConfig.INSTANCE.getBlurMessages().Bool() && currentMessageObject != null && !currentMessageObject.isSponsored();
+    private boolean drawingMessageTransparency;
+
+    private int saveMessageTransparencyLayer(Canvas canvas) {
+        if (drawingMessageTransparency || !NaConfig.INSTANCE.getBlurMessages().Bool()
+                || currentMessageObject == null || currentMessageObject.isSponsored()) {
+            return -1;
+        }
+        int transparency = Math.max(0, Math.min(100, NaConfig.INSTANCE.getMessageTransparency().Int()));
+        if (transparency == 0) {
+            return -1;
+        }
+        int save = canvas.saveLayerAlpha(null, Math.round(255 * (1f - transparency / 100f)), Canvas.ALL_SAVE_FLAG);
+        drawingMessageTransparency = true;
+        return save;
+    }
+
+    private void restoreMessageTransparencyLayer(Canvas canvas, int save) {
+        if (save >= 0) {
+            canvas.restoreToCount(save);
+            drawingMessageTransparency = false;
+        }
     }
 
     public void drawMessageText(Canvas canvas) {
+        int save = saveMessageTransparencyLayer(canvas);
+        try {
+            drawMessageTextContent(canvas);
+        } finally {
+            restoreMessageTransparencyLayer(canvas, save);
+        }
+    }
+
+    private void drawMessageTextContent(Canvas canvas) {
         if (currentMessageObject == null || currentMessageObject.isSponsored()) {
             return;
         }
@@ -18536,21 +18572,21 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @SuppressLint("WrongCall")
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!shouldDimHihigramBubble()) {
-            drawInternal(canvas);
-            return;
-        }
-        Rect bounds = currentBackgroundDrawable != null ? currentBackgroundDrawable.getBounds() : null;
-        final int left = bounds != null && !bounds.isEmpty() ? bounds.left : 0;
-        final int top = bounds != null && !bounds.isEmpty() ? bounds.top : 0;
-        final int right = bounds != null && !bounds.isEmpty() ? bounds.right : getWidth();
-        final int bottom = bounds != null && !bounds.isEmpty() ? bounds.bottom : getHeight();
-        final int save = canvas.saveLayerAlpha(left, top, right, bottom, (int) (255 * 0.45f));
         drawInternal(canvas);
-        canvas.restoreToCount(save);
     }
+
     @SuppressLint("WrongCall")
     public void drawInternal(Canvas canvas) {
+        int save = saveMessageTransparencyLayer(canvas);
+        try {
+            drawInternalContent(canvas);
+        } finally {
+            restoreMessageTransparencyLayer(canvas, save);
+        }
+    }
+
+    @SuppressLint("WrongCall")
+    private void drawInternalContent(Canvas canvas) {
         if (currentMessageObject == null) {
             return;
         }
@@ -19536,6 +19572,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawOutboundsContent(Canvas canvas) {
+        int save = saveMessageTransparencyLayer(canvas);
+        try {
+            drawOutboundsContentInternal(canvas);
+        } finally {
+            restoreMessageTransparencyLayer(canvas, save);
+        }
+    }
+
+    private void drawOutboundsContentInternal(Canvas canvas) {
         if (channelRecommendationsCell != null && currentMessageObject != null && currentMessageObject.type == MessageObject.TYPE_JOINED_CHANNEL) {
             channelRecommendationsCell.draw(canvas);
             return;
@@ -21775,6 +21820,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     public void drawCaptionLayout(Canvas canvas, boolean selectionOnly, float alpha) {
+        int save = saveMessageTransparencyLayer(canvas);
+        try {
+            drawCaptionLayoutContent(canvas, selectionOnly, alpha);
+        } finally {
+            restoreMessageTransparencyLayer(canvas, save);
+        }
+    }
+
+    private void drawCaptionLayoutContent(Canvas canvas, boolean selectionOnly, float alpha) {
         if (animatedEmojiStack != null && !(canvas instanceof SizeNotifierFrameLayout.SimplerCanvas) && (captionLayout != null || transitionParams.animateOutCaptionLayout != null)) {
             animatedEmojiStack.clearPositions();
         }

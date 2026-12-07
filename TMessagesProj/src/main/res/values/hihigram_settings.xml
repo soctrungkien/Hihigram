@@ -7,8 +7,9 @@
     <string name="HihigramExtrasSecurityAbout">Review local protection and open Telegram’s passcode, two-step verification and active-session controls.</string>
     <string name="MainTabsLiquidGlass">Liquid Glass tab bar</string>
     <string name="HihigramForceLiquidGlass">Force Liquid Glass</string>
-    <string name="HihigramForceChatBlur">Force chat blur</string>
-    <string name="HihigramBlurMessages">Dim message bubbles</string>
-    <string name="HihigramBlurMessagesAbout">Dim all message bubbles. Turning the setting off restores normal brightness; tapping a message does not remove the dim.</string>
+    <string name="HihigramBlurMessages">Transparent message bubbles</string>
+    <string name="HihigramBlurMessagesAbout">Adjust message bubble transparency below. 0% is fully opaque and 100% is fully transparent; tapping or holding does not change the transparency.</string>
+    <string name="HihigramMessageTransparency">Message transparency</string>
     <string name="HihigramBypassLiteMode">Ignore Lite Mode for Liquid Glass</string>
+    <string name="HihigramSettingsDescription">A Telegram client with extra customization and everyday tools.</string>
 </resources>

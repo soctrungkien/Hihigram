@@ -271,6 +271,47 @@ public class SettingsHelper {
                 uri = uri.buildUpon().clearQuery().appendQueryParameter("r", replacement).build();
             }
         }
+        // Keep shared links working after moving Hihigram tools out of Experimental.
+        if (fragment instanceof NekoExperimentalSettingsActivity && legacyRow != null) {
+            switch (legacyRow) {
+                case "HihigramAutoRead":
+                case "HihigramAutoReadRulesHeader":
+                case "HihigramConfirmSend":
+                case "HihigramConfirmBotCommand":
+                case "HihigramHideReactionList":
+                case "HihigramCollapseKeyboardAfterSend":
+                case "HihigramCollapseMessageMenu":
+                case "HihigramBlurMessages":
+                case "HihigramMessageTransparency":
+                    fragment = nekox_fragment = new NekoChatSettingsActivity();
+                    break;
+                case "HihigramHideProxyIcon":
+                case "HihigramDisablePullDownSearch":
+                case "HihigramShowOnlineBadge":
+                case "ExteraForceSnow":
+                case "HihigramForceLiquidGlass":
+                case "HihigramBypassLiteMode":
+                    fragment = nekox_fragment = new NekoAppearanceSettingsActivity();
+                    break;
+                case "HihigramSkipLinksWhenTranslating":
+                    fragment = nekox_fragment = new NekoTranslatorSettingsActivity();
+                    break;
+                case "HihigramKeywordReminders":
+                case "HihigramNotificationRules":
+                case "HihigramDownloadSpeedHud":
+                case "HihigramTransferHudOpacity":
+                case "HihigramTransferHudBlur":
+                case "HihigramTransferHudBorder":
+                case "HihigramPerformanceMonitor":
+                case "HihigramLargeFileGuard":
+                case "HihigramLargeFileGuardThresholdMb":
+                case "HihigramPinnedSearchChannels":
+                case "HihigramSecurityCheck":
+                case "HihigramScamWarning":
+                    fragment = nekox_fragment = new NekoGeneralSettingsActivity();
+                    break;
+            }
+        }
         fragment.setCurrentAccount(account);
         callback.presentFragment(fragment);
         var row = uri.getQueryParameter("r");

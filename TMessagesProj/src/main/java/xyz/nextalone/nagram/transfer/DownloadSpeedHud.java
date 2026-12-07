@@ -160,7 +160,8 @@ public final class DownloadSpeedHud extends FrameLayout implements
             AndroidUtilities.runOnUIThread(refresh);
         }
         if (key == null || key.equals(NaConfig.INSTANCE.getTransferHudOpacity().getKey())
-                || key.equals(NaConfig.INSTANCE.getTransferHudBlur().getKey())) {
+                || key.equals(NaConfig.INSTANCE.getTransferHudBlur().getKey())
+                || key.equals(NaConfig.INSTANCE.getTransferHudBorder().getKey())) {
             // Appearance is independent of observer state, so rebuild it even while the HUD is hidden.
             AndroidUtilities.cancelRunOnUIThread(appearance);
             AndroidUtilities.runOnUIThread(appearance);
@@ -326,8 +327,11 @@ public final class DownloadSpeedHud extends FrameLayout implements
         } else {
             fill.setColor(ColorUtils.setAlphaComponent(base, alpha));
         }
-        fill.setStroke(AndroidUtilities.dp(1), Theme.getColor(Theme.key_divider));
-        if (!frosted) {
+        boolean showBorder = NaConfig.INSTANCE.getTransferHudBorder().Bool();
+        if (showBorder) {
+            fill.setStroke(AndroidUtilities.dp(1), Theme.getColor(Theme.key_divider));
+        }
+        if (!frosted || !showBorder) {
             return fill;
         }
 

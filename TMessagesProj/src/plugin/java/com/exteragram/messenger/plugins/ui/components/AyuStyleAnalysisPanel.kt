@@ -7,9 +7,6 @@ package com.exteragram.messenger.plugins.ui.components
 import android.animation.Animator
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -24,7 +21,7 @@ import kotlin.math.abs
  * Port of the behavior used by AyuGramMenuPopupWrapper: a [mainPage] and a [detailPage]
  * inside a single container. The detail page starts GONE; opening animates a 0→1
  * progress with [CubicBezierInterpolator.EASE_OUT_QUINT], cross-fades the two pages,
- * dims the main page, slides the detail in from the right and interpolates the
+ * slides the detail in from the right without tinting it and interpolates the
  * container height. A right-to-left drag closes the detail again.
  */
 class AyuStyleAnalysisPanel(context: Context) : FrameLayout(context) {
@@ -43,7 +40,6 @@ class AyuStyleAnalysisPanel(context: Context) : FrameLayout(context) {
     private var detailHeight = 0
 
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-    private val dimPaint = Paint()
     private var downX = 0f
     private var downY = 0f
     private var dragging = false
@@ -113,7 +109,7 @@ class AyuStyleAnalysisPanel(context: Context) : FrameLayout(context) {
     private fun applyProgress(value: Float) {
         progress = value.coerceIn(0f, 1f)
         val p = progress
-        // Cross-fade the two pages, dim/shrink the main one and slide the detail in.
+        // Cross-fade the two pages, shrink the main one and slide the detail in.
         mainPage.alpha = 1f - p
         detailPage.alpha = p
         mainPage.translationX = -width * 0.08f * p
@@ -139,16 +135,6 @@ class AyuStyleAnalysisPanel(context: Context) : FrameLayout(context) {
                 layoutParams = lp
             }
         }
-    }
-
-    override fun drawChild(canvas: Canvas, child: View, drawingTime: Long): Boolean {
-        val result = super.drawChild(canvas, child, drawingTime)
-        if (child === mainPage && progress > 0f) {
-            dimPaint.color = Color.BLACK
-            dimPaint.alpha = (progress * 48).toInt()
-            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
-        }
-        return result
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {

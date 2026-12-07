@@ -161,6 +161,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell showMessageIDRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowMessageID()));
     private final AbstractConfigCell dateOfForwardMsgRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDateOfForwardedMsg()));
     private final AbstractConfigCell showForwardCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowForwardCount()));
+    private final AbstractConfigCell blurMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBlurMessages(), getString(R.string.HihigramBlurMessagesAbout)));
+    private final AbstractConfigCell messageTransparencyRow = cellGroup.appendCell(new ConfigCellCustom("HihigramMessageTransparency", ConfigCellCustom.CUSTOM_ITEM_MessageTransparency, false));
     private final AbstractConfigCell dividerMessages = cellGroup.appendCell(new ConfigCellDivider());
 
     // Chats
@@ -288,6 +290,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getChatMenuItemClearDeleted(), getString(R.string.ClearDeleted), R.drawable.msg_clear));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getChatMenuItemDeleteOwnMessages(), getString(R.string.DeleteAllFromSelf), R.drawable.msg_delete));
             }}));
+    private final AbstractConfigCell collapseMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseMessageMenu(), getString(R.string.HihigramCompactMessageMenuAbout)));
+    private final AbstractConfigCell hideReactionListRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactionList(), getString(R.string.HihigramHideReactionListAbout)));
     private final AbstractConfigCell messageMenuRow = cellGroup.appendCell(createConfigMenuCell("MessageMenu", R.string.MessageMenu, R.drawable.msg_list, new ArrayList<>() {{
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowReactions(), R.drawable.msg_reactions2));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowReplyInPrivate(), R.drawable.menu_reply));
@@ -513,6 +517,9 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell showQuickReplyInBotCommandsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowQuickReplyInBotCommands()));
     private final AbstractConfigCell hideBotButtonInInputFieldRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideBotButtonInInputField()));
     private final AbstractConfigCell hideReactionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactions()));
+    private final AbstractConfigCell autoReadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoRead(), getString(R.string.HihigramAutoReadDefaultAbout)));
+    private final AbstractConfigCell autoReadRulesRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramAutoReadRulesHeader", getString(R.string.HihigramAutoReadRulesHeader), getString(R.string.HihigramAutoReadRulesAbout), R.drawable.msg_settings, true, () -> presentFragment(new HihigramAutoReadActivity(currentAccount))));
+    private final AbstractConfigCell collapseKeyboardAfterSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseKeyboardAfterSend()));
     private final AbstractConfigCell dividerInteractions = cellGroup.appendCell(new ConfigCellDivider());
 
     // Channels
@@ -530,6 +537,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell disableClickCommandToSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableClickCommandToSend()));
     private final AbstractConfigCell confirmAVRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.confirmAVMessage));
     private final AbstractConfigCell confirmAllLinksRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmAllLinks(), getString(R.string.ConfirmAllLinksDescription)));
+    private final AbstractConfigCell confirmSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmSend()));
+    private final AbstractConfigCell confirmBotCommandRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getConfirmBotCommand()));
     private final AbstractConfigCell dividerConfirmation = cellGroup.appendCell(new ConfigCellDivider());
 
     // Search tag
@@ -708,7 +717,13 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
         // Cells: Set OnSettingChanged Callbacks
         cellGroup.callBackSettingsChanged = (key, newValue) -> {
-            if (key.equals(NekoConfig.disableProximityEvents.getKey())) {
+            if (key.equals(NaConfig.INSTANCE.getBlurMessages().getKey())) {
+                listAdapter.notifyItemChanged(cellGroup.rows.indexOf(messageTransparencyRow));
+                if (messageSettingsPreviewCell != null) {
+                    messageSettingsPreviewCell.refresh();
+                }
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+            } else if (key.equals(NekoConfig.disableProximityEvents.getKey())) {
                 MediaController.getInstance().recreateProximityWakeLock();
             } else if (key.equals(NekoConfig.showSeconds.getKey())
                     || key.equals(NaConfig.INSTANCE.getWidePostsInFeed().getKey())
@@ -1004,6 +1019,93 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         super.onFragmentDestroy();
     }
 
+    private class MessageTransparencyCell extends LinearLayout {
+        private final TextView valueView;
+        private final SeekBarView transparencyBar;
+        private boolean changed;
+
+        MessageTransparencyCell(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(12), AndroidUtilities.dp(21), AndroidUtilities.dp(8));
+            valueView = new TextView(context);
+            valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            valueView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            addView(valueView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            transparencyBar = new SeekBarView(context, true, getResourceProvider());
+            transparencyBar.setReportChanges(true);
+            transparencyBar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
+                @Override
+                public void onSeekBarDrag(boolean stop, float progress) {
+                    if (!NaConfig.INSTANCE.getBlurMessages().Bool()) {
+                        bind();
+                        return;
+                    }
+                    int transparency = Math.max(0, Math.min(100, Math.round(progress * 100)));
+                    if (NaConfig.INSTANCE.getMessageTransparency().Int() != transparency) {
+                        NaConfig.INSTANCE.getMessageTransparency().changed(transparency);
+                        changed = true;
+                        if (messageSettingsPreviewCell != null) {
+                            messageSettingsPreviewCell.refresh();
+                        }
+                    }
+                    updateLabel(transparency);
+                    if (stop) {
+                        saveTransparency();
+                    }
+                }
+
+                @Override
+                public void onSeekBarPressed(boolean pressed) {
+                    if (!pressed) {
+                        saveTransparency();
+                    }
+                }
+
+                @Override
+                public CharSequence getContentDescription() {
+                    return valueView.getText();
+                }
+
+                @Override
+                public int getStepsCount() {
+                    return 100;
+                }
+            });
+            addView(transparencyBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38));
+            bind();
+        }
+
+        private void saveTransparency() {
+            if (changed) {
+                changed = false;
+                NaConfig.INSTANCE.getMessageTransparency().saveConfig();
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+            }
+        }
+
+        @Override
+        protected void onDetachedFromWindow() {
+            saveTransparency();
+            super.onDetachedFromWindow();
+        }
+
+        private void updateLabel(int transparency) {
+            String text = getString(R.string.HihigramMessageTransparency) + ": " + transparency + "%";
+            valueView.setText(text);
+            transparencyBar.setContentDescription(text);
+        }
+
+        void bind() {
+            int transparency = Math.max(0, Math.min(100, NaConfig.INSTANCE.getMessageTransparency().Int()));
+            transparencyBar.setProgress(transparency / 100f);
+            boolean enabled = NaConfig.INSTANCE.getBlurMessages().Bool();
+            transparencyBar.setEnabled(enabled);
+            setAlpha(enabled ? 1f : 0.5f);
+            updateLabel(transparency);
+        }
+    }
+
     private class StickerSizeCell extends FrameLayout {
 
         private final StickerSizePreviewMessagesCell messagesCell;
@@ -1166,6 +1268,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 } else if (position == cellGroup.rows.indexOf(transcribeProviderOpenAiRow)) {
                     textCell.setTextAndValue(getString(R.string.TranscribeProviderOpenAI), "", true);
                 }
+            } else if (holder.itemView instanceof MessageTransparencyCell strengthCell) {
+                strengthCell.bind();
             } else if (holder.itemView instanceof TextInfoPrivacyCell textInfoPrivacyCell) {
                 if (position == cellGroup.rows.indexOf(staticZoomInfoRow)) {
                     textInfoPrivacyCell.setText(getString(R.string.StaticZoomInfo));
@@ -1179,6 +1283,9 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         protected View onCreateCustomViewHolder(@NonNull ViewGroup parent, int viewType) {
             View view = null;
             switch (viewType) {
+                case ConfigCellCustom.CUSTOM_ITEM_MessageTransparency:
+                    view = new MessageTransparencyCell(mContext);
+                    break;
                 case ConfigCellCustom.CUSTOM_ITEM_StickerSize:
                     view = stickerSizeCell = new StickerSizeCell(mContext);
                     break;

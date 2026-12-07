@@ -128,9 +128,12 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell sortByUnreadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSortByUnread()));
     private final AbstractConfigCell disableDialogsFloatingButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableDialogsFloatingButton()));
     private final AbstractConfigCell hideHomeSearchFieldRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideHomeSearchField()));
+    private final AbstractConfigCell disablePullDownSearchRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisablePullDownSearch(), getString(R.string.HihigramDisablePullDownSearchAbout)));
+    private final AbstractConfigCell hideProxyIconRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideProxyIcon()));
     private final AbstractConfigCell disableBotOpenButtonRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableBotOpenButton()));
     private final AbstractConfigCell mediaPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.mediaPreview));
     private final AbstractConfigCell userAvatarsInMessagePreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUserAvatarsInMessagePreview()));
+    private final AbstractConfigCell showOnlineBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowOnlineBadge(), getString(R.string.HihigramOnlineBadgeAbout)));
     private final AbstractConfigCell dividerDialogs = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell headerFolder = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Folder)));
     private final AbstractConfigCell filterTabsPreviewRow = cellGroup.appendCell(new ConfigCellCustom("FilterTabsPreview", ConfigCellCustom.CUSTOM_ITEM_FilterTabsPreview, false));
@@ -168,6 +171,9 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell headerBlur = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.LiteOptionsBlur2)));
     private final AbstractConfigCell strokeOnViewsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getStrokeOnViews()));
     private final AbstractConfigCell disableAvatarBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableAvatarBlur()));
+    private final AbstractConfigCell forceLiquidGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceLiquidGlass()));
+    private final AbstractConfigCell bypassLiteModeForGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassLiteModeForGlass()));
+    private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.ForceSnow));
     private final AbstractConfigCell dividerBlur = cellGroup.appendCell(new ConfigCellDivider());
 
     @Override
@@ -213,9 +219,12 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
                 sortByUnreadRow,
                 disableDialogsFloatingButtonRow,
                 hideHomeSearchFieldRow,
+                disablePullDownSearchRow,
+                hideProxyIconRow,
                 disableBotOpenButtonRow,
                 mediaPreviewRow,
                 userAvatarsInMessagePreviewRow,
+                showOnlineBadgeRow,
                 dividerDialogs
         );
         cellGroup.rows.removeAll(dialogsBlock);
@@ -303,8 +312,15 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
             } else if (key.equals(NaConfig.INSTANCE.getUserAvatarsInMessagePreview().getKey())) {
                 getNotificationCenter().postNotificationName(NotificationCenter.dialogsNeedReload, true);
-            } else if (key.equals(NaConfig.INSTANCE.getHideHomeSearchField().getKey())) {
+            } else if (key.equals(NaConfig.INSTANCE.getHideHomeSearchField().getKey())
+                    || key.equals(NaConfig.INSTANCE.getDisablePullDownSearch().getKey())) {
                 getNotificationCenter().postNotificationName(NotificationCenter.updateSearchSettings);
+            } else if (key.equals(NaConfig.INSTANCE.getShowOnlineBadge().getKey())) {
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, org.telegram.messenger.MessagesController.UPDATE_MASK_STATUS);
+            } else if (key.equals(NaConfig.INSTANCE.getForceLiquidGlass().getKey())
+                    || key.equals(NaConfig.INSTANCE.getBypassLiteModeForGlass().getKey())
+                    || key.equals(NaConfig.INSTANCE.getHideProxyIcon().getKey())) {
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, org.telegram.messenger.MessagesController.UPDATE_MASK_ALL);
             } else if (key.equals(NaConfig.INSTANCE.getCustomTitleUserName().getKey())) {
                 checkCustomTitleRows();
                 if (chatListPreviewCell != null) {
@@ -319,6 +335,15 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
         };
 
         return superView;
+    }
+
+    @Override
+    protected void onCustomCellClick(View view, int position, float x, float y) {
+        if (cellGroup.rows.get(position) == forceSnowRow) {
+            com.exteragram.messenger.ExteraConfig.setForceSnow(!com.exteragram.messenger.ExteraConfig.getForceSnow());
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.invalidateMotionBackground);
+            listAdapter.notifyItemChanged(position);
+        }
     }
 
     @Override
@@ -449,6 +474,8 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             if (row == avatarCornersInfoRow) {
                 TextInfoPrivacyCell textInfoPrivacyCell = (TextInfoPrivacyCell) holder.itemView;
                 textInfoPrivacyCell.setText(getString(R.string.SingleCornerRadiusInfo));
+            } else if (row == forceSnowRow && holder.itemView instanceof org.telegram.ui.Cells.TextCheckCell checkCell) {
+                checkCell.setTextAndValueAndCheck(getString(R.string.ForceSnow), getString(R.string.ForceSnowInfo), com.exteragram.messenger.ExteraConfig.getForceSnow(), true, cellGroup.needSetDivider(forceSnowRow));
             }
         }
 

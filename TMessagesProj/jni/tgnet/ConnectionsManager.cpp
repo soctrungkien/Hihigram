@@ -2333,10 +2333,13 @@ void ConnectionsManager::onDatacenterHandshakeComplete(Datacenter *datacenter, H
         clearRequestsForDatacenter(datacenter, type);
     }
     processRequestQueue(AllConnectionTypes, datacenterId);
-    if (type == HandshakeTypeTemp && !proxyCheckQueue.empty()) {
-        ProxyCheckInfo *proxyCheckInfo = proxyCheckQueue[0].release();
-        proxyCheckQueue.erase(proxyCheckQueue.begin());
-        scheduleCheckProxyInternal(proxyCheckInfo);
+    if ((type == HandshakeTypeTemp || (!PFS_ENABLED && type == HandshakeTypePerm)) && !proxyCheckQueue.empty()) {
+        // Checks may now wait on different DCs; retry the whole pending batch, not an unrelated head.
+        std::vector<std::unique_ptr<ProxyCheckInfo>> pendingChecks;
+        pendingChecks.swap(proxyCheckQueue);
+        for (auto &check : pendingChecks) {
+            scheduleCheckProxyInternal(check.release());
+        }
     }
 }
 
@@ -3997,21 +4000,27 @@ void ConnectionsManager::checkProxyInternal(ProxyCheckInfo *proxyCheckInfo) {
         proxyCheckQueue.push_back(std::unique_ptr<ProxyCheckInfo>(proxyCheckInfo));
     } else {
         auto connectionType = (ConnectionType) (ConnectionTypeProxy | (freeConnectionNum << 16));
-        Datacenter *datacenter = getDatacenterWithId(DEFAULT_DATACENTER_ID);
+        const bool datacenterCheck = proxyCheckInfo->address == "ping.neko";
+        Datacenter *datacenter = getDatacenterWithId(datacenterCheck ? proxyCheckInfo->port : DEFAULT_DATACENTER_ID);
+        if (datacenter == nullptr) {
+            proxyCheckInfo->onRequestTime(-1);
+            delete proxyCheckInfo;
+            return;
+        }
         Connection *connection = datacenter->getProxyConnection((uint8_t) freeConnectionNum, true, false);
         if (connection != nullptr) {
-            if (proxyCheckInfo->address != "ping.neko") connection->setOverrideProxy(proxyCheckInfo->address, proxyCheckInfo->port, proxyCheckInfo->username, proxyCheckInfo->password, proxyCheckInfo->secret);
+            // A reused check connection must not retain a previously tested proxy.
+            connection->setOverrideProxy(datacenterCheck ? "" : proxyCheckInfo->address, datacenterCheck ? 0 : proxyCheckInfo->port, datacenterCheck ? "" : proxyCheckInfo->username, datacenterCheck ? "" : proxyCheckInfo->password, datacenterCheck ? "" : proxyCheckInfo->secret);
             connection->suspendConnection();
             proxyCheckInfo->connectionNum = freeConnectionNum;
             auto request = new TL_ping();
             request->ping_id = proxyCheckInfo->pingId;
-            proxyCheckInfo->requestToken = sendRequest(request, nullptr, nullptr, nullptr, RequestFlagEnableUnauthorized | RequestFlagWithoutLogin, proxyCheckInfo->address != "ping.neko" ? DEFAULT_DATACENTER_ID : proxyCheckInfo->port, connectionType, true, 0);
+            proxyCheckInfo->requestToken = sendRequest(request, nullptr, nullptr, nullptr, RequestFlagEnableUnauthorized | RequestFlagWithoutLogin, datacenter->getDatacenterId(), connectionType, true, 0);
             proxyActiveChecks.push_back(std::unique_ptr<ProxyCheckInfo>(proxyCheckInfo));
-        } else if (PFS_ENABLED) {
-            if (datacenter->isHandshaking(false)) {
-                datacenter->beginHandshake(HandshakeTypeTemp, false);
-            }
+        } else {
             proxyCheckQueue.push_back(std::unique_ptr<ProxyCheckInfo>(proxyCheckInfo));
+            // Start missing permanent/temporary keys too; beginHandshake keeps existing handshakes.
+            datacenter->beginHandshake(HandshakeTypeAll, false);
         }
     }
 }

@@ -10,6 +10,8 @@
     <string name="HihigramTransferHudOpacityAbout">Độ mờ nền của HUD tốc độ tải, tính theo phần trăm. 100% là hoàn toàn đặc, 0% là hoàn toàn trong suốt.</string>
     <string name="HihigramTransferHudBlur">Nền HUD dạng kính mờ</string>
     <string name="HihigramTransferHudBlurAbout">Dùng nền kính mờ, bán trong suốt cho HUD tốc độ tải thay vì nền đặc màu.</string>
+    <string name="HihigramTransferHudBorder">Viền HUD tốc độ tải</string>
+    <string name="HihigramTransferHudBorderAbout">Hiện viền quanh HUD tốc độ tải. Khi tắt, thông tin và nền HUD vẫn được giữ nguyên.</string>
 
     <string name="HihigramTransferMonitorTitle">Theo dõi hiệu năng ứng dụng</string>
     <string name="HihigramTransferMonitorScope" formatted="false">Chỉ cập nhật mỗi giây khi màn hình này đang mở. CPU và bộ nhớ là của tiến trình ứng dụng này, không phải toàn bộ thiết bị. CPU được đo từ thời gian CPU của tiến trình: 100% tương ứng với một lõi chạy hết công suất và có thể vượt 100% khi dùng nhiều lõi.</string>

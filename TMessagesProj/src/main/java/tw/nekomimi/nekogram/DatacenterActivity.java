@@ -4,6 +4,8 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -33,8 +35,14 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
@@ -60,11 +68,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
     private int webServersHeaderRow;
     private int webServers2Row;
 
-    /**
-     * Small, local counterpart of {@link NekoConfig.DatacenterInfo} for hosts that are not
-     * Telegram datacenters. Web URLs keep their display form, but checkProxy gets only the
-     * bare host (scheme, path and port stripped) on port 443.
-     */
+    /** Web/media hosts use TCP connect timing, not the SOCKS/MTProto proxy handshake. */
     private static class ServerInfo {
 
         final int id;
@@ -106,6 +110,11 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
 
     private final ArrayList<ServerInfo> mediaServers = new ArrayList<>(5);
     private final ArrayList<ServerInfo> webServers = new ArrayList<>(14);
+    private final Handler checkHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService serverChecks = Executors.newFixedThreadPool(4);
+    private final ConcurrentHashMap<ServerInfo, Socket> checkingSockets = new ConcurrentHashMap<>();
+    private final HashMap<Integer, Object> datacenterChecks = new HashMap<>();
+    private volatile boolean checksDestroyed;
 
     public DatacenterActivity(int dcToHighlight) {
         super();
@@ -153,6 +162,19 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
 
     @Override
     public void onFragmentDestroy() {
+        checksDestroyed = true;
+        checkHandler.removeCallbacksAndMessages(null);
+        serverChecks.shutdownNow();
+        for (Socket socket : checkingSockets.values()) {
+            closeSocket(socket);
+        }
+        checkingSockets.clear();
+        for (NekoConfig.DatacenterInfo info : NekoConfig.datacenterInfos) {
+            if (datacenterChecks.containsKey(info.id)) {
+                info.checking = false;
+            }
+        }
+        datacenterChecks.clear();
         super.onFragmentDestroy();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.proxyCheckDone);
     }
@@ -248,7 +270,7 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
         if (info.checking) {
             return;
         }
-        if (!force && SystemClock.elapsedRealtime() - info.availableCheckTime < 2 * 60 * 1000) {
+        if (checksDestroyed || !force && info.availableCheckTime != 0 && SystemClock.elapsedRealtime() - info.availableCheckTime < 2 * 60 * 1000) {
             return;
         }
         info.checking = true;
@@ -258,44 +280,98 @@ public class DatacenterActivity extends BaseNekoSettingsActivity implements Noti
                 listAdapter.notifyItemChanged(position);
             }
         }
-        info.pingId = ConnectionsManager.getInstance(currentAccount).checkProxy(ProxySettings.builder().setAddress(info.address).setPort(info.port).build(), time -> AndroidUtilities.runOnUIThread(() -> {
-            info.availableCheckTime = SystemClock.elapsedRealtime();
-            info.checking = false;
-            if (time == -1) {
-                info.available = false;
-                info.ping = 0;
-            } else {
-                info.ping = time;
-                info.available = true;
+        final long generation = ++info.pingId;
+        final Socket socket = new Socket();
+        checkingSockets.put(info, socket);
+        final Runnable timeout = () -> {
+            if (info.checking && info.pingId == generation) {
+                checkingSockets.remove(info, socket);
+                closeSocket(socket);
+                finishServerCheck(info, generation, -1);
             }
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, null, info.id);
-        }));
+        };
+        checkHandler.postDelayed(timeout, 25000);
+        serverChecks.execute(() -> {
+            long ping = -1;
+            try {
+                if (checksDestroyed || socket.isClosed()) {
+                    return;
+                }
+                long started = SystemClock.elapsedRealtime();
+                socket.connect(new InetSocketAddress(info.address, info.port), 4000);
+                ping = Math.max(1, SystemClock.elapsedRealtime() - started);
+            } catch (Exception ignored) {
+            } finally {
+                checkingSockets.remove(info, socket);
+                closeSocket(socket);
+            }
+            final long result = ping;
+            if (!checksDestroyed) {
+                checkHandler.post(() -> {
+                    checkHandler.removeCallbacks(timeout);
+                    finishServerCheck(info, generation, result);
+                });
+            }
+        });
+    }
+
+    private static void closeSocket(Socket socket) {
+        if (socket != null) {
+            try {
+                socket.close();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void finishServerCheck(ServerInfo info, long generation, long ping) {
+        if (checksDestroyed || !info.checking || info.pingId != generation) {
+            return;
+        }
+        info.availableCheckTime = SystemClock.elapsedRealtime();
+        info.checking = false;
+        info.available = ping >= 0;
+        info.ping = Math.max(0, ping);
+        int position = getServerPosition(info);
+        if (listAdapter != null && position >= 0) {
+            listAdapter.notifyItemChanged(position);
+        }
     }
 
     private void checkDatacenter(NekoConfig.DatacenterInfo datacenterInfo, boolean force) {
         if (datacenterInfo.checking) {
             return;
         }
-        if (!force && SystemClock.elapsedRealtime() - datacenterInfo.availableCheckTime < 2 * 60 * 1000) {
+        if (checksDestroyed || !force && datacenterInfo.availableCheckTime != 0 && SystemClock.elapsedRealtime() - datacenterInfo.availableCheckTime < 2 * 60 * 1000) {
             return;
         }
         datacenterInfo.checking = true;
         int position = datacentersRow + NekoConfig.datacenterInfos.indexOf(datacenterInfo) + 1;
-        if (force) {
+        if (force && listAdapter != null) {
             listAdapter.notifyItemChanged(position);
         }
+        final Object token = new Object();
+        datacenterChecks.put(datacenterInfo.id, token);
+        final Runnable timeout = () -> finishDatacenterCheck(datacenterInfo, token, -1);
+        checkHandler.postDelayed(timeout, 30000);
         datacenterInfo.pingId = ConnectionsManager.getInstance(currentAccount).checkProxy(ProxySettings.builder().setAddress("ping.neko").setPort(datacenterInfo.id).build(), time -> AndroidUtilities.runOnUIThread(() -> {
-            datacenterInfo.availableCheckTime = SystemClock.elapsedRealtime();
-            datacenterInfo.checking = false;
-            if (time == -1) {
-                datacenterInfo.available = false;
-                datacenterInfo.ping = 0;
-            } else {
-                datacenterInfo.ping = time;
-                datacenterInfo.available = true;
-            }
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.proxyCheckDone, null, datacenterInfo.id);
+            checkHandler.removeCallbacks(timeout);
+            finishDatacenterCheck(datacenterInfo, token, time);
         }));
+    }
+
+    private void finishDatacenterCheck(NekoConfig.DatacenterInfo info, Object token, long ping) {
+        if (checksDestroyed || datacenterChecks.get(info.id) != token) {
+            return;
+        }
+        datacenterChecks.remove(info.id);
+        info.availableCheckTime = SystemClock.elapsedRealtime();
+        info.checking = false;
+        info.available = ping >= 0;
+        info.ping = Math.max(0, ping);
+        if (listAdapter != null) {
+            listAdapter.notifyItemChanged(datacentersRow + NekoConfig.datacenterInfos.indexOf(info) + 1);
+        }
     }
 
     @Override

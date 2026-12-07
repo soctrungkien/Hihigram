@@ -9,6 +9,6 @@
     <string name="HihigramForceLiquidGlass">Bắt buộc Liquid Glass</string>
     <string name="HihigramForceChatBlur">Bắt buộc làm mờ trò chuyện</string>
     <string name="HihigramBlurMessages">Làm tối bong bóng tin nhắn</string>
-    <string name="HihigramBlurMessagesAbout">Làm tối bong bóng tin nhắn cho đến khi bạn nhấn vào. Tin nhắn sáng rõ trong một lúc sau khi chạm.</string>
+    <string name="HihigramBlurMessagesAbout">Làm tối tất cả bong bóng tin nhắn. Tắt tuỳ chọn này để khôi phục độ sáng; chạm vào tin nhắn không làm hết mờ.</string>
     <string name="HihigramBypassLiteMode">Bỏ qua chế độ Lite cho Liquid Glass</string>
 </resources>

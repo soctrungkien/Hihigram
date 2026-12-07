@@ -1421,12 +1421,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     MessageObject.TextLayoutBlock pressedCopyCode;
     int pressedBlock = -1;
 
-    // Hihigram: locally dim the message bubble until the message is pressed/tapped.
-    private static final long DIM_REVEAL_MS = 1500L;
-    private static final int DIM_REVEAL_CACHE_LIMIT = 64;
-    private static final SparseArray<Long> dimRevealTimes = new SparseArray<>();
-    private boolean dimPressHeld;
-    private final Runnable dimRevealInvalidate = () -> invalidate();
     public LinkSpanDrawable.LinkCollector links = new LinkSpanDrawable.LinkCollector(this);
     int pressedLinkType;
     private ArrayList<LinkPath> urlPathCache = new ArrayList<>();
@@ -4514,24 +4508,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
-        // Hihigram: reveal while held, and briefly after a tap; no touch handling is changed.
-        if (NaConfig.INSTANCE.getBlurMessages().Bool() && currentMessageObject != null) {
-            final int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                dimPressHeld = true;
-                removeCallbacks(dimRevealInvalidate);
-            } else if (action == MotionEvent.ACTION_UP) {
-                dimPressHeld = false;
-                markHihigramDimRevealed(currentMessageObject.getId());
-                removeCallbacks(dimRevealInvalidate);
-                postDelayed(dimRevealInvalidate, DIM_REVEAL_MS);
-                invalidate();
-            } else if (action == MotionEvent.ACTION_CANCEL) {
-                dimPressHeld = false;
-                removeCallbacks(dimRevealInvalidate);
-                invalidate();
-            }
-        }
         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
             if (currentMessageObject != null && currentMessageObject.richLayout != null
                     && (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
@@ -12222,7 +12198,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                                  boolean topNear,
                                  boolean firstInChat,
                                  boolean lastInChatList) {
-        dimPressHeld = false;
         ayuDeleted = messageObject.isAyuDeleted();
         if (attachedToWindow && !frozen) {
             setMessageContent(messageObject, groupedMessages, bottomNear, topNear, firstInChat, lastInChatList);
@@ -14383,28 +14358,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
     }
 
-    private static void markHihigramDimRevealed(int messageId) {
-        final long now = SystemClock.elapsedRealtime();
-        for (int i = dimRevealTimes.size() - 1; i >= 0; i--) {
-            if (now - dimRevealTimes.valueAt(i) >= DIM_REVEAL_MS) {
-                dimRevealTimes.removeAt(i);
-            }
-        }
-        dimRevealTimes.put(messageId, now);
-        while (dimRevealTimes.size() > DIM_REVEAL_CACHE_LIMIT) {
-            dimRevealTimes.removeAt(0);
-        }
-    }
-
     private boolean shouldDimHihigramBubble() {
-        if (!NaConfig.INSTANCE.getBlurMessages().Bool() || currentMessageObject == null || currentMessageObject.isSponsored()) {
-            return false;
-        }
-        if (dimPressHeld || isPressed || isPressed() || isHighlighted || isHighlightedAnimated) {
-            return false;
-        }
-        final Long revealedAt = dimRevealTimes.get(currentMessageObject.getId());
-        return revealedAt == null || SystemClock.elapsedRealtime() - revealedAt >= DIM_REVEAL_MS;
+        return NaConfig.INSTANCE.getBlurMessages().Bool() && currentMessageObject != null && !currentMessageObject.isSponsored();
     }
 
     public void drawMessageText(Canvas canvas) {

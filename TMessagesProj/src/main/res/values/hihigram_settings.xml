@@ -9,6 +9,6 @@
     <string name="HihigramForceLiquidGlass">Force Liquid Glass</string>
     <string name="HihigramForceChatBlur">Force chat blur</string>
     <string name="HihigramBlurMessages">Dim message bubbles</string>
-    <string name="HihigramBlurMessagesAbout">Dim the message bubble until you press it. It stays bright briefly after a tap.</string>
+    <string name="HihigramBlurMessagesAbout">Dim all message bubbles. Turning the setting off restores normal brightness; tapping a message does not remove the dim.</string>
     <string name="HihigramBypassLiteMode">Ignore Lite Mode for Liquid Glass</string>
 </resources>

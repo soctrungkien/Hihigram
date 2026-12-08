@@ -50,8 +50,6 @@ import tw.nekomimi.nekogram.ui.cells.AvatarCornersPreviewCell;
 import tw.nekomimi.nekogram.ui.cells.ChatListPreviewCell;
 import tw.nekomimi.nekogram.ui.cells.FabShapePreviewCell;
 import xyz.nextalone.nagram.NaConfig;
-import xyz.nextalone.nagram.christmas.HihigramChristmasOverlay;
-import xyz.nextalone.nagram.christmas.HihigramChristmasTheme;
 
 @SuppressLint("RtlHardcoded")
 @SuppressWarnings({"unused", "FieldCanBeLocal"})
@@ -67,8 +65,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private FabShapePreviewCell fabShapePreviewCell;
     private ChatListPreviewCell chatListPreviewCell;
     private FilterTabsPreviewCell filterTabsPreviewCell;
-    private ViewGroup christmasRoot;
-    private Theme.ResourcesProvider christmasProvider;
     private Parcelable recyclerViewState = null;
 
     private boolean wasCentered = false;
@@ -179,19 +175,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell forceLiquidGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceLiquidGlass()));
     private final AbstractConfigCell bypassLiteModeForGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassLiteModeForGlass()));
     private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.ForceSnow));
-    private final AbstractConfigCell headerChristmas = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramChristmasTitle)));
-    private final AbstractConfigCell christmasStyleRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramChristmasStyle", NaConfig.INSTANCE.getHihigramChristmasStyle(), new String[]{
-            getString(R.string.HihigramChristmasClean),
-            getString(R.string.HihigramChristmasLiquidGlass),
-            getString(R.string.HihigramChristmasNeonAurora)
-    }, null));
-    private final AbstractConfigCell christmasEffectsRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramChristmasEffects", NaConfig.INSTANCE.getHihigramChristmasEffects(), new String[]{
-            getString(R.string.HihigramChristmasAuto),
-            getString(R.string.HihigramChristmasOn),
-            getString(R.string.HihigramChristmasOff)
-    }, null));
-    private final AbstractConfigCell christmasPreviewRow = cellGroup.appendCell(new ConfigCellCustom("HihigramChristmasPreview", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.HihigramChristmasPreview));
-    private final AbstractConfigCell christmasAboutRow = cellGroup.appendCell(new ConfigCellCustom("HihigramChristmasAbout", CellGroup.ITEM_TYPE_TEXT, false));
     private final AbstractConfigCell dividerBlur = cellGroup.appendCell(new ConfigCellDivider());
 
     @Override
@@ -207,20 +190,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     @Override
     protected String getSettingsPrefix() {
         return "appearance";
-    }
-
-    @Override
-    public Theme.ResourcesProvider getResourceProvider() {
-        if (christmasProvider == null) {
-            christmasProvider = HihigramChristmasTheme.wrap(super.getResourceProvider());
-        }
-        return christmasProvider;
-    }
-
-    private void refreshChristmasOverlay() {
-        if (christmasRoot != null) {
-            HihigramChristmasOverlay.attach(christmasRoot, getResourceProvider(), HihigramChristmasTheme.isPreviewForced());
-        }
     }
 
     @Override
@@ -286,17 +255,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
         listView.setAdapter(listAdapter);
         setupDefaultListeners();
 
-        if (superView instanceof ViewGroup group) {
-            christmasRoot = group;
-            refreshChristmasOverlay();
-        }
-
         cellGroup.callBackSettingsChanged = (key, newValue) -> {
-            if (key.equals(NaConfig.INSTANCE.getHihigramChristmasStyle().getKey())
-                    || key.equals(NaConfig.INSTANCE.getHihigramChristmasEffects().getKey())) {
-                HihigramChristmasTheme.invalidate();
-                refreshChristmasOverlay();
-            }
             if (filterTabsPreviewCell != null
                     && key.equals(NaConfig.INSTANCE.getFoldersAtBottom().getKey())) {
                 filterTabsPreviewCell.refresh();
@@ -381,11 +340,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
 
     @Override
     protected void onCustomCellClick(View view, int position, float x, float y) {
-        if (cellGroup.rows.get(position) == christmasPreviewRow) {
-            HihigramChristmasTheme.setPreviewForced(!HihigramChristmasTheme.isPreviewForced());
-            refreshChristmasOverlay();
-            listAdapter.notifyItemChanged(position);
-        } else if (cellGroup.rows.get(position) == forceSnowRow) {
+        if (cellGroup.rows.get(position) == forceSnowRow) {
             com.exteragram.messenger.ExteraConfig.setForceSnow(!com.exteragram.messenger.ExteraConfig.getForceSnow());
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.invalidateMotionBackground);
             listAdapter.notifyItemChanged(position);
@@ -520,14 +475,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             if (row == avatarCornersInfoRow) {
                 TextInfoPrivacyCell textInfoPrivacyCell = (TextInfoPrivacyCell) holder.itemView;
                 textInfoPrivacyCell.setText(getString(R.string.SingleCornerRadiusInfo));
-            } else if (row == christmasAboutRow && holder.itemView instanceof TextInfoPrivacyCell textInfoPrivacyCell) {
-                textInfoPrivacyCell.setText(getString(R.string.HihigramChristmasAbout));
-            } else if (row == christmasPreviewRow && holder.itemView instanceof TextSettingsCell textSettingsCell) {
-                textSettingsCell.setTextAndValue(
-                        getString(R.string.HihigramChristmasPreview),
-                        HihigramChristmasTheme.isPreviewForced() ? getString(R.string.HihigramChristmasOn) : getString(R.string.HihigramChristmasOff),
-                        cellGroup.needSetDivider(christmasPreviewRow)
-                );
             } else if (row == forceSnowRow && holder.itemView instanceof org.telegram.ui.Cells.TextCheckCell checkCell) {
                 checkCell.setTextAndValueAndCheck(getString(R.string.ForceSnow), getString(R.string.ForceSnowInfo), com.exteragram.messenger.ExteraConfig.getForceSnow(), true, cellGroup.needSetDivider(forceSnowRow));
             }

@@ -86,7 +86,6 @@ import tw.nekomimi.nekogram.helpers.UserHelper;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
-import xyz.nextalone.nagram.christmas.HihigramChristmasTheme;
 
 public abstract class BaseFragment {
 
@@ -336,9 +335,6 @@ public abstract class BaseFragment {
     @CallSuper
     protected void onViewCreated(View view) {
         glassEngine.setRoot(view);
-        if (view instanceof ViewGroup group) {
-            HihigramChristmasTheme.attachTo(group, getResourceProvider(), false);
-        }
     }
 
     protected View createView(Context context) {
@@ -1356,7 +1352,7 @@ public abstract class BaseFragment {
     }
 
     public Theme.ResourcesProvider getResourceProvider() {
-        return HihigramChristmasTheme.wrap(resourceProvider);
+        return resourceProvider;
     }
 
     protected boolean allowPresentFragment() {

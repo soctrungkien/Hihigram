@@ -2,6 +2,7 @@
 <resources>
     <string name="XChannel">Kênh Hihigram</string>
     <string name="NagramXForkChannel">Kênh Hihigram</string>
+    <string name="HihigramBot">Hihigram Bot</string>
     <string name="JoinOfficialChannelTitle">Tham gia kênh chính thức</string>
     <string name="JoinOfficialChannelMessage">Chào mừng đến với Hihigram! Bạn có muốn tham gia kênh chính thức @Hihi_E_Button để nhận các tin tức và cập nhật mới nhất không?</string>
     <string name="EnableSaveDeletedMessages">Lưu tin nhắn đã xóa</string>

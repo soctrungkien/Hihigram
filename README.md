@@ -62,8 +62,8 @@ For the functionality obtained through reverse engineering in this section, the 
 - [OctoGram](https://github.com/OctoGramApp/OctoGram)
 - [Plus Messenger](https://github.com/rafalense/Plus-Messenger)
 - [Mango](https://github.com/2492866096/Mango)
-- [TeleVip Next (LSPosed)](https://github.com/doandat943/TeleVip-Next-LSPosed) by [@doandat943](https://github.com/doandat943), built upon [TeleVip-LSPosed](https://github.com/mustafa1dev/TeleVip-LSPosed) by [@mustafa1dev](https://github.com/mustafa1dev) — inspiration and reference for the MTProto Proxy Scraper, proxy sponsor channel hiding, seasonal Christmas interface/atmosphere and Liquid Glass Studio. These features are reimplemented natively in Hihigram, without depending on Xposed.
+- [TeleVip Next (LSPosed)](https://github.com/doandat943/TeleVip-Next-LSPosed)
 
 ## Analyzer assets
 
-The full plugin analysis suite (`libextera_analyzer.so`, `texts.json`, `build_id`, `release`) is downloaded from [exteraSquad/plugins-pysdk-builds](https://github.com/exteraSquad/plugins-pysdk-builds) at build time by `Tools/download_analyzer.py`. These generated files are never committed. Set `extera.analyzer.dir` in `local.properties` (or `EXTERA_ANALYZER_DIR`) to use a local build, and `GH_TOKEN`/`GITHUB_TOKEN` (or `github.token` in `local.properties`) if GitHub rate-limits downloads.
+The full plugin analysis suite (`libextera_analyzer.so`, `texts.json`, `build_id`, `release`) is downloaded from [exteraSquad/plugins-pysdk-builds](https://github.com/exteraSquad/plugins-pysdk-builds)

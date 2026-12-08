@@ -12,5 +12,5 @@
     <string name="HihigramMessageTransparency">Message transparency</string>
     <string name="HihigramBypassLiteMode">Ignore Lite Mode for Liquid Glass</string>
     <string name="HihigramSettingsDescription">A Telegram client with extra customization and everyday tools.</string>
-    <string name="HihigramHideReferralMessages">Hide referral-link messages</string>
+    <string name="HihigramHideReferralMessages">Mask referral-link messages as spoilers</string>
 </resources>

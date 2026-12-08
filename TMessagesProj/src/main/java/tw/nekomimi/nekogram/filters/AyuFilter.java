@@ -410,8 +410,7 @@ public class AyuFilter {
     }
 
     public static boolean shouldHideFilteredMessages() {
-        return hidesReferralMessages() ||
-                (NaConfig.INSTANCE.getRegexFiltersEnabled().Bool() && !NaConfig.INSTANCE.getRegexFiltersMaskMessages().Bool());
+        return NaConfig.INSTANCE.getRegexFiltersEnabled().Bool() && !NaConfig.INSTANCE.getRegexFiltersMaskMessages().Bool();
     }
 
     public static boolean shouldMaskIgnoredBlockedMessages() {
@@ -427,7 +426,7 @@ public class AyuFilter {
     }
 
     public static boolean shouldHideFilteredMessage(MessageObject msg, MessageObject.GroupedMessages group) {
-        return isReferralMessage(msg) || (shouldHideFilteredMessages() && isFiltered(msg, group));
+        return shouldHideFilteredMessages() && isFiltered(msg, group);
     }
 
     public static boolean shouldMaskFilteredMessage(MessageObject msg, MessageObject.GroupedMessages group) {
@@ -460,7 +459,7 @@ public class AyuFilter {
             }
         }
 
-        if (!shouldMaskMessage(msg, null)) {
+        if (!shouldMaskMessage(msg, null) && !isReferralMessage(msg)) {
             return original;
         }
 

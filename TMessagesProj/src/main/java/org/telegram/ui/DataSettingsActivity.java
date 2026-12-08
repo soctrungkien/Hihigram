@@ -221,6 +221,31 @@ public class DataSettingsActivity extends BaseFragment {
         }
     }
 
+    /**
+     * Toggles the visibility of the "Scrape proxies" entry without rebuilding the whole list,
+     * which used to scroll-jump and flicker on every tap.
+     */
+    private void setProxyScraperEnabled(boolean enabled) {
+        final int oldRow = proxyScraperRow;
+        if (enabled ? oldRow >= 0 : oldRow < 0) {
+            return;
+        }
+        proxyScraperRow = enabled ? proxyScraperEnableRow + 1 : -1;
+        rowCount += enabled ? 1 : -1;
+        hideProxySponsorRow = proxyScraperEnableRow + (proxyScraperRow >= 0 ? 2 : 1);
+        hideProxySponsorInfoRow = hideProxySponsorRow + 1;
+        proxySection2Row = hideProxySponsorInfoRow + 1;
+        clearDraftsRow = proxySection2Row + 1;
+        clearDraftsSectionRow = clearDraftsRow + 1;
+        if (listAdapter != null) {
+            if (enabled) {
+                listAdapter.notifyItemInserted(proxyScraperRow);
+            } else {
+                listAdapter.notifyItemRemoved(oldRow);
+            }
+        }
+    }
+
     private void loadCacheSize() {
         final Runnable fireLoading = () -> {
             storageUsageLoading = true;
@@ -573,7 +598,7 @@ public class DataSettingsActivity extends BaseFragment {
             } else if (position == proxyScraperEnableRow) {
                 boolean enabled = !NaConfig.INSTANCE.getHihigramProxyScraper().Bool();
                 NaConfig.INSTANCE.getHihigramProxyScraper().setConfigBool(enabled);
-                updateRows(true);
+                setProxyScraperEnabled(enabled);
                 if (view instanceof TextCheckCell) {
                     ((TextCheckCell) view).setChecked(enabled);
                 }

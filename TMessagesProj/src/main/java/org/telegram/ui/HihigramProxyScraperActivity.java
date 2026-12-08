@@ -6,6 +6,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -90,14 +91,17 @@ public class HihigramProxyScraperActivity extends BaseFragment {
         });
 
         listAdapter = new ListAdapter(context);
-        fragmentView = new LinearLayout(context);
-        LinearLayout linearLayout = (LinearLayout) fragmentView;
-        linearLayout.setOrientation(LinearLayout.VERTICAL);
+        fragmentView = new FrameLayout(context);
+        FrameLayout frameLayout = (FrameLayout) fragmentView;
+        ThemeBind.backgroundColor(frameLayout, Theme.key_windowBackgroundGray, getResourceProvider());
 
         listView = new RecyclerListView(context);
+        listView.setSections();
+        listView.setSectionsDrawBackground(true);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setAdapter(listAdapter);
         listView.setVerticalScrollBarEnabled(false);
+        listView.setClipToPadding(false);
         listView.setOnItemClickListener((view, position, x, y) -> {
             if (position == ROW_FETCH) {
                 fetch();
@@ -105,7 +109,8 @@ public class HihigramProxyScraperActivity extends BaseFragment {
                 addProxy(proxies.get(position - ROW_PROXIES_START));
             }
         });
-        linearLayout.addView(listView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
+        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP));
+
 
         if (!NaConfig.INSTANCE.getHihigramProxyScraper().Bool()) {
             status = STATUS_DISABLED;
@@ -114,6 +119,11 @@ public class HihigramProxyScraperActivity extends BaseFragment {
             fetch();
         }
         return fragmentView;
+    }
+
+    @Override
+    protected RecyclerListView getListViewForSimpleGlass() {
+        return listView;
     }
 
     private void fetch() {

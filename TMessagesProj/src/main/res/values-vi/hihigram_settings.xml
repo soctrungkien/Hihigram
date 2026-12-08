@@ -12,5 +12,5 @@
     <string name="HihigramMessageTransparency">Độ trong suốt tin nhắn</string>
     <string name="HihigramBypassLiteMode">Bỏ qua chế độ Lite cho Liquid Glass</string>
     <string name="HihigramSettingsDescription">Ứng dụng Telegram với nhiều tuỳ chỉnh và tiện ích hằng ngày.</string>
-    <string name="HihigramHideReferralMessages">Ẩn tin nhắn chứa link giới thiệu</string>
+    <string name="HihigramHideReferralMessages">Che tin nhắn chứa link giới thiệu</string>
 </resources>

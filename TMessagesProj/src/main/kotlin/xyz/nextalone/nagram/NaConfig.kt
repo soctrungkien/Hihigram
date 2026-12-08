@@ -1772,12 +1772,6 @@ object NaConfig {
     val hihigramHideProxySponsor = addConfig("HihigramHideProxySponsor", ConfigItem.configTypeBool, false)
     val hihigramProxyFetchLimit = addConfig("HihigramProxyFetchLimit", ConfigItem.configTypeInt, 20)
 
-    // --- Seasonal Christmas atmosphere ---
-    // 0 Clean · 1 Liquid Glass · 2 Neon Aurora
-    val hihigramChristmasStyle = addConfig("HihigramChristmasStyle", ConfigItem.configTypeInt, 0)
-    // 0 Auto · 1 On · 2 Off
-    val hihigramChristmasEffects = addConfig("HihigramChristmasEffects", ConfigItem.configTypeInt, 0)
-
     // --- Liquid Glass Studio ---
     // 0 Default · 1 On · 2 Off · 3 Disable blur
     val hihigramGlassMode = addConfig("HihigramGlassMode", ConfigItem.configTypeInt, 0)

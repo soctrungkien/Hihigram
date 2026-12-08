@@ -1,0 +1,39 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.75"
+        android:scaleY="0.75">
+
+        <!-- Cyan layer offset (-2.4, -2.2). -->
+        <group
+            android:translateX="-2.4"
+            android:translateY="-2.2">
+            <path
+                android:fillColor="#FF25F4EE"
+                android:pathData="M68.6,32.1c4.5,-1.6 8.9,2.8 7.3,7.3L61.7,75.5c-1.5,3.9 -6.9,4.2 -8.8,0.5l-6.2,-12.3c-0.6,-1.2 -1.6,-2.2 -2.8,-2.8l-12.3,-6.2c-3.7,-1.9 -3.4,-7.3 0.5,-8.8L68.6,32.1z" />
+        </group>
+
+        <!-- Pink layer offset (+2.4, +2.2). -->
+        <group
+            android:translateX="2.4"
+            android:translateY="2.2">
+            <path
+                android:fillColor="#FFFE2C55"
+                android:pathData="M68.6,32.1c4.5,-1.6 8.9,2.8 7.3,7.3L61.7,75.5c-1.5,3.9 -6.9,4.2 -8.8,0.5l-6.2,-12.3c-0.6,-1.2 -1.6,-2.2 -2.8,-2.8l-12.3,-6.2c-3.7,-1.9 -3.4,-7.3 0.5,-8.8L68.6,32.1z" />
+        </group>
+
+        <!-- Intersection of both layers, filled white. -->
+        <group>
+            <clip-path android:pathData="M66.2,29.9c4.5,-1.6 8.9,2.8 7.3,7.3L59.3,73.3c-1.5,3.9 -6.9,4.2 -8.8,0.5l-6.2,-12.3c-0.6,-1.2 -1.6,-2.2 -2.8,-2.8l-12.3,-6.2c-3.7,-1.9 -3.4,-7.3 0.5,-8.8L66.2,29.9z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M71.0,34.3c4.5,-1.6 8.9,2.8 7.3,7.3L64.1,77.7c-1.5,3.9 -6.9,4.2 -8.8,0.5l-6.2,-12.3c-0.6,-1.2 -1.6,-2.2 -2.8,-2.8l-12.3,-6.2c-3.7,-1.9 -3.4,-7.3 0.5,-8.8L71.0,34.3z" />
+        </group>
+    </group>
+</vector>

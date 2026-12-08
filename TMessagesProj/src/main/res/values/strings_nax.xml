@@ -3,6 +3,7 @@
     <string name="NagramX" translatable="false">Hihigram</string>
     <string name="XChannel">Nagram X Channel</string>
     <string name="NagramXForkChannel">Hihigram Channel</string>
+    <string name="HihigramBot">Hihigram Bot</string>
     <string name="JoinOfficialChannelTitle">Join Official Channel</string>
     <string name="JoinOfficialChannelMessage">Welcome to Hihigram! Would you like to join the official channel @Hihi_E_Button to get the latest updates and news?</string>
     <string name="EnableSaveDeletedMessages">Save Deleted Messages</string>

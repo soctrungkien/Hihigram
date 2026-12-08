@@ -109,7 +109,8 @@ public final class HihigramProxyScraper {
                         collectLinks(message.media.captionLegacy, message.entities, unique, proxies);
                     }
                 }
-                AndroidUtilities.runOnUIThread(() -> callback.onSuccess(proxies, scanned));
+                final int scannedCount = scanned;
+                AndroidUtilities.runOnUIThread(() -> callback.onSuccess(proxies, scannedCount));
             });
         });
     }

@@ -9,6 +9,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
+import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 
 /**
@@ -84,7 +85,7 @@ public class HihigramChristmasOverlay extends FrameLayout {
             return null;
         }
         HihigramChristmasOverlay overlay = new HihigramChristmasOverlay(root.getContext(), provider, preview);
-        ViewGroup.LayoutParams params = root.generateDefaultLayoutParams();
+        ViewGroup.LayoutParams params = new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
         params.width = LayoutParams.MATCH_PARENT;
         params.height = LayoutParams.MATCH_PARENT;
         root.addView(overlay, params);

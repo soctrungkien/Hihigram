@@ -105,8 +105,8 @@ public final class HihigramProxyScraper {
                     TLRPC.Message message = result.messages.get(i);
                     scanned++;
                     collectLinks(message.message, message.entities, unique, proxies);
-                    if (message.media != null) {
-                        collectLinks(message.media.caption, message.entities, unique, proxies);
+                    if (message.media != null && message.media.captionLegacy != null) {
+                        collectLinks(message.media.captionLegacy, message.entities, unique, proxies);
                     }
                 }
                 AndroidUtilities.runOnUIThread(() -> callback.onSuccess(proxies, scanned));

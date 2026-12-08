@@ -20,6 +20,8 @@
     <string name="ShowMessageID">Hiện ID tin nhắn</string>
     <string name="ShowRPCError">Hiện lỗi RPC dưới dạng thông báo</string>
     <string name="ShowPremiumStickersAnimation">Hiện hiệu ứng sticker Premium</string>
+    <string name="AppIconGoogle2026" translatable="false">Google 2026</string>
+    <string name="AppIconMonet" translatable="false">Monet</string>
     <string name="AppIconColorful">Nhiều màu</string>
     <string name="AppIconDarkGreen">Xanh đậm</string>
     <string name="AppIconNeon">Neon</string>

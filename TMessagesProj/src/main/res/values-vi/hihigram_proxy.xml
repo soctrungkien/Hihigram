@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramProxyScraper">Quét proxy MTProto</string>
+    <string name="HihigramProxyScraperEnable">Bật trình quét proxy</string>
+    <string name="HihigramProxyScraperInfo">Lấy %1$d tin nhắn gần nhất từ @ProxyMTProto và liệt kê các liên kết proxy MTProto tìm được.</string>
+    <string name="HihigramProxyFetch">Lấy proxy</string>
+    <string name="HihigramProxyRefresh">Làm mới</string>
+    <string name="HihigramProxyLoading">Đang lấy liên kết proxy...</string>
+    <string name="HihigramProxyEmpty">Không tìm thấy liên kết proxy nào trong các tin nhắn gần đây.</string>
+    <string name="HihigramProxyError">Không thể lấy proxy. Kiểm tra kết nối và thử lại.</string>
+    <string name="HihigramProxyDisabled">Tính năng này đã bị tắt trong cài đặt Hihigram.</string>
+    <string name="HihigramProxyFound">Proxy tìm được</string>
+    <string name="HihigramProxySecret">Bí mật</string>
+    <string name="HihigramProxyAdd">Thêm</string>
+    <string name="HihigramProxySaved">Đã lưu</string>
+    <string name="HihigramProxyHideSponsor">Ẩn kênh tài trợ proxy</string>
+    <string name="HihigramProxyHideSponsorInfo">Chỉ ẩn kênh do proxy MTProto quảng bá khỏi danh sách trò chuyện. Các tin nhắn được tài trợ khác không bị ảnh hưởng.</string>
+</resources>

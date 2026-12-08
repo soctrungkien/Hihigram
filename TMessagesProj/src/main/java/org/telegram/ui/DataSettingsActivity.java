@@ -65,6 +65,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.proxy.HihigramProxySponsorHider;
+import xyz.nextalone.nagram.NaConfig;
 
 public class DataSettingsActivity extends BaseFragment {
 
@@ -104,6 +106,11 @@ public class DataSettingsActivity extends BaseFragment {
     private int proxySectionRow;
     @Keep
     private int proxyRow;
+    private int proxyScraperEnableRow = -1;
+    private int proxyScraperRow = -1;
+    @Keep
+    private int hideProxySponsorRow = -1;
+    private int hideProxySponsorInfoRow = -1;
     private int proxySection2Row;
     @Keep
     private int clearDraftsRow;
@@ -130,6 +137,7 @@ public class DataSettingsActivity extends BaseFragment {
         super.onFragmentCreate();
 
         DownloadController.getInstance(currentAccount).loadAutoDownloadConfig(true);
+        HihigramProxySponsorHider.ensureApplied(currentAccount);
         updateRows(true);
 
         return true;
@@ -200,6 +208,10 @@ public class DataSettingsActivity extends BaseFragment {
         callsSection2Row = rowCount++;
         proxySectionRow = rowCount++;
         proxyRow = rowCount++;
+        proxyScraperEnableRow = rowCount++;
+        proxyScraperRow = NaConfig.INSTANCE.getHihigramProxyScraper().Bool() ? rowCount++ : -1;
+        hideProxySponsorRow = rowCount++;
+        hideProxySponsorInfoRow = rowCount++;
         proxySection2Row = rowCount++;
         clearDraftsRow = rowCount++;
         clearDraftsSectionRow = rowCount++;
@@ -558,6 +570,21 @@ public class DataSettingsActivity extends BaseFragment {
                 showDialog(builder.create());
             } else if (position == proxyRow) {
                 presentFragment(new ProxyListActivity());
+            } else if (position == proxyScraperEnableRow) {
+                boolean enabled = !NaConfig.INSTANCE.getHihigramProxyScraper().Bool();
+                NaConfig.INSTANCE.getHihigramProxyScraper().setConfigBool(enabled);
+                updateRows(true);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(enabled);
+                }
+            } else if (position == proxyScraperRow) {
+                presentFragment(new HihigramProxyScraperActivity());
+            } else if (position == hideProxySponsorRow) {
+                boolean enabled = !NaConfig.INSTANCE.getHihigramHideProxySponsor().Bool();
+                HihigramProxySponsorHider.setEnabled(enabled, currentAccount);
+                if (view instanceof TextCheckCell) {
+                    ((TextCheckCell) view).setChecked(enabled);
+                }
             } else if (position == enableStreamRow) {
                 SharedConfig.toggleStreamMedia();
                 TextCheckCell textCheckCell = (TextCheckCell) view;
@@ -728,6 +755,9 @@ public class DataSettingsActivity extends BaseFragment {
                     } else if (position == proxyRow) {
                         textCell.setIcon(0);
                         textCell.setText(LocaleController.getString(R.string.ProxySettings), false);
+                    } else if (position == proxyScraperRow) {
+                        textCell.setIcon(0);
+                        textCell.setText(LocaleController.getString(R.string.HihigramProxyScraper), false);
                     } else if (position == resetDownloadRow) {
                         textCell.setIcon(0);
                         textCell.setCanDisable(true);
@@ -772,6 +802,10 @@ public class DataSettingsActivity extends BaseFragment {
                         checkCell.setTextAndCheck(LocaleController.getString(R.string.AutoplayGIF), SharedConfig.isAutoplayGifs(), true);
                     } else if (position == autoplayVideoRow) {
                         checkCell.setTextAndCheck(LocaleController.getString(R.string.AutoplayVideo), SharedConfig.isAutoplayVideo(), false);
+                    } else if (position == proxyScraperEnableRow) {
+                        checkCell.setTextAndCheck(LocaleController.getString(R.string.HihigramProxyScraperEnable), NaConfig.INSTANCE.getHihigramProxyScraper().Bool(), true);
+                    } else if (position == hideProxySponsorRow) {
+                        checkCell.setTextAndCheck(LocaleController.getString(R.string.HihigramProxyHideSponsor), NaConfig.INSTANCE.getHihigramHideProxySponsor().Bool(), true);
                     }
                     break;
                 }
@@ -779,6 +813,8 @@ public class DataSettingsActivity extends BaseFragment {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     if (position == enableAllStreamInfoRow) {
                         cell.setText(LocaleController.getString(R.string.EnableAllStreamingInfo));
+                    } else if (position == hideProxySponsorInfoRow) {
+                        cell.setText(LocaleController.getString(R.string.HihigramProxyHideSponsorInfo));
                     }
                     break;
                 }
@@ -888,6 +924,10 @@ public class DataSettingsActivity extends BaseFragment {
                     checkCell.setChecked(SharedConfig.isAutoplayGifs());
                 } else if (position == autoplayVideoRow) {
                     checkCell.setChecked(SharedConfig.isAutoplayVideo());
+                } else if (position == proxyScraperEnableRow) {
+                    checkCell.setChecked(NaConfig.INSTANCE.getHihigramProxyScraper().Bool());
+                } else if (position == hideProxySponsorRow) {
+                    checkCell.setChecked(NaConfig.INSTANCE.getHihigramHideProxySponsor().Bool());
                 }
             }
         }
@@ -895,7 +935,8 @@ public class DataSettingsActivity extends BaseFragment {
         public boolean isRowEnabled(int position) {
             return position == mobileRow || position == roamingRow || position == wifiRow || position == storageUsageRow || position == useLessDataForCallsRow || position == dataUsageRow || position == proxyRow || position == clearDraftsRow ||
                     position == enableCacheStreamRow || position == enableStreamRow || position == enableAllStreamRow || position == enableMkvRow || position == autoplayVideoRow || position == autoplayGifsRow ||
-                    position == storageNumRow || position == saveToGalleryGroupsRow || position == saveToGalleryPeerRow || position == saveToGalleryChannelsRow || position == resetDownloadRow;
+                    position == storageNumRow || position == saveToGalleryGroupsRow || position == saveToGalleryPeerRow || position == saveToGalleryChannelsRow || position == resetDownloadRow ||
+                    position == proxyScraperEnableRow || position == proxyScraperRow || position == hideProxySponsorRow;
         }
 
         @Override
@@ -940,9 +981,9 @@ public class DataSettingsActivity extends BaseFragment {
                 return 0;
             } else if (position == mediaDownloadSectionRow || position == streamSectionRow || position == callsSectionRow || position == usageSectionRow || position == proxySectionRow || position == autoplayHeaderRow || position == saveToGallerySectionRow) {
                 return 2;
-            } else if (position == enableCacheStreamRow || position == enableStreamRow || position == enableAllStreamRow || position == enableMkvRow || position == autoplayGifsRow || position == autoplayVideoRow) {
+            } else if (position == enableCacheStreamRow || position == enableStreamRow || position == enableAllStreamRow || position == enableMkvRow || position == autoplayGifsRow || position == autoplayVideoRow || position == proxyScraperEnableRow || position == hideProxySponsorRow) {
                 return 3;
-            } else if (position == enableAllStreamInfoRow) {
+            } else if (position == enableAllStreamInfoRow || position == hideProxySponsorInfoRow) {
                 return 4;
             } else if (position == mobileRow || position == wifiRow || position == roamingRow || position == saveToGalleryGroupsRow || position == saveToGalleryPeerRow || position == saveToGalleryChannelsRow) {
                 return 5;

@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -381,8 +382,36 @@ public class AyuFilter {
                 && NaConfig.INSTANCE.getRegexFiltersHideOnlyMatched().Bool();
     }
 
+    /** Referral links of the form {@code ?start=ref...} are matched independently of the regex filters. */
+    private static final Pattern REFERRAL_LINK = Pattern.compile("[?&]start=ref[^&\\s]+", Pattern.CASE_INSENSITIVE);
+
+    public static boolean hidesReferralMessages() {
+        return NaConfig.INSTANCE.getHideReferralMessages().Bool();
+    }
+
+    public static boolean isReferralMessage(MessageObject msg) {
+        if (!hidesReferralMessages() || msg == null) {
+            return false;
+        }
+        CharSequence text = msg.messageText != null ? msg.messageText :
+                (msg.messageOwner != null ? msg.messageOwner.message : null);
+        if (text != null && REFERRAL_LINK.matcher(text.toString().toLowerCase(Locale.ROOT)).find()) {
+            return true;
+        }
+        if (msg.messageOwner != null && msg.messageOwner.entities != null) {
+            for (TLRPC.MessageEntity entity : msg.messageOwner.entities) {
+                if (entity instanceof TLRPC.TL_messageEntityTextUrl && !TextUtils.isEmpty(entity.url)
+                        && REFERRAL_LINK.matcher(entity.url.toLowerCase(Locale.ROOT)).find()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static boolean shouldHideFilteredMessages() {
-        return NaConfig.INSTANCE.getRegexFiltersEnabled().Bool() && !NaConfig.INSTANCE.getRegexFiltersMaskMessages().Bool();
+        return hidesReferralMessages() ||
+                (NaConfig.INSTANCE.getRegexFiltersEnabled().Bool() && !NaConfig.INSTANCE.getRegexFiltersMaskMessages().Bool());
     }
 
     public static boolean shouldMaskIgnoredBlockedMessages() {
@@ -398,7 +427,7 @@ public class AyuFilter {
     }
 
     public static boolean shouldHideFilteredMessage(MessageObject msg, MessageObject.GroupedMessages group) {
-        return shouldHideFilteredMessages() && isFiltered(msg, group);
+        return isReferralMessage(msg) || (shouldHideFilteredMessages() && isFiltered(msg, group));
     }
 
     public static boolean shouldMaskFilteredMessage(MessageObject msg, MessageObject.GroupedMessages group) {

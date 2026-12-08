@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramGlassStudio">Xưởng kính lỏng</string>
+    <string name="HihigramGlassStudioIntro">Tinh chỉnh công cụ kính lỏng gốc. Thay đổi được áp dụng ngay khi bạn chọn chế độ, cấu hình hoặc thanh trượt.</string>
+    <string name="HihigramGlassStudioUnsupported">Kính lỏng cần Android 13 trở lên và Telegram 13.2.2 trở lên. Giá trị của bạn vẫn được lưu, nhưng thiết bị này sẽ không hiển thị hiệu ứng.</string>
+    <string name="HihigramGlassStudioPreview">Xem trước trực tiếp. Kính ở trên lấy mẫu họa tiết màu phía sau nó.</string>
+    <string name="HihigramGlassStudioLimits">Thông số có tác dụng thật: cường độ khúc xạ, độ dày viền kính, chiết suất và độ mờ màu nền. Chỉ lưu và xem trước: độ mờ bong bóng tin nhắn, tán sắc và mở rộng bề mặt. Telegram không có thông số shader cho các giá trị này nên chúng không đổi kính ở nơi khác trong ứng dụng.</string>
+
+    <string name="HihigramGlassMode">Chế độ</string>
+    <string name="HihigramGlassModeDefault">Mặc định</string>
+    <string name="HihigramGlassModeOn">Bật</string>
+    <string name="HihigramGlassModeOff">Tắt</string>
+    <string name="HihigramGlassModeDisableBlur">Tắt làm mờ</string>
+
+    <string name="HihigramGlassPreset">Cấu hình</string>
+    <string name="HihigramGlassPresetIos">iOS 26</string>
+    <string name="HihigramGlassPresetCrystal">Pha lê</string>
+    <string name="HihigramGlassPresetSubtle">Nhẹ nhàng</string>
+    <string name="HihigramGlassPresetCustom">Tùy chỉnh</string>
+
+    <string name="HihigramGlassTintOpacity">Độ mờ màu nền</string>
+    <string name="HihigramGlassTintOpacityDesc">Độ trong suốt của lớp màu kính. Áp dụng cho mọi bề mặt kính qua bộ cung cấp màu của công cụ.</string>
+    <string name="HihigramGlassBubbleOpacity">Độ mờ bong bóng tin nhắn</string>
+    <string name="HihigramGlassBubbleOpacityDesc">Chỉ được lưu và hiển thị trong bản xem trước. Công cụ kính không có API toàn cục cho độ mờ của bong bóng.</string>
+    <string name="HihigramGlassRefraction">Cường độ khúc xạ</string>
+    <string name="HihigramGlassRefractionDesc">Mức độ bẻ cong nội dung phía sau kính của thấu kính. Truyền vào shader như cường độ khúc xạ.</string>
+    <string name="HihigramGlassEdgeThickness">Độ dày viền thấu kính</string>
+    <string name="HihigramGlassEdgeThicknessDesc">Độ rộng của dải khúc xạ dọc viền, ánh xạ sang độ dày của đối tượng vẽ.</string>
+    <string name="HihigramGlassRefractiveIndex">Chiết suất</string>
+    <string name="HihigramGlassRefractiveIndexDesc">Lưu từ 1,00 đến 2,00 và truyền vào shader. Các phiên bản công cụ cũ hơn sẽ bỏ qua giá trị này.</string>
+    <string name="HihigramGlassDispersion">Tán sắc sắc thái</string>
+    <string name="HihigramGlassDispersionDesc">Chỉ được lưu và mô phỏng trong bản xem trước. Shader thấu kính của Telegram không có đầu vào tán sắc theo từng kênh màu.</string>
+    <string name="HihigramGlassSurfaceExpansion">Mở rộng bề mặt</string>
+    <string name="HihigramGlassSurfaceExpansionDesc">Chỉ được lưu và áp dụng cho phần tô của bản xem trước. Phạm vi kính toàn cục do từng màn hình quản lý.</string>
+</resources>

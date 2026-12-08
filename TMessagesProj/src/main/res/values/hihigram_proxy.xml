@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramProxyScraper">MTProto Proxy Scraper</string>
+    <string name="HihigramProxyScraperEnable">Enable proxy scraper</string>
+    <string name="HihigramProxyScraperInfo">Fetches the latest %1$d messages from @ProxyMTProto and lists the MTProto proxy links found in them.</string>
+    <string name="HihigramProxyFetch">Fetch proxies</string>
+    <string name="HihigramProxyRefresh">Refresh</string>
+    <string name="HihigramProxyLoading">Fetching proxy links...</string>
+    <string name="HihigramProxyEmpty">No proxy links found in the recent messages.</string>
+    <string name="HihigramProxyError">Unable to fetch proxies. Check your connection and try again.</string>
+    <string name="HihigramProxyDisabled">This feature is turned off in Hihigram settings.</string>
+    <string name="HihigramProxyFound">Found proxies</string>
+    <string name="HihigramProxySecret">Secret</string>
+    <string name="HihigramProxyAdd">Add</string>
+    <string name="HihigramProxySaved">Saved</string>
+    <string name="HihigramProxyHideSponsor">Hide proxy sponsor channel</string>
+    <string name="HihigramProxyHideSponsorInfo">Hides only the channel promoted by your MTProto proxy from the chat list. Other sponsored messages are not affected.</string>
+</resources>

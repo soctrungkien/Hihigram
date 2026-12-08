@@ -1029,7 +1029,8 @@ public class MessageHelper extends BaseController {
         if (message == null) {
             return false;
         }
-        if (!AyuFilter.shouldHideFilteredMessages() && !AyuFilter.shouldHideIgnoredBlockedMessages()) {
+        if (!AyuFilter.shouldHideFilteredMessages() && !AyuFilter.shouldHideIgnoredBlockedMessages()
+                && !AyuFilter.hidesReferralMessages()) {
             return false;
         }
         MessageObject msgObj = new MessageObject(currentAccount, message, false, false);

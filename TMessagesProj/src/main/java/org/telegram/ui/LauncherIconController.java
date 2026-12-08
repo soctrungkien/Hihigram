@@ -52,6 +52,8 @@ public class LauncherIconController {
         HIHIGRAM("HihigramIcon", R.drawable.ic_launcher_hihigram_background, R.drawable.ic_launcher_hihigram_foreground, R.string.AppIconHihigram),
         DEFAULT("DefaultIcon", R.mipmap.ic_launcher_nagram, R.mipmap.icon_background_nagram, R.string.AppIconNagram),
         GOOGLE("GoogleIcon", R.mipmap.icon_background_google, R.mipmap.icon_foreground_google, R.string.AppIconGoogle),
+        GOOGLE2026("Google2026Icon", R.drawable.ic_launcher_nagram_google2026_background, R.drawable.ic_launcher_nagram_google2026_foreground, R.string.AppIconGoogle2026),
+        MONET("MonetIcon", R.drawable.ic_launcher_nagram_monet_background, R.drawable.ic_launcher_nagram_monet_foreground, R.string.AppIconMonet),
         COLORFUL("ColorfulIcon", R.mipmap.icon_background_colorful, R.mipmap.icon_foreground_colorful, R.string.AppIconColorful),
         DARKGREEN("DarkGreenIcon", R.mipmap.icon_background_darkgreen, R.mipmap.icon_foreground_darkgreen, R.string.AppIconDarkGreen),
         NEON("NeonIcon", R.mipmap.icon_background_neon, R.mipmap.icon_foreground_neon, R.string.AppIconNeon),

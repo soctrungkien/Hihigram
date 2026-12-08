@@ -24,6 +24,15 @@ chaq_inspect/
 __pycache__/
 *.py[cod]
 
+# analyzer suite is downloaded at build time; never commit generated copies
+TMessagesProj/src/main/assets/plugin_analyzer/
+**/libextera_analyzer.so
+**/plugin_analyzer/texts.json
+**/plugin_analyzer/build_id
+**/plugin_analyzer/release
+temp/analyzer/
+**/temp/analyzer/
+
 # local build logs
 build_*.log
 

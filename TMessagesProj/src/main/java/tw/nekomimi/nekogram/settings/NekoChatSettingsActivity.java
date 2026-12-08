@@ -76,6 +76,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
 import tw.nekomimi.nekogram.helpers.TranscribeHelper;
+import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import tw.nekomimi.nekogram.ui.cells.DoubleTapPreviewCell;
@@ -519,6 +520,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell hideReactionsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactions()));
     private final AbstractConfigCell autoReadRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAutoRead(), getString(R.string.HihigramAutoReadDefaultAbout)));
     private final AbstractConfigCell autoReadRulesRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramAutoReadRulesHeader", getString(R.string.HihigramAutoReadRulesHeader), getString(R.string.HihigramAutoReadRulesAbout), 0, true, () -> presentFragment(new HihigramAutoReadActivity(currentAccount))));
+    private final AbstractConfigCell hideReferralMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReferralMessages()));
     private final AbstractConfigCell collapseKeyboardAfterSendRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseKeyboardAfterSend()));
     private final AbstractConfigCell dividerInteractions = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -723,6 +725,9 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                     messageSettingsPreviewCell.refresh();
                 }
                 getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
+            } else if (key.equals(NaConfig.INSTANCE.getHideReferralMessages().getKey())) {
+                AyuFilter.invalidateFilteredCache();
+                getNotificationCenter().postNotificationName(NotificationCenter.regexFiltersUpdated);
             } else if (key.equals(NekoConfig.disableProximityEvents.getKey())) {
                 MediaController.getInstance().recreateProximityWakeLock();
             } else if (key.equals(NekoConfig.showSeconds.getKey())

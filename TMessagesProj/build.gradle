@@ -113,6 +113,39 @@ def abiToNdkTriple = [
     'x86_64'     : 'x86_64-linux-android',
 ]
 
+// Full analyzer/check suite is fetched at build time; none of these files live in git.
+// The script knows only arm64-v8a/armeabi-v7a, so filter the plugin ABI list to those.
+def pluginAnalyzerAbis = pluginAbis.findAll {
+    it in ['arm64-v8a', 'armeabi-v7a'] && (nativeTarget.isBlank() || it == nativeTarget)
+}
+def pluginAnalyzerLibsDir = file("$buildDir/generated/pluginAnalyzerJniLibs")
+def pluginAnalyzerAssetsDir = file("$buildDir/generated/pluginAnalyzerAssets")
+def pluginAnalyzerScript = ['tools/download_analyzer.py', 'Tools/download_analyzer.py']
+        .collect { rootProject.file(it) }.find { it.isFile() }
+// Beta builds may use prerelease analyzer releases; set ANALYZER_ALLOW_BETA=0 to pin stable ones.
+def analyzerBetaOverride = (System.getenv('ANALYZER_ALLOW_BETA') ?: '1').trim().toLowerCase()
+def pluginAnalyzerAllowBeta = analyzerBetaOverride in ['0', 'false', 'no'] ? '0' : '1'
+def findPythonExecutable = {
+    def names = OperatingSystem.current().windows
+            ? ['python.exe', 'python3.exe', 'python', 'python3']
+            : ['python3', 'python']
+    for (String dir : (System.getenv('PATH') ?: '').split(File.pathSeparator)) {
+        if (dir.isBlank()) {
+            continue
+        }
+        def directory = new File(dir.replaceAll(/^"|"$/, ''))
+        for (String name : names) {
+            def candidate = new File(directory, name)
+            if (candidate.isFile() && candidate.canExecute()) {
+                return candidate.absolutePath
+            }
+        }
+    }
+    return null
+}
+def pluginAnalyzerPython = findPythonExecutable()
+def pluginAnalyzerSkipped = nativeTarget == 'SKIP' || pluginAnalyzerAbis.isEmpty()
+
 def ndkHostTag = {
     if (OperatingSystem.current().windows) {
         return 'windows-x86_64'
@@ -319,7 +352,38 @@ android {
     // Generated build.json carries the hashes of the assets packaged in this build.
     sourceSets.plugin.assets.srcDirs += "$buildDir/generated/chaquopyBuildJson"
 
+    // Analyzer binaries/metadata are downloaded by downloadPluginAnalyzer (plugin flavor only).
+    sourceSets.plugin.jniLibs.srcDirs += pluginAnalyzerLibsDir
+    sourceSets.plugin.assets.srcDirs += pluginAnalyzerAssetsDir
+
     namespace = 'org.telegram.messenger'
+}
+
+tasks.register('downloadPluginAnalyzer', Exec) {
+    onlyIf {
+        if (pluginAnalyzerSkipped) {
+            return false
+        }
+        if (pluginAnalyzerScript == null) {
+            throw new GradleException('tools/download_analyzer.py is missing; restore it to build the plugin analyzer.')
+        }
+        if (pluginAnalyzerPython == null) {
+            throw new GradleException('No python/python3 executable found on PATH; it is required to download the plugin analyzer.')
+        }
+        return true
+    }
+    executable pluginAnalyzerPython ?: 'python'
+    workingDir rootProject.projectDir
+    args pluginAnalyzerScript?.absolutePath ?: '', pluginAnalyzerLibsDir.absolutePath,
+            pluginAnalyzerAssetsDir.absolutePath, pluginAnalyzerAllowBeta, pluginAnalyzerAbis.join(',')
+    if (pluginAnalyzerScript != null) {
+        inputs.file(pluginAnalyzerScript)
+    }
+    inputs.property('abis', pluginAnalyzerAbis.join(','))
+    inputs.property('allowBeta', pluginAnalyzerAllowBeta)
+    inputs.property('python', pluginAnalyzerPython ?: 'python')
+    outputs.dir(pluginAnalyzerLibsDir)
+    outputs.dir(pluginAnalyzerAssetsDir)
 }
 
 configurations {
@@ -572,7 +636,7 @@ androidComponents {
                           'stageChaquopyStdlibCommon', 'stageChaquopyAppImy', 'stageChaquopyBootstrap',
                           'stageChaquopyRequirements',
                           *chaquopyAbis.collect { "stageChaquopyStdlibAbi_${it}" },
-                          'generateChaquopyBuildJson')
+                          'generateChaquopyBuildJson', 'downloadPluginAnalyzer')
             }
         }
     }

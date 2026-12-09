@@ -8,7 +8,11 @@ import android.animation.AnimatorSet;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Build;
+import android.util.TypedValue;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -25,7 +29,9 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.SeekBarView;
 import org.telegram.ui.Components.UndoView;
 
 import java.util.ArrayList;
@@ -43,7 +49,6 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import xyz.nextalone.nagram.NaConfig;
-import xyz.nextalone.nagram.glass.HihigramGlassStudioActivity;
 
 @SuppressWarnings("unused")
 public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity {
@@ -93,23 +98,13 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             getString(R.string.CustomEmojiSendModeSticker),
             getString(R.string.CustomEmojiSendModeHihigramTag)
     }, null));
-    private final AbstractConfigCell hihigramGlassStudioRow = cellGroup.appendCell(new ConfigCellTextCheckIcon(null, "HihigramGlassStudio", getString(R.string.HihigramGlassStudio), null, R.drawable.msg_bot, false, () -> presentFragment(new HihigramGlassStudioActivity())));
     private final AbstractConfigCell unlimitedPinnedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedPinnedDialogs, getString(R.string.UnlimitedPinnedDialogsAbout)));
     private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, getString(R.string.UnlimitedFavoredStickersAbout)));
     private final AbstractConfigCell dividerGeneral = cellGroup.appendCell(new ConfigCellDivider());
 
     // Connections
     private final AbstractConfigCell headerConnection = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Connection)));
-    private final AbstractConfigCell downloadSpeedBoostRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.downloadSpeedBoost, new String[]{
-            getString(R.string.DownloadSpeedBoostNone),
-            getString(R.string.DownloadSpeedBoostAverage),
-            getString(R.string.DownloadSpeedBoostExtreme)
-    }, null));
-    private final AbstractConfigCell uploadSpeedBoostRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.uploadSpeedBoost, new String[]{
-            getString(R.string.UploadSpeedBoostNone),
-            getString(R.string.UploadSpeedBoostAverage),
-            getString(R.string.UploadSpeedBoostExtreme)
-    }, null));
+    private final AbstractConfigCell speedBoostRow = cellGroup.appendCell(new ConfigCellCustom("SpeedBoost", ConfigCellCustom.CUSTOM_ITEM_SpeedBoost, false));
     private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
 
     // Media
@@ -329,8 +324,18 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         }
 
         @Override
+        protected View onCreateCustomViewHolder(@NonNull ViewGroup parent, int viewType) {
+            if (viewType == ConfigCellCustom.CUSTOM_ITEM_SpeedBoost) {
+                return new SpeedBoostCell(parent.getContext());
+            }
+            return super.onCreateCustomViewHolder(parent, viewType);
+        }
+
+        @Override
         protected void onBindCustomViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-            if (holder.itemView instanceof TextCheckCell textCheckCell) {
+            if (holder.itemView instanceof SpeedBoostCell speedBoostCell) {
+                speedBoostCell.bind();
+            } else if (holder.itemView instanceof TextCheckCell textCheckCell) {
                 textCheckCell.setEnabled(true, null);
                 if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
                     textCheckCell.setTextAndValueAndCheck(getString(R.string.SensitiveDisableFiltering), getString(R.string.SensitiveAbout), sensitiveEnabled, true, true);
@@ -345,6 +350,81 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     textSettingsCell.setTextAndValue(getString(R.string.customGroupVoipAudioBitrate), value, true);
                 }
             }
+        }
+    }
+
+    private class SpeedBoostCell extends LinearLayout {
+        private final TextView downloadLabel;
+        private final SeekBarView downloadBar;
+        private final TextCheckCell uploadCell;
+
+        SpeedBoostCell(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+            setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(10), AndroidUtilities.dp(21), AndroidUtilities.dp(2));
+
+            downloadLabel = new TextView(context);
+            downloadLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            downloadLabel.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            addView(downloadLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+            downloadBar = new SeekBarView(context, true, getResourceProvider());
+            downloadBar.setReportChanges(true);
+            downloadBar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
+                @Override
+                public void onSeekBarDrag(boolean stop, float progress) {
+                    int level = Math.max(0, Math.min(2, Math.round(progress * 2)));
+                    if (NekoConfig.downloadSpeedBoost.Int() != level) {
+                        NekoConfig.downloadSpeedBoost.setConfigInt(level);
+                    }
+                    updateDownloadLabel(level);
+                }
+
+                @Override
+                public void onSeekBarPressed(boolean pressed) {
+                    if (!pressed) {
+                        NekoConfig.downloadSpeedBoost.saveConfig();
+                    }
+                }
+
+                @Override
+                public CharSequence getContentDescription() {
+                    return downloadLabel.getText();
+                }
+
+                @Override
+                public int getStepsCount() {
+                    return 2;
+                }
+            });
+            addView(downloadBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38));
+
+            uploadCell = new TextCheckCell(context, getResourceProvider());
+            uploadCell.setOnClickListener(v -> {
+                boolean enabled = NekoConfig.uploadSpeedBoost.Int() == NekoConfig.BOOST_NONE;
+                NekoConfig.uploadSpeedBoost.setConfigInt(enabled ? NekoConfig.BOOST_AVERAGE : NekoConfig.BOOST_NONE);
+                NekoConfig.uploadSpeedBoost.saveConfig();
+                ((TextCheckCell) v).setChecked(enabled);
+            });
+            addView(uploadCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            bind();
+        }
+
+        void bind() {
+            int level = Math.max(0, Math.min(2, NekoConfig.downloadSpeedBoost.Int()));
+            downloadBar.setProgress(level / 2f);
+            updateDownloadLabel(level);
+            uploadCell.setTextAndCheck(getString(R.string.uploadSpeedBoost),
+                    NekoConfig.uploadSpeedBoost.Int() != NekoConfig.BOOST_NONE, false);
+        }
+
+        private void updateDownloadLabel(int level) {
+            String value = level == 0 ? getString(R.string.DownloadSpeedBoostNone)
+                    : level == 1 ? getString(R.string.DownloadSpeedBoostAverage)
+                    : getString(R.string.DownloadSpeedBoostExtreme);
+            String text = getString(R.string.downloadSpeedBoost) + ": " + value;
+            downloadLabel.setText(text);
+            downloadBar.setContentDescription(text);
         }
     }
 

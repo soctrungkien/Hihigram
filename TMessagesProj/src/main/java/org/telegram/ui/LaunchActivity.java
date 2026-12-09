@@ -7568,10 +7568,24 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         int percent = LiteMode.getBatteryLevel();
+        final String percentText = String.format("%d%%", percent);
+        String subtitle = LocaleController.getString(R.string.LowPowerEnabledSubtitle);
+        try {
+            subtitle = String.format(subtitle, percentText);
+        } catch (Exception ignored) {
+            subtitle = null;
+        }
+        if (subtitle == null || subtitle.startsWith("LOC_ERR")) {
+            try {
+                subtitle = String.format(ApplicationLoader.applicationContext.getString(R.string.LowPowerEnabledSubtitle), percentText);
+            } catch (Exception ignored) {
+                subtitle = percentText;
+            }
+        }
         BulletinFactory.of(lastFragment).createSimpleBulletin(
             new BatteryDrawable(percent / 100F, Color.WHITE, lastFragment.getThemedColor(Theme.key_dialogSwipeRemove), 1.3f),
             LocaleController.getString(R.string.LowPowerEnabledTitle),
-            LocaleController.formatString("LowPowerEnabledSubtitle", R.string.LowPowerEnabledSubtitle, String.format("%d%%", percent)),
+            subtitle,
             LocaleController.getString(R.string.Disable),
             () -> presentFragment(new LiteModeSettingsActivity())
         ).setDuration(Bulletin.DURATION_PROLONG).show();

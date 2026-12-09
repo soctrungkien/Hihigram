@@ -312,7 +312,6 @@ public class ApplicationLoader extends Application {
         SharedConfig.loadConfig();
         NekoConfig.init();
         NaConfig.init();
-        xyz.nextalone.nagram.glass.HihigramGlassStudio.apply();
         LastSeenHelper.preload();
         ExteraConfig.init();
         installPluginCrashHandler();

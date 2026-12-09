@@ -174,7 +174,29 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell disableAvatarBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableAvatarBlur()));
     private final AbstractConfigCell forceLiquidGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceLiquidGlass()));
     private final AbstractConfigCell bypassLiteModeForGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassLiteModeForGlass()));
+    private final AbstractConfigCell forceChristmasHatRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceChristmasHat()));
+    private final AbstractConfigCell forceFireworksRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceFireworks()));
     private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.ForceSnow));
+    private final AbstractConfigCell headerMessageMotion = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramMessageMotion)));
+    private final AbstractConfigCell messageMotionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageMotion()));
+    private final AbstractConfigCell messageMotionIncomingRow = cellGroup.appendCell(new ConfigCellSelectBox("MessageMotionIncoming", NaConfig.INSTANCE.getMessageMotionInStyle(), new String[]{
+            getString(R.string.HihigramMessageMotionPop),
+            getString(R.string.HihigramMessageMotionSmooth),
+            getString(R.string.HihigramMessageMotionSlide),
+            getString(R.string.HihigramMessageMotionFade)
+    }, null));
+    private final AbstractConfigCell messageMotionOutgoingRow = cellGroup.appendCell(new ConfigCellSelectBox("MessageMotionOutgoing", NaConfig.INSTANCE.getMessageMotionOutStyle(), new String[]{
+            getString(R.string.HihigramMessageMotionPop),
+            getString(R.string.HihigramMessageMotionSmooth),
+            getString(R.string.HihigramMessageMotionSlide),
+            getString(R.string.HihigramMessageMotionFade)
+    }, null));
+    private final AbstractConfigCell messageMotionSpeedRow = cellGroup.appendCell(new ConfigCellSelectBox("MessageMotionSpeed", NaConfig.INSTANCE.getMessageMotionSpeed(), new String[]{
+            getString(R.string.HihigramMessageMotionSlow),
+            getString(R.string.HihigramMessageMotionNormal),
+            getString(R.string.HihigramMessageMotionFast)
+    }, null));
+    private final AbstractConfigCell messageMotionCascadeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageMotionCascade()));
     private final AbstractConfigCell dividerBlur = cellGroup.appendCell(new ConfigCellDivider());
 
     @Override
@@ -327,6 +349,9 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
                 if (chatListPreviewCell != null) {
                     chatListPreviewCell.refresh();
                 }
+            } else if (key.equals(NaConfig.INSTANCE.getForceChristmasHat().getKey())) {
+                Theme.resetHolidayDrawable();
+                getNotificationCenter().postNotificationName(NotificationCenter.invalidateMotionBackground);
             } else if (key.equals(NaConfig.INSTANCE.getCustomTitle().getKey())
                     || key.equals(NaConfig.INSTANCE.getFolderNameAsTitle().getKey())) {
                 if (chatListPreviewCell != null) {

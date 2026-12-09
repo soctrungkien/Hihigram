@@ -26,7 +26,6 @@ import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.utils.glass.positions.GlassPositionsArray;
 import org.telegram.utils.glass.positions.GlassPositionsMerger;
 
-import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
 import me.vkryl.core.BitwiseUtils;
@@ -76,47 +75,6 @@ public class GlassEngine {
 
     public void registerDrawable(@NonNull View view, @NonNull GlassDrawable drawable) {
         viewPositionStates.add(new ViewPositionState(view, drawable));
-        trackStudioDrawable(drawable);
-    }
-
-    /**
-     * Drawables from every engine, kept weakly: a settings screen can push its parameters to the
-     * glass that is already on screen without each screen having to expose its own engine.
-     */
-    private static final ArrayList<WeakReference<GlassDrawable>> studioDrawables = new ArrayList<>();
-
-    private static void trackStudioDrawable(GlassDrawable drawable) {
-        for (int i = studioDrawables.size() - 1; i >= 0; i--) {
-            if (studioDrawables.get(i).get() == null) {
-                studioDrawables.remove(i);
-            }
-        }
-        for (int i = 0; i < studioDrawables.size(); i++) {
-            if (studioDrawables.get(i).get() == drawable) {
-                return;
-            }
-        }
-        studioDrawables.add(new WeakReference<>(drawable));
-    }
-
-    /** A snapshot: callers may mutate the glass while iterating it. */
-    public static ArrayList<GlassDrawable> getStudioDrawables() {
-        final ArrayList<GlassDrawable> result = new ArrayList<>();
-        for (WeakReference<GlassDrawable> reference : studioDrawables) {
-            final GlassDrawable drawable = reference.get();
-            if (drawable != null) {
-                result.add(drawable);
-            }
-        }
-        return result;
-    }
-
-    /** Rebuilds every glass display list after the parameters of the studio changed. */
-    public static void invalidateStudioGlass() {
-        glassSettingsGenerationId++;
-        for (GlassDrawable drawable : getStudioDrawables()) {
-            drawable.invalidateSelf();
-        }
     }
 
     private final RectF externalCapturePosition = new RectF();

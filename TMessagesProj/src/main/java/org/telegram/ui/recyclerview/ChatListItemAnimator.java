@@ -32,10 +32,12 @@ import org.telegram.ui.Cells.UserInfoCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.ChatGreetingsView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.MessageMotion;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ThanosEffect;
 import org.telegram.ui.TextMessageEnterTransition;
 import org.telegram.ui.VoiceMessageEnterTransition;
+import xyz.nextalone.nagram.NaConfig;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -245,6 +247,9 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
             Collections.sort(additions, (i1, i2) -> i2.itemView.getTop() - i1.itemView.getTop());
             for (RecyclerView.ViewHolder holder : additions) {
                 animateAddImpl(holder);
+                if (MessageMotion.isEnabled() && NaConfig.INSTANCE.getMessageMotionCascade().Bool()) {
+                    alphaEnterDelay += 35;
+                }
             }
             additions.clear();
         }
@@ -327,13 +332,20 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
     public boolean animateAdd(RecyclerView.ViewHolder holder) {
         resetAnimation(holder);
         holder.itemView.setAlpha(0);
+        final boolean motion = MessageMotion.isEnabled();
+        final boolean outgoing = MessageMotion.isOutgoing(holder.itemView);
+        final int motionStyle = motion ? MessageMotion.getStyle(outgoing) : MessageMotion.STYLE_POP;
         if (!shouldAnimateEnterFromBottom) {
-            holder.itemView.setScaleX(0.9f);
-            holder.itemView.setScaleY(0.9f);
+            final float scale = motion ? MessageMotion.getStartScale(motionStyle) : 0.9f;
+            holder.itemView.setScaleX(scale);
+            holder.itemView.setScaleY(scale);
         } else {
             if (holder.itemView instanceof ChatMessageCell) {
                 ((ChatMessageCell) holder.itemView).getTransitionParams().messageEntering = true;
             }
+        }
+        if (motion && motionStyle == MessageMotion.STYLE_SLIDE) {
+            holder.itemView.setTranslationX(MessageMotion.getSlideOffset(holder.itemView, outgoing));
         }
         mPendingAdditions.add(holder);
         return true;
@@ -343,11 +355,17 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
         final View view = holder.itemView;
         final ViewPropertyAnimator animation = view.animate();
         mAddAnimations.add(holder);
+        final boolean motion = MessageMotion.isEnabled();
+        final boolean outgoing = MessageMotion.isOutgoing(view);
+        final int motionStyle = motion ? MessageMotion.getStyle(outgoing) : MessageMotion.STYLE_POP;
         view.setTranslationY(addedItemsHeight);
-        holder.itemView.setScaleX(1);
-        holder.itemView.setScaleY(1);
+        if (!motion) {
+            holder.itemView.setScaleX(1);
+            holder.itemView.setScaleY(1);
+        }
         ChatMessageCell chatMessageCell = holder.itemView instanceof ChatMessageCell ? (ChatMessageCell) holder.itemView : null;
-        if (!(chatMessageCell != null && chatMessageCell.getTransitionParams().ignoreAlpha)) {
+        final boolean ignoreAlpha = chatMessageCell != null && chatMessageCell.getTransitionParams().ignoreAlpha;
+        if (!ignoreAlpha && !motion) {
             holder.itemView.setAlpha(1);
         }
         if (activity != null && chatMessageCell != null && activity.animatingMessageObjects.contains(chatMessageCell.getMessageObject())) {
@@ -367,9 +385,22 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
                 activity.getChatActivityEnterView().startMessageTransition();
             }
         }
-        animation.translationY(0).setDuration(getMoveDuration())
-                .setInterpolator(translationInterpolator)
-                .setListener(new AnimatorListenerAdapter() {
+        if (motion) {
+            animation.translationY(0)
+                    .setDuration(MessageMotion.getDuration(getMoveDuration()))
+                    .setInterpolator(MessageMotion.getInterpolator(motionStyle));
+            if (!ignoreAlpha) {
+                animation.alpha(1f);
+            }
+            animation.scaleX(1f).scaleY(1f);
+            if (motionStyle == MessageMotion.STYLE_SLIDE) {
+                animation.translationX(0);
+            }
+        } else {
+            animation.translationY(0).setDuration(getMoveDuration())
+                    .setInterpolator(translationInterpolator);
+        }
+        animation.setListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationStart(Animator animator) {
                         dispatchAddStarting(holder);
@@ -1399,6 +1430,9 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
         }
         final View view = holder.itemView;
         mAddAnimations.add(holder);
+        final boolean motion = MessageMotion.isEnabled() && holder != greetingsSticker;
+        final boolean outgoing = MessageMotion.isOutgoing(view);
+        final int motionStyle = motion ? MessageMotion.getStyle(outgoing) : MessageMotion.STYLE_POP;
         if (holder == greetingsSticker) {
             view.setAlpha(1f);
         }
@@ -1496,21 +1530,30 @@ public class ChatListItemAnimator extends DefaultItemAnimator {
         view.setAlpha(0f);
         animatorSet.playTogether(ObjectAnimator.ofFloat(view, View.ALPHA, view.getAlpha(), 1f));
         if (useScale) {
-            view.setScaleX(0.9f);
-            view.setScaleY(0.9f);
+            final float startScale = motion ? MessageMotion.getStartScale(motionStyle) : 0.9f;
+            view.setScaleX(startScale);
+            view.setScaleY(startScale);
             animatorSet.playTogether(ObjectAnimator.ofFloat(view, View.SCALE_Y, view.getScaleY(), 1f));
             animatorSet.playTogether(ObjectAnimator.ofFloat(view, View.SCALE_X, view.getScaleX(), 1f));
         } else {
             view.setScaleX(1f);
             view.setScaleY(1f);
         }
+        if (motion && motionStyle == MessageMotion.STYLE_SLIDE && view instanceof ChatMessageCell) {
+            final float slideOffset = MessageMotion.getSlideOffset(view, outgoing);
+            view.setTranslationX(slideOffset);
+            animatorSet.playTogether(ObjectAnimator.ofFloat(view, View.TRANSLATION_X, slideOffset, 0f));
+        }
 
         if (holder == greetingsSticker) {
             animatorSet.setDuration(350);
             animatorSet.setInterpolator(new OvershootInterpolator());
         } else {
-            animatorSet.setStartDelay(currentDelay);
-            animatorSet.setDuration(DEFAULT_DURATION);
+            animatorSet.setStartDelay(currentDelay + alphaEnterDelay);
+            animatorSet.setDuration(motion ? MessageMotion.getDuration(DEFAULT_DURATION) : DEFAULT_DURATION);
+            if (motion) {
+                animatorSet.setInterpolator(MessageMotion.getInterpolator(motionStyle));
+            }
         }
 
         animatorSet.addListener(new AnimatorListenerAdapter() {

@@ -164,6 +164,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell showForwardCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowForwardCount()));
     private final AbstractConfigCell blurMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBlurMessages(), getString(R.string.HihigramBlurMessagesAbout)));
     private final AbstractConfigCell messageTransparencyRow = cellGroup.appendCell(new ConfigCellCustom("HihigramMessageTransparency", ConfigCellCustom.CUSTOM_ITEM_MessageTransparency, false));
+    private final AbstractConfigCell sendLongMessagesAsFileRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSendLongMessagesAsFile(), getString(R.string.HihigramSendLongMessagesAsFileAbout)));
+    private final AbstractConfigCell longMessageFileNameRow = cellGroup.appendCell(new ConfigCellTextInput(getString(R.string.HihigramLongMessageFileName), NaConfig.INSTANCE.getLongMessageFileName(), getString(R.string.HihigramLongMessageFileNameHint), null,
+            (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getLongMessageFileName().defaultValue : input));
+    private final AbstractConfigCell unlimitedSelectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedSelection(), getString(R.string.HihigramUnlimitedSelectionAbout)));
+    private final AbstractConfigCell unlimitedRoundVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedRoundVideo(), getString(R.string.HihigramUnlimitedRoundVideoAbout)));
     private final AbstractConfigCell dividerMessages = cellGroup.appendCell(new ConfigCellDivider());
 
     // Chats

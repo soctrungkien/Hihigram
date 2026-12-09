@@ -586,7 +586,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
             }
-            if (Theme.canStartHolidayAnimation()) {
+            if (NaConfig.INSTANCE.getForceFireworks().Bool()) {
+                if (snowflakesEffect != null) {
+                    snowflakesEffect = null;
+                }
+                if (fireworksEffect == null) {
+                    fireworksEffect = new FireworksEffect();
+                }
+            } else if (Theme.canStartHolidayAnimation()) {
                 if (snowflakesEffect == null) {
                     snowflakesEffect = new SnowflakesEffect(0);
                     snowflakesEffect.occupyStatusBar = occupyStatusBar;

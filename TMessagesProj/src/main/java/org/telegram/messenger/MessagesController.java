@@ -9819,6 +9819,21 @@ public class MessagesController extends BaseController implements NotificationCe
             return;
         }
 
+        // Telegram accepts at most 100 message ids per delete request. Split larger
+        // selections into batches instead of letting the server reject all of them.
+        if (NaConfig.INSTANCE.getUnlimitedSelection().Bool() && taskId == 0
+                && messages != null && messages.size() > 100
+                && (randoms == null || randoms.isEmpty())) {
+            final int total = messages.size();
+            for (int start = 0; start < total; start += 100) {
+                final int end = Math.min(start + 100, total);
+                deleteMessages(new ArrayList<>(messages.subList(start, end)), null, encryptedChat,
+                        dialogId, forAll, mode, cacheOnly, 0, null, topicId,
+                        movedToScheduled, movedToScheduledMessageId);
+            }
+            return;
+        }
+
         // --- AyuGram hook
         int ayuDeletedMessagesCount = 0;
         if (!scheduled && !quickReplies && NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() && messages != null && !messages.isEmpty()) {

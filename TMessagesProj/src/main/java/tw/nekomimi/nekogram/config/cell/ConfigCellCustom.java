@@ -29,6 +29,7 @@ public class ConfigCellCustom extends AbstractConfigCell implements WithKey {
     public static final int CUSTOM_ITEM_AyuSaveModeAll = 980;
     public static final int CUSTOM_ITEM_AyuSaveModeSelected = 979;
     public static final int CUSTOM_ITEM_MessageTransparency = 978;
+    public static final int CUSTOM_ITEM_SpeedBoost = 977;
 
     public final int type;
     public boolean enabled;

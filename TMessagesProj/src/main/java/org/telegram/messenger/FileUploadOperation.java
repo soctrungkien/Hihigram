@@ -369,7 +369,9 @@ public class FileUploadOperation {
                 // upload.saveFilePart accepts at most 512 KB per part; 1 MB is only
                 // valid for saveBigFilePart. Sending 1 MB for a normal file makes the
                 // server reject every part and the upload appears to stand still.
-                final int maxChunkSize = isBigFile ? minUploadChunkSizeExtreme : minUploadChunkSizeBoost;
+                // Even big files are kept at 512 KB: some DCs reject 1 MB parts too
+                // (see Nekogram's FileUploadOperation), so raise parallelism instead.
+                final int maxChunkSize = minUploadChunkSizeBoost;
                 if (uploadChunkSize > maxChunkSize) {
                     uploadChunkSize = maxChunkSize;
                 }

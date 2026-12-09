@@ -846,7 +846,8 @@ public final class InstantCameraView2 extends InstantCameraViewBase {
 
         @Override
         public void onPreviewReady(long durationMs, long trimStartMs, long trimEndMs) {
-            progressView.setProgress(durationMs / 60_000f);
+            final long maximumDurationMs = session != null ? session.getStateInfo().getMaximumDurationMs() : 60_000L;
+            progressView.setProgress(maximumDurationMs > 0 ? durationMs / (float) maximumDurationMs : 0f);
             muted = false;
             muteImageView.setAlpha(0f);
             // A send deferred while pausing finishes right away; the host already left the

@@ -70,6 +70,8 @@ import androidx.core.graphics.ColorUtils;
 
 import androidx.media3.exoplayer.ExoPlayer;
 
+import com.exteragram.messenger.utils.system.SystemUtils;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.AutoDeleteMediaTask;
@@ -635,7 +637,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         rect.set(x - dp(8), y - dp(8), x + cameraContainer.getMeasuredWidth() + dp(8), y + cameraContainer.getMeasuredHeight() + dp(8));
         if (recording) {
             recordedTime = System.currentTimeMillis() - recordStartTime + recordPlusTime;
-            progress = Math.min(1f, recordedTime / 60000.0f);
+            final long maxDuration = Math.max(1, SystemUtils.getRoundVideoMaxDurationMs());
+            progress = Math.min(1f, recordedTime / (float) maxDuration);
             invalidate();
         }
 
@@ -2596,10 +2599,11 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         for (int a = input.lastWroteBuffer; a <= input.results; a++) {
                             if (a < input.results) {
                                 long totalTime = input.offset[a] - audioStartTime;
-                                if (!running && (input.offset[a] >= videoLast - desyncTime || totalTime >= 60_000000)) {
+                                final long maxRecordedTimeUs = SystemUtils.getRoundVideoMaxDurationMs() * 1000L;
+                                if (!running && (input.offset[a] >= videoLast - desyncTime || totalTime >= maxRecordedTimeUs)) {
                                     if (BuildVars.LOGS_ENABLED) {
-                                        if (totalTime >= 60_000000) {
-                                            FileLog.d("InstantCamera stop audio encoding because recorded time more than 60s");
+                                        if (totalTime >= maxRecordedTimeUs) {
+                                            FileLog.d("InstantCamera stop audio encoding because recorded time reached the limit");
                                         } else {
                                             FileLog.d("InstantCamera stop audio encoding because of stoped video recording at " + input.offset[a] + " last video " + videoLast);
                                         }

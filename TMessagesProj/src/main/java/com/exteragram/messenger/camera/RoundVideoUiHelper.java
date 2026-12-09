@@ -32,6 +32,7 @@ import com.exteragram.messenger.VideoMessagesCamera;
 import com.exteragram.messenger.debug.DebugConfig;
 import com.exteragram.messenger.debug.DebugOverlayView;
 import com.exteragram.messenger.utils.system.SystemUtils;
+import xyz.nextalone.nagram.NaConfig;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.Utilities;
@@ -61,7 +62,9 @@ public final class RoundVideoUiHelper {
         builder.setInitialFacing(frontface ? RoundVideoSession.CameraFacing.FRONT : RoundVideoSession.CameraFacing.BACK)
                 .setFrameRate(ExteraConfig.getExtendedFramesPerSecond() ? RoundVideoSession.FrameRate.FPS_60 : RoundVideoSession.FrameRate.FPS_30)
                 .setVideoBitrate(ExteraConfig.getExtendedFramesPerSecond() ? 12_000_000 : 8_000_000)
-                .setMaximumDurationMs(59_500L);
+                .setMaximumDurationMs(NaConfig.INSTANCE.getUnlimitedRoundVideo().Bool()
+                        ? SystemUtils.UNLIMITED_ROUND_VIDEO_DURATION_MS
+                        : 59_500L);
     }
 
     public static void onActiveFacingChanged(@NonNull RoundVideoSession.CameraFacing facing) {

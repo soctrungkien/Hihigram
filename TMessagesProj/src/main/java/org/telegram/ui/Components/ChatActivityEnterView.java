@@ -234,9 +234,11 @@ import org.telegram.utils.code.highlight.CodeHighlighting;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -9523,8 +9525,47 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     private boolean shouldSendTextAsDocument(CharSequence text) {
-        return text.length() > 4096 && parentFragment != null && parentFragment.editingMessageObject == null
+        return NaConfig.INSTANCE.getSendLongMessagesAsFile().Bool()
+                && text.length() > 4096 && parentFragment != null && parentFragment.editingMessageObject == null
                 && delegate != null && !delegate.hasForwardingMessages();
+    }
+
+    /** Builds the document name from the user pattern; {time} is replaced and unsafe characters are escaped. */
+    private static String getLongMessageFileName() {
+        String pattern = NaConfig.INSTANCE.getLongMessageFileName().String();
+        if (TextUtils.isEmpty(pattern)) {
+            pattern = "hihigram-text-{time}.md";
+        }
+        final String time = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        String name = pattern.replace("{time}", time);
+        if (!pattern.contains("{time}")) {
+            final int dot = name.lastIndexOf('.');
+            name = dot > 0 ? name.substring(0, dot) + "-" + time + name.substring(dot) : name + "-" + time;
+        }
+        return name.replaceAll("[\\\\/:*?\"<>|]", "_");
+    }
+
+    private static File createLongMessageFile() throws Exception {
+        final File dir = AndroidUtilities.getCacheDir();
+        final String baseName = getLongMessageFileName();
+        File file = new File(dir, baseName);
+        if (file.exists()) {
+            final int dot = baseName.lastIndexOf('.');
+            final String stem = dot > 0 ? baseName.substring(0, dot) : baseName;
+            final String suffix = dot > 0 ? baseName.substring(dot) : "";
+            for (int i = 2; file.exists(); i++) {
+                file = new File(dir, stem + "-" + i + suffix);
+            }
+        }
+        return file;
+    }
+
+    private static String getMimeTypeForFile(File file) {
+        final String name = file.getName().toLowerCase(Locale.US);
+        if (name.endsWith(".md") || name.endsWith(".markdown")) {
+            return "text/markdown";
+        }
+        return "text/plain";
     }
 
     // Share boundaries with paid-message counting, including expanded markers and hard splits.
@@ -9638,7 +9679,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         if (shouldSendTextAsDocument(text)) {
             try {
                 // A later send must not overwrite a file still being prepared or uploaded.
-                File tempFile = File.createTempFile("hihigram-text-", ".txt", AndroidUtilities.getCacheDir());
+                File tempFile = createLongMessageFile();
                 try (FileOutputStream fos = new FileOutputStream(tempFile)) {
                     fos.write(text.toString().getBytes("UTF-8"));
                 }
@@ -9652,7 +9693,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                         null,
                         null,
                         null,
-                        "text/plain",
+                        getMimeTypeForFile(tempFile),
                         dialog_id,
                         replyingMessageObject,
                         getThreadMessage(),
@@ -17101,7 +17142,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             int ms = (int) (t % 1000L) / 10;
 
             if (isInVideoMode()) {
-                if (t >= 59500 && !stoppedInternal) {
+                if (t >= 59500 && !stoppedInternal && !NaConfig.INSTANCE.getUnlimitedRoundVideo().Bool()) {
                     startedDraggingX = -1;
                     delegate.needStartRecordVideo(3, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
                     sendButton.setEffect(effectId = 0);

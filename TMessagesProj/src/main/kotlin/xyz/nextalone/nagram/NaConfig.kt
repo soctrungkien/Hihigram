@@ -1766,24 +1766,27 @@ object NaConfig {
     val pinnedSearchChannels = addConfig("HihigramPinnedSearchChannels", ConfigItem.configTypeBool, false)
     val scamWarning = addConfig("HihigramScamWarning", ConfigItem.configTypeBool, false)
     val hideReferralMessages = addConfig("HihigramHideReferralMessages", ConfigItem.configTypeBool, false)
+    val sendLongMessagesAsFile = addConfig("HihigramSendLongMessagesAsFile", ConfigItem.configTypeBool, true)
+    val longMessageFileName = addConfig("HihigramLongMessageFileName", ConfigItem.configTypeString, "hihigram-text-{time}.md")
+    val forceChristmasHat = addConfig("HihigramForceChristmasHat", ConfigItem.configTypeBool, false)
+    val forceFireworks = addConfig("HihigramForceFireworks", ConfigItem.configTypeBool, false)
+    val unlimitedSelection = addConfig("HihigramUnlimitedSelection", ConfigItem.configTypeBool, false)
+    val unlimitedRoundVideo = addConfig("HihigramUnlimitedRoundVideo", ConfigItem.configTypeBool, false)
+
+    // --- Message motion ---
+    // 0 Pop · 1 Smooth · 2 Slide · 3 Fade
+    val messageMotion = addConfig("HihigramMessageMotion", ConfigItem.configTypeBool, false)
+    val messageMotionInStyle = addConfig("HihigramMessageMotionInStyle", ConfigItem.configTypeInt, 0)
+    val messageMotionOutStyle = addConfig("HihigramMessageMotionOutStyle", ConfigItem.configTypeInt, 0)
+    // 0 Slow · 1 Normal · 2 Fast
+    val messageMotionSpeed = addConfig("HihigramMessageMotionSpeed", ConfigItem.configTypeInt, 1)
+    val messageMotionCascade = addConfig("HihigramMessageMotionCascade", ConfigItem.configTypeBool, true)
 
     // --- Proxy scraper and sponsor channel ---
     val hihigramProxyScraper = addConfig("HihigramProxyScraper", ConfigItem.configTypeBool, false)
     val hihigramHideProxySponsor = addConfig("HihigramHideProxySponsor", ConfigItem.configTypeBool, false)
     val hihigramProxyFetchLimit = addConfig("HihigramProxyFetchLimit", ConfigItem.configTypeInt, 20)
 
-    // --- Liquid Glass Studio ---
-    // 0 Default · 1 On · 2 Off · 3 Disable blur
-    val hihigramGlassMode = addConfig("HihigramGlassMode", ConfigItem.configTypeInt, 0)
-    // 0 iOS 26 · 1 Crystal · 2 Subtle · 3 Custom
-    val hihigramGlassPreset = addConfig("HihigramGlassPreset", ConfigItem.configTypeInt, 0)
-    val hihigramGlassTintOpacity = addConfig("HihigramGlassTintOpacity", ConfigItem.configTypeInt, 60)
-    val hihigramGlassBubbleOpacity = addConfig("HihigramGlassBubbleOpacity", ConfigItem.configTypeInt, 60)
-    val hihigramGlassRefraction = addConfig("HihigramGlassRefraction", ConfigItem.configTypeInt, 50)
-    val hihigramGlassEdgeThickness = addConfig("HihigramGlassEdgeThickness", ConfigItem.configTypeInt, 30)
-    val hihigramGlassRefractiveIndex = addConfig("HihigramGlassRefractiveIndex", ConfigItem.configTypeInt, 150)
-    val hihigramGlassDispersion = addConfig("HihigramGlassDispersion", ConfigItem.configTypeInt, 20)
-    val hihigramGlassSurfaceExpansion = addConfig("HihigramGlassSurfaceExpansion", ConfigItem.configTypeInt, 10)
     val premiumItemEmojiStatus =
         addConfig(
             "PremiumItemEmojiStatus",

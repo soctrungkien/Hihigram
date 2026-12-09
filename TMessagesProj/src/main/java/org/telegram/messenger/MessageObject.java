@@ -3978,6 +3978,19 @@ public class MessageObject {
     // links, link previews and bot buttons of incoming messages are hidden in chats with report spam bar until we write there
     public boolean linksHidden;
     private boolean textLinksHidden;
+    private byte referralLinkCache;
+
+    /**
+     * Referral links ({@code ?start=ref...}) are masked with a native spoiler; their link
+     * preview is hidden as well so the masked bubble does not leak the referred site.
+     * The result is cached because this is queried from layout and drawing code.
+     */
+    public boolean isReferralLinkMessage() {
+        if (referralLinkCache == 0) {
+            referralLinkCache = (byte) (AyuFilter.isReferralMessage(this) ? 1 : 2);
+        }
+        return referralLinkCache == 1;
+    }
 
     public boolean shouldHideLinks() {
         return messageOwner != null && messageOwner.peer_id != null && !isOut() && !isSponsored() && MessagesController.getInstance(currentAccount).isUntrustedDialog(getDialogId());
@@ -13479,7 +13492,7 @@ public class MessageObject {
     }
 
     public boolean hasLinkMediaToMakeSmall() {
-        final boolean hasLinkPreview = !isRestrictedMessage && !linksHidden && MessageObject.getMedia(messageOwner) instanceof TLRPC.TL_messageMediaWebPage && MessageObject.getMedia(messageOwner).webpage instanceof TLRPC.TL_webPage;
+        final boolean hasLinkPreview = !isRestrictedMessage && !linksHidden && !isReferralLinkMessage() && MessageObject.getMedia(messageOwner) instanceof TLRPC.TL_messageMediaWebPage && MessageObject.getMedia(messageOwner).webpage instanceof TLRPC.TL_webPage;
         final TLRPC.WebPage webpage = hasLinkPreview ? MessageObject.getMedia(messageOwner).webpage : null;
         final String webpageType = webpage != null ? webpage.type : null;
         return hasLinkPreview && !isGiveawayOrGiveawayResults() &&
@@ -13500,7 +13513,7 @@ public class MessageObject {
     }
 
     public boolean isLinkMediaSmall() {
-        final boolean hasLinkPreview = !isRestrictedMessage && !linksHidden && MessageObject.getMedia(messageOwner) instanceof TLRPC.TL_messageMediaWebPage && MessageObject.getMedia(messageOwner).webpage instanceof TLRPC.TL_webPage;
+        final boolean hasLinkPreview = !isRestrictedMessage && !linksHidden && !isReferralLinkMessage() && MessageObject.getMedia(messageOwner) instanceof TLRPC.TL_messageMediaWebPage && MessageObject.getMedia(messageOwner).webpage instanceof TLRPC.TL_webPage;
         final TLRPC.WebPage webpage = hasLinkPreview ? MessageObject.getMedia(messageOwner).webpage : null;
         final String webpageType = webpage != null ? webpage.type : null;
         return !(webpage != null && TextUtils.isEmpty(webpage.description) && TextUtils.isEmpty(webpage.title)) && (

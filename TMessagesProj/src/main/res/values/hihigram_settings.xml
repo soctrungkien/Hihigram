@@ -13,4 +13,27 @@
     <string name="HihigramBypassLiteMode">Ignore Lite Mode for Liquid Glass</string>
     <string name="HihigramSettingsDescription">A Telegram client with extra customization and everyday tools.</string>
     <string name="HihigramHideReferralMessages">Mask referral-link messages as spoilers</string>
+    <string name="HihigramUnlimitedSelection">Unlimited message selection</string>
+    <string name="HihigramUnlimitedSelectionAbout">Removes the limit on how many messages can be selected, forwarded or deleted at once.</string>
+    <string name="HihigramUnlimitedRoundVideo">Unlimited round video</string>
+    <string name="HihigramUnlimitedRoundVideoAbout">Removes the 60-second limit when recording round video messages.</string>
+    <string name="HihigramMessageMotion">Message motion</string>
+    <string name="HihigramMessageMotionEnable">Enable animations</string>
+    <string name="HihigramMessageMotionIncoming">Incoming style</string>
+    <string name="HihigramMessageMotionOutgoing">Outgoing style</string>
+    <string name="HihigramMessageMotionSpeed">Speed</string>
+    <string name="HihigramMessageMotionPop">Pop</string>
+    <string name="HihigramMessageMotionSmooth">Smooth</string>
+    <string name="HihigramMessageMotionSlide">Slide</string>
+    <string name="HihigramMessageMotionFade">Fade</string>
+    <string name="HihigramMessageMotionSlow">Slow</string>
+    <string name="HihigramMessageMotionNormal">Normal</string>
+    <string name="HihigramMessageMotionFast">Fast</string>
+    <string name="HihigramMessageMotionCascade">Cascade new messages</string>
+    <string name="HihigramSendLongMessagesAsFile">Send long messages as a file</string>
+    <string name="HihigramSendLongMessagesAsFileAbout">Messages longer than the Telegram limit are sent as one document instead of being split into several messages.</string>
+    <string name="HihigramLongMessageFileName">Long-message file name</string>
+    <string name="HihigramLongMessageFileNameHint">hihigram-text-{time}.md</string>
+    <string name="HihigramForceChristmasHat">Christmas hat on top bar</string>
+    <string name="HihigramForceFireworks">Fireworks on top bar</string>
 </resources>

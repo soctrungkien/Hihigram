@@ -41,6 +41,7 @@ import androidx.core.content.FileProvider;
 
 import com.exteragram.messenger.utils.network.RemoteUtils;
 import com.exteragram.messenger.utils.ui.UIUtil;
+import xyz.nextalone.nagram.NaConfig;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -63,6 +64,8 @@ public class SystemUtils {
     private static final long ROUND_VIDEO_MAX_FILE_SIZE_BYTES = 10L * 1024L * 1024L;
     private static final long ROUND_VIDEO_MAX_DURATION_MS = 60_000L;
     private static final long ROUND_VIDEO_MIN_DURATION_MS = 10_000L;
+    /** Twelve hours, matching the "0 = unlimited" cap used by the unlimited round video option. */
+    public static final long UNLIMITED_ROUND_VIDEO_DURATION_MS = 12L * 3600L * 1000L;
 
     private static final List<ExternalApp> externalApps = new ArrayList<>();
     public static Boolean isLensAvailable = null;
@@ -254,6 +257,9 @@ public class SystemUtils {
     }
 
     public static long getRoundVideoMaxDurationMs() {
+        if (NaConfig.INSTANCE.getUnlimitedRoundVideo().Bool()) {
+            return UNLIMITED_ROUND_VIDEO_DURATION_MS;
+        }
         long totalBitrate =
                 (Math.max(1, getRoundVideoBitrate()) + Math.max(0, getRoundAudioBitrate())) * 1024L;
 

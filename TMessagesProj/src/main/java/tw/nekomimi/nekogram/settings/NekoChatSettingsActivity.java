@@ -40,6 +40,7 @@ import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeDescription;
+import org.telegram.ui.TooManyCommunitiesActivity;
 import org.telegram.ui.Cells.CheckBoxCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextCheckCell2;
@@ -169,8 +170,10 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getLongMessageFileName().defaultValue : input));
     private final AbstractConfigCell unlimitedSelectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedSelection(), getString(R.string.HihigramUnlimitedSelectionAbout)));
     private final AbstractConfigCell unlimitedRoundVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedRoundVideo(), getString(R.string.HihigramUnlimitedRoundVideoAbout)));
-    private final AbstractConfigCell replyInsteadOfNoQuoteRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getReplyInsteadOfNoQuote()));
+
     private final AbstractConfigCell aiAgentModeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAiAgentMode()));
+    private final AbstractConfigCell leaveInactiveGroupsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("LeaveInactiveGroups", getString(R.string.HihigramLeaveInactiveGroups), getString(R.string.HihigramLeaveInactiveGroupsAbout), R.drawable.msg_delete, true, () ->
+            presentFragment(new TooManyCommunitiesActivity(TooManyCommunitiesActivity.TYPE_EDIT))));
     private final AbstractConfigCell dividerMessages = cellGroup.appendCell(new ConfigCellDivider());
 
     // Chats

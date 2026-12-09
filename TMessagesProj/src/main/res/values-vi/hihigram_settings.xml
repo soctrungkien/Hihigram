@@ -5,7 +5,7 @@
     <string name="HihigramExtrasPerformanceAbout">Mở thống kê CPU, bộ nhớ và mạng của ứng dụng. Dừng đo khi rời màn hình này.</string>
     <string name="HihigramExtrasPinnedAbout">Bật lối tắt tìm kiếm và quản lý kênh ghim cục bộ. Không tự động tham gia kênh.</string>
     <string name="HihigramExtrasSecurityAbout">Xem bảo vệ cục bộ và mở cài đặt mã khóa, xác minh hai bước cùng phiên đăng nhập của Telegram.</string>
-    <string name="MainTabsLiquidGlass">Thanh tab Liquid Glass</string>
+    <string name="MainTabsLiquidGlass">Thanh tab Liquid Glass @ogegaugau</string>
     <string name="HihigramForceLiquidGlass">Bắt buộc Liquid Glass</string>
     <string name="HihigramBlurMessages">Bong bóng tin nhắn trong suốt</string>
     <string name="HihigramBlurMessagesAbout">Chỉnh độ trong suốt của bong bóng tin nhắn bên dưới. 0% là hoàn toàn đặc, 100% là hoàn toàn trong suốt; chạm hoặc nhấn giữ không đổi độ trong suốt.</string>
@@ -36,6 +36,7 @@
     <string name="HihigramLongMessageFileNameHint">hihigram-text-{time}.md</string>
     <string name="HihigramForceChristmasHat">Mũ Giáng sinh trên thanh tiêu đề</string>
     <string name="HihigramForceFireworks">Pháo hoa trên thanh tiêu đề</string>
-    <string name="HihigramReplyInsteadOfNoQuote">Dùng Trả lời thay chuyển tiếp không trích dẫn</string>
     <string name="HihigramAiAgentMode">Chế độ AI Agents (gộp tin nhắn bot)</string>
+    <string name="HihigramLeaveInactiveGroups">Rời nhóm không hoạt động</string>
+    <string name="HihigramLeaveInactiveGroupsAbout">Chọn và rời nhiều nhóm bạn không còn dùng.</string>
 </resources>

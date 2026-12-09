@@ -579,6 +579,7 @@ public abstract class BaseFragment {
         if (inPreviewMode || inBubbleMode || parentLayout != null && parentLayout.isLayersLayout()) {
             actionBar.setOccupyStatusBar(false);
         }
+        actionBar.setSupportsHolidayImage(true);
         return actionBar;
     }
 

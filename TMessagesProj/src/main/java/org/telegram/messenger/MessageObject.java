@@ -8541,7 +8541,10 @@ public class MessageObject {
             if (span == null) {
                 span = new HihigramEmojiSpan(documentId, scale, fontMetricsInt, true);
             } else {
-                span.replaceFontMetrics(fontMetricsInt);
+                // Keep the span size stable: bubble and reply layouts share the same
+                // Spannable with different font metrics, and resizing here makes the
+                // custom emoji jump when a message has a reply.
+                span.applyFontMetrics(fontMetricsInt);
             }
             span.top = top;
             if (text.getSpanStart(span) != start || text.getSpanEnd(span) != end

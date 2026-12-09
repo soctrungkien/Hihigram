@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -179,19 +180,19 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.ForceSnow));
     private final AbstractConfigCell headerMessageMotion = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramMessageMotion)));
     private final AbstractConfigCell messageMotionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageMotion()));
-    private final AbstractConfigCell messageMotionIncomingRow = cellGroup.appendCell(new ConfigCellSelectBox("MessageMotionIncoming", NaConfig.INSTANCE.getMessageMotionInStyle(), new String[]{
+    private final AbstractConfigCell messageMotionIncomingRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramMessageMotionIncoming", NaConfig.INSTANCE.getMessageMotionInStyle(), new String[]{
             getString(R.string.HihigramMessageMotionPop),
             getString(R.string.HihigramMessageMotionSmooth),
             getString(R.string.HihigramMessageMotionSlide),
             getString(R.string.HihigramMessageMotionFade)
     }, null));
-    private final AbstractConfigCell messageMotionOutgoingRow = cellGroup.appendCell(new ConfigCellSelectBox("MessageMotionOutgoing", NaConfig.INSTANCE.getMessageMotionOutStyle(), new String[]{
+    private final AbstractConfigCell messageMotionOutgoingRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramMessageMotionOutgoing", NaConfig.INSTANCE.getMessageMotionOutStyle(), new String[]{
             getString(R.string.HihigramMessageMotionPop),
             getString(R.string.HihigramMessageMotionSmooth),
             getString(R.string.HihigramMessageMotionSlide),
             getString(R.string.HihigramMessageMotionFade)
     }, null));
-    private final AbstractConfigCell messageMotionSpeedRow = cellGroup.appendCell(new ConfigCellSelectBox("MessageMotionSpeed", NaConfig.INSTANCE.getMessageMotionSpeed(), new String[]{
+    private final AbstractConfigCell messageMotionSpeedRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramMessageMotionSpeed", NaConfig.INSTANCE.getMessageMotionSpeed(), new String[]{
             getString(R.string.HihigramMessageMotionSlow),
             getString(R.string.HihigramMessageMotionNormal),
             getString(R.string.HihigramMessageMotionFast)
@@ -352,6 +353,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             } else if (key.equals(NaConfig.INSTANCE.getForceChristmasHat().getKey())) {
                 Theme.resetHolidayDrawable();
                 getNotificationCenter().postNotificationName(NotificationCenter.invalidateMotionBackground);
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
             } else if (key.equals(NaConfig.INSTANCE.getCustomTitle().getKey())
                     || key.equals(NaConfig.INSTANCE.getFolderNameAsTitle().getKey())) {
                 if (chatListPreviewCell != null) {

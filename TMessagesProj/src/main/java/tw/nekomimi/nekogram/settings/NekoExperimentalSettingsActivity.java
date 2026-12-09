@@ -9,6 +9,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Build;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -32,6 +33,7 @@ import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
+import org.telegram.ui.Components.Switch;
 import org.telegram.ui.Components.UndoView;
 
 import java.util.ArrayList;
@@ -354,21 +356,31 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     }
 
     private class SpeedBoostCell extends LinearLayout {
-        private final TextView downloadLabel;
+        private final TextView downloadTitle;
+        private final TextView downloadValue;
         private final SeekBarView downloadBar;
-        private final TextCheckCell uploadCell;
+        private final TextView uploadTitle;
+        private final Switch uploadSwitch;
 
         SpeedBoostCell(Context context) {
             super(context);
             setOrientation(VERTICAL);
-            setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(10), AndroidUtilities.dp(21), AndroidUtilities.dp(2));
+            setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14), getThemedColor(Theme.key_windowBackgroundWhite)));
+            setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(16), AndroidUtilities.dp(20), AndroidUtilities.dp(16));
 
-            downloadLabel = new TextView(context);
-            downloadLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            downloadLabel.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            addView(downloadLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            downloadTitle = new TextView(context);
+            downloadTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            downloadTitle.setTypeface(AndroidUtilities.bold());
+            downloadTitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            downloadTitle.setText(getString(R.string.downloadSpeedBoost));
+            addView(downloadTitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-            downloadBar = new SeekBarView(context, true, getResourceProvider());
+            downloadValue = new TextView(context);
+            downloadValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            downloadValue.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+            addView(downloadValue, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 0));
+
+            downloadBar = new SeekBarView(context, false, getResourceProvider());
             downloadBar.setReportChanges(true);
             downloadBar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
                 @Override
@@ -389,7 +401,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
                 @Override
                 public CharSequence getContentDescription() {
-                    return downloadLabel.getText();
+                    return downloadValue.getText();
                 }
 
                 @Override
@@ -397,16 +409,30 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     return 2;
                 }
             });
-            addView(downloadBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38));
+            addView(downloadBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38, 0, 2, 0, 0));
 
-            uploadCell = new TextCheckCell(context, getResourceProvider());
-            uploadCell.setOnClickListener(v -> {
-                boolean enabled = NekoConfig.uploadSpeedBoost.Int() == NekoConfig.BOOST_NONE;
+            View divider = new View(context);
+            divider.setBackgroundColor(getThemedColor(Theme.key_divider));
+            addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 12, 0, 12));
+
+            LinearLayout uploadRow = new LinearLayout(context);
+            uploadRow.setOrientation(LinearLayout.HORIZONTAL);
+            uploadRow.setGravity(Gravity.CENTER_VERTICAL);
+            uploadTitle = new TextView(context);
+            uploadTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            uploadTitle.setTypeface(AndroidUtilities.bold());
+            uploadTitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            uploadTitle.setText(getString(R.string.uploadSpeedBoost));
+            uploadRow.addView(uploadTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+            uploadSwitch = new Switch(context, getResourceProvider());
+            uploadSwitch.setOnClickListener(v -> {
+                boolean enabled = !uploadSwitch.isChecked();
+                uploadSwitch.setChecked(enabled, true);
                 NekoConfig.uploadSpeedBoost.setConfigInt(enabled ? NekoConfig.BOOST_AVERAGE : NekoConfig.BOOST_NONE);
                 NekoConfig.uploadSpeedBoost.saveConfig();
-                ((TextCheckCell) v).setChecked(enabled);
             });
-            addView(uploadCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            uploadRow.addView(uploadSwitch, LayoutHelper.createLinear(44, 28, Gravity.END));
+            addView(uploadRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             bind();
         }
 
@@ -414,16 +440,15 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             int level = Math.max(0, Math.min(2, NekoConfig.downloadSpeedBoost.Int()));
             downloadBar.setProgress(level / 2f);
             updateDownloadLabel(level);
-            uploadCell.setTextAndCheck(getString(R.string.uploadSpeedBoost),
-                    NekoConfig.uploadSpeedBoost.Int() != NekoConfig.BOOST_NONE, false);
+            uploadSwitch.setChecked(NekoConfig.uploadSpeedBoost.Int() != NekoConfig.BOOST_NONE, false);
         }
 
         private void updateDownloadLabel(int level) {
             String value = level == 0 ? getString(R.string.DownloadSpeedBoostNone)
                     : level == 1 ? getString(R.string.DownloadSpeedBoostAverage)
                     : getString(R.string.DownloadSpeedBoostExtreme);
-            String text = getString(R.string.downloadSpeedBoost) + ": " + value;
-            downloadLabel.setText(text);
+            String text = level == 0 ? getString(R.string.DownloadSpeedBoostNone) : value;
+            downloadValue.setText(text);
             downloadBar.setContentDescription(text);
         }
     }

@@ -327,10 +327,17 @@ public class SessionCell extends FrameLayout {
         if (platform.isEmpty()) {
             platform = session.system_version.toLowerCase();
         }
-        String deviceModel = session.device_model.toLowerCase();
+        String deviceModel = session.device_model == null ? "" : session.device_model.toLowerCase();
         int iconId;
         int colorKey, colorKey2;
-        if (deviceModel.contains("safari")) {
+        final String appName = session.app_name == null ? "" : session.app_name;
+        final boolean hihigram = appName.toLowerCase().contains("hihigram")
+                || appName.contains("Nagram XF") || appName.contains("NagramXF");
+        if (hihigram) {
+            iconId = R.drawable.ic_launcher_hihigram_foreground;
+            colorKey = Theme.key_avatar_backgroundBlue;
+            colorKey2 = Theme.key_avatar_background2Blue;
+        } else if (deviceModel.contains("safari")) {
             iconId = R.drawable.device_web_safari;
             colorKey = Theme.key_avatar_backgroundPink;
             colorKey2 = Theme.key_avatar_background2Pink;
@@ -415,6 +422,9 @@ public class SessionCell extends FrameLayout {
         iconDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_avatar_text), PorterDuff.Mode.SRC_IN));
         Drawable bgDrawable = new CircleGradientDrawable(dp(sz), colorKey == -1 ? 0xFF000000 : Theme.getColor(colorKey), colorKey2 == -1 ? 0xFF000000 : Theme.getColor(colorKey2));
         CombinedDrawable drawable = new CombinedDrawable(bgDrawable, iconDrawable);
+        if (hihigram) {
+            drawable.setIconSize(dp(24), dp(24));
+        }
         if (platform != null && platform.contains("fragment")) {
             drawable.setIconSize((int) (iconDrawable.getIntrinsicWidth() / 44.0f * sz), (int) (iconDrawable.getIntrinsicHeight() / 44.0f * sz));
         }

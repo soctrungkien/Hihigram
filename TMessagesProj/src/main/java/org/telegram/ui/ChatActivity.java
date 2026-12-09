@@ -11916,7 +11916,11 @@ public class ChatActivity extends BaseFragment implements
         actionModeViews.add(actionModeOtherItem = actionMode.addItemWithWidth(nkactionbarbtn_action_mode_other, R.drawable.ic_ab_other, AndroidUtilities.dp(54), LocaleController.getString(R.string.MessageMenu)));
 
         if (currentEncryptedChat == null && !noforward) {
-            actionModeOtherItem.addSubItem(nkbtn_forward_noquote, R.drawable.msg_forward_noquote, LocaleController.getString(R.string.NoQuoteForward));
+            if (NaConfig.INSTANCE.getReplyInsteadOfNoQuote().Bool()) {
+                actionModeOtherItem.addSubItem(nkbtn_forward_noquote, R.drawable.menu_reply, LocaleController.getString(R.string.Reply));
+            } else {
+                actionModeOtherItem.addSubItem(nkbtn_forward_noquote, R.drawable.msg_forward_noquote, LocaleController.getString(R.string.NoQuoteForward));
+            }
         }
         actionModeOtherItem.addSubItem(nkbtn_translate, LlmConfig.llmIsDefaultProvider() ? R.drawable.magic_stick : R.drawable.ic_translate, LocaleController.getString(R.string.Translate));
         actionModeOtherItem.addSubItem(nkbtn_sharemessage, R.drawable.msg_shareout, LocaleController.getString(R.string.ShareMessages));
@@ -11935,7 +11939,7 @@ public class ChatActivity extends BaseFragment implements
         actionModeOtherItem.addSubItem(nkbtn_detail,R.drawable.msg_info,LocaleController.getString(R.string.MessageDetails));
         actionModeOtherItem.addSubItem(export_image, R.drawable.msg_photos, LocaleController.getString(R.string.MessageExport));
 
-        actionMode.setItemVisibility(nkactionbarbtn_reply, ChatObject.canSendMessages(currentChat) && (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 1) && NaConfig.INSTANCE.getActionBarButtonReply().Bool() ? View.VISIBLE : View.GONE);
+        actionMode.setItemVisibility(nkactionbarbtn_reply, ChatObject.canSendMessages(currentChat) && (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 1 || NaConfig.INSTANCE.getReplyInsteadOfNoQuote().Bool() && selectedMessagesIds[0].size() + selectedMessagesIds[1].size() > 0) && NaConfig.INSTANCE.getActionBarButtonReply().Bool() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(edit, canEditMessagesCount == 1 && (selectedMessagesIds[0].size() + selectedMessagesIds[1].size() == 1) && NaConfig.INSTANCE.getActionBarButtonEdit().Bool() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(nkactionbarbtn_selectBetween, NaConfig.INSTANCE.getActionBarButtonSelectBetween().Bool() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(copy, /*!isPeerNoForwards() &&*/ (selectedMessagesCanCopyIds[0].size() + selectedMessagesCanCopyIds[1].size() != 0) && NaConfig.INSTANCE.getActionBarButtonCopy().Bool() ? View.VISIBLE : View.GONE);
@@ -16176,6 +16180,10 @@ public class ChatActivity extends BaseFragment implements
             }
             getSendMessagesHelper().sendMessage(fmessages, dialog_id, false, false, true, 0, 0, null, -1, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
             SendMessagesHelper.prepareSendingDocuments(getAccountInstance(), files, files, null, caption, captionEntities, null, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, null, getMessageChatSendParams(), effectId, invertMedia, payStars, getSendMonoForumPeerId(), getSendMessageSuggestionParams());
+            if (chatActivityEnterView != null && !TextUtils.isEmpty(caption)
+                    && TextUtils.equals(chatActivityEnterView.getFieldText(), caption)) {
+                chatActivityEnterView.setFieldText("");
+            }
             afterMessageSend();
         }
     }
@@ -41932,6 +41940,8 @@ public class ChatActivity extends BaseFragment implements
                     boolean pinnedBottomByGroup = false;
                     boolean pinnedTop = false;
                     boolean pinnedTopByGroup = false;
+                    final boolean aiAgentMode = NaConfig.INSTANCE.getAiAgentMode().Bool()
+                            && currentUser != null && currentUser.bot;
 
                     if (message.isSponsored()) {
                         AndroidUtilities.doOnPreDraw(messageCell, () -> {
@@ -41985,7 +41995,7 @@ public class ChatActivity extends BaseFragment implements
                     int prevPrevType = getItemViewType(prevPrevPosition);
 
                     final boolean pinAdjacentPosts = !isFeedSearch();
-                    if (pinAdjacentPosts && !(message.messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup) && nextType == holder.getItemViewType()) {
+                    if (pinAdjacentPosts && (aiAgentMode || !(message.messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup)) && nextType == holder.getItemViewType()) {
                         MessageObject nextMessage = messages.get(nextPosition - messagesStartRow);
                         pinnedBottom = nextMessage.isOutOwner() == message.isOutOwner()
                             && (Math.abs(nextMessage.messageOwner.date - message.messageOwner.date) <= 5 * 60 || chatMode == MODE_WELCOME_MESSAGES);
@@ -42046,7 +42056,7 @@ public class ChatActivity extends BaseFragment implements
 
                     if (pinAdjacentPosts && prevType == holder.getItemViewType()) {
                         MessageObject prevMessage = messages.get(prevPosition - messagesStartRow);
-                        pinnedTop = !(prevMessage.messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup) && prevMessage.isOutOwner() == message.isOutOwner()
+                        pinnedTop = (aiAgentMode || !(prevMessage.messageOwner.reply_markup instanceof TLRPC.TL_replyInlineMarkup)) && prevMessage.isOutOwner() == message.isOutOwner()
                             && (Math.abs(prevMessage.messageOwner.date - message.messageOwner.date) <= 5 * 60 || chatMode == MODE_WELCOME_MESSAGES);
                         if (pinnedTop) {
                             if (message.isImportedForward() || prevMessage.isImportedForward()) {
@@ -49350,11 +49360,31 @@ public class ChatActivity extends BaseFragment implements
         int lastBottom;
     }
 
+    private void replyToSelectedMessages() {
+        MessageObject messageObject = null;
+        for (int a = 1; a >= 0; a--) {
+            if (messageObject == null && selectedMessagesIds[a].size() != 0) {
+                messageObject = messagesDict[a].get(selectedMessagesIds[a].keyAt(0));
+            }
+            selectedMessagesIds[a].clear();
+            selectedMessagesCanCopyIds[a].clear();
+            selectedMessagesCanStarIds[a].clear();
+        }
+        clearSelectionMode();
+        if (messageObject != null && (messageObject.messageOwner.id > 0 || messageObject.messageOwner.id < 0 && currentEncryptedChat != null)) {
+            showFieldPanelForReply(messageObject);
+        }
+    }
+
     private void nkbtn_onclick_actionbar(int id) {
         createUndoView();
         // from ActionBar & Header ( without text_* )
         // should hide shit action bar after done
         if (id == nkbtn_forward_noquote || id == nkbtn_forward_nocaption) {
+            if (id == nkbtn_forward_noquote && NaConfig.INSTANCE.getReplyInsteadOfNoQuote().Bool()) {
+                replyToSelectedMessages();
+                return;
+            }
             noForwardQuote = id == nkbtn_forward_noquote;
             noForwardCaption = id == nkbtn_forward_nocaption;
             if (messagePreviewParams != null) {
@@ -49363,19 +49393,7 @@ public class ChatActivity extends BaseFragment implements
             }
             openForward(true);
         } else if (id == nkactionbarbtn_reply) {
-            MessageObject messageObject = null;
-            for (int a = 1; a >= 0; a--) {
-                if (messageObject == null && selectedMessagesIds[a].size() != 0) {
-                    messageObject = messagesDict[a].get(selectedMessagesIds[a].keyAt(0));
-                }
-                selectedMessagesIds[a].clear();
-                selectedMessagesCanCopyIds[a].clear();
-                selectedMessagesCanStarIds[a].clear();
-            }
-            clearSelectionMode();
-            if (messageObject != null && (messageObject.messageOwner.id > 0 || messageObject.messageOwner.id < 0 && currentEncryptedChat != null)) {
-                showFieldPanelForReply(messageObject);
-            }
+            replyToSelectedMessages();
         } else if (id == nkbtn_translate) {
             MessageTransKt.translateMessages(ChatActivity.this, getSelectedMessages());
         } else if (id == nkbtn_unpin) {

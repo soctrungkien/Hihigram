@@ -36,4 +36,6 @@
     <string name="HihigramLongMessageFileNameHint">hihigram-text-{time}.md</string>
     <string name="HihigramForceChristmasHat">Christmas hat on top bar</string>
     <string name="HihigramForceFireworks">Fireworks on top bar</string>
+    <string name="HihigramReplyInsteadOfNoQuote">Reply instead of no-quote forward</string>
+    <string name="HihigramAiAgentMode">AI Agents mode (compact bot messages)</string>
 </resources>

@@ -3,7 +3,13 @@ package xyz.nextalone.nagram.transfer;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapShader;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
@@ -20,10 +26,12 @@ import android.widget.TextView;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 
@@ -49,6 +57,13 @@ public final class DownloadSpeedHud extends FrameLayout implements
     private boolean observing;
     private boolean tickerScheduled;
     private static final long FADE_DURATION_MS = 180L;
+    private static final int BLUR_SCALE = 3;
+    private static final long BLUR_INTERVAL_MS = 700L;
+    private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private Bitmap blurBitmap;
+    private BitmapShader blurShader;
+    private boolean capturing;
+    private long lastBlurAt;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -285,6 +300,7 @@ public final class DownloadSpeedHud extends FrameLayout implements
         label.setText(text);
         label.setContentDescription(LocaleController.formatString(R.string.HihigramTransferHudAccessibility, text));
         showLabel();
+        updateBlur();
         if (!tickerScheduled) {
             tickerScheduled = true;
             AndroidUtilities.runOnUIThread(ticker, 1000);
@@ -305,6 +321,75 @@ public final class DownloadSpeedHud extends FrameLayout implements
         }
         label.setBackground(buildBackground(Math.round(percent * 2.55f),
                 NaConfig.INSTANCE.getTransferHudBlur().Bool()));
+        blurBitmap = null;
+        blurShader = null;
+        lastBlurAt = 0;
+    }
+
+    /** Captures what is behind the HUD once in a while and blurs it for a real frosted look. */
+    private void updateBlur() {
+        if (!NaConfig.INSTANCE.getTransferHudBlur().Bool()
+                || label.getVisibility() != VISIBLE
+                || label.getWidth() <= 0 || label.getHeight() <= 0) {
+            return;
+        }
+        final long now = SystemClock.elapsedRealtime();
+        if (blurBitmap != null && now - lastBlurAt < BLUR_INTERVAL_MS) {
+            return;
+        }
+        final ViewParent viewParent = getParent();
+        if (!(viewParent instanceof View)) {
+            return;
+        }
+        final View parent = (View) viewParent;
+        if (parent.getWidth() <= 0 || parent.getHeight() <= 0) {
+            return;
+        }
+        lastBlurAt = now;
+
+        final int[] hudLocation = new int[2];
+        final int[] parentLocation = new int[2];
+        getLocationInWindow(hudLocation);
+        parent.getLocationInWindow(parentLocation);
+        final int left = hudLocation[0] - parentLocation[0] + label.getLeft();
+        final int top = hudLocation[1] - parentLocation[1] + label.getTop();
+        final int width = Math.max(1, label.getWidth() / BLUR_SCALE);
+        final int height = Math.max(1, label.getHeight() / BLUR_SCALE);
+
+        final Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        final Canvas canvas = new Canvas(bitmap);
+        canvas.scale(1f / BLUR_SCALE, 1f / BLUR_SCALE);
+        canvas.translate(-left, -top);
+
+        capturing = true;
+        label.setVisibility(INVISIBLE);
+        try {
+            parent.draw(canvas);
+        } catch (Exception e) {
+            FileLog.e(e);
+        } finally {
+            label.setVisibility(VISIBLE);
+            capturing = false;
+        }
+
+        Utilities.stackBlurBitmap(bitmap, 12);
+        blurBitmap = bitmap;
+        blurShader = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        final Matrix matrix = new Matrix();
+        matrix.setScale(BLUR_SCALE, BLUR_SCALE);
+        blurShader.setLocalMatrix(matrix);
+        invalidate();
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        if (!capturing && blurShader != null && label.getVisibility() == VISIBLE) {
+            blurPaint.setShader(blurShader);
+            canvas.drawRoundRect(label.getLeft(), label.getTop(), label.getRight(), label.getBottom(),
+                    AndroidUtilities.dp(14), AndroidUtilities.dp(14), blurPaint);
+            blurPaint.setShader(null);
+        }
+        super.dispatchDraw(canvas);
     }
 
     /**

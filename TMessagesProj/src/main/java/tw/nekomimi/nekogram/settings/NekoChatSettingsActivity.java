@@ -169,6 +169,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getLongMessageFileName().defaultValue : input));
     private final AbstractConfigCell unlimitedSelectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedSelection(), getString(R.string.HihigramUnlimitedSelectionAbout)));
     private final AbstractConfigCell unlimitedRoundVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedRoundVideo(), getString(R.string.HihigramUnlimitedRoundVideoAbout)));
+    private final AbstractConfigCell replyInsteadOfNoQuoteRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getReplyInsteadOfNoQuote()));
+    private final AbstractConfigCell aiAgentModeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAiAgentMode()));
     private final AbstractConfigCell dividerMessages = cellGroup.appendCell(new ConfigCellDivider());
 
     // Chats

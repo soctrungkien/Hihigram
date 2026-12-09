@@ -36,4 +36,6 @@
     <string name="HihigramLongMessageFileNameHint">hihigram-text-{time}.md</string>
     <string name="HihigramForceChristmasHat">Mũ Giáng sinh trên thanh tiêu đề</string>
     <string name="HihigramForceFireworks">Pháo hoa trên thanh tiêu đề</string>
+    <string name="HihigramReplyInsteadOfNoQuote">Dùng Trả lời thay chuyển tiếp không trích dẫn</string>
+    <string name="HihigramAiAgentMode">Chế độ AI Agents (gộp tin nhắn bot)</string>
 </resources>

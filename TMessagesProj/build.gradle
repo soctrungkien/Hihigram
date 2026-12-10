@@ -10,12 +10,8 @@ import org.telegram.chaquopy.ChaquopyPipDownload
 
 plugins {
     id 'com.android.application'
-    id 'org.jetbrains.kotlin.android' version '2.3.0'
-    id 'org.jetbrains.kotlin.plugin.compose' version '2.3.0'
-    id 'com.google.devtools.ksp' version '2.3.0'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
-    id 'com.movtery.buildkeys'
     id 'org.telegram.build-plugin'
     id 'org.telegram.build-app-plugin'
     id 'idea'

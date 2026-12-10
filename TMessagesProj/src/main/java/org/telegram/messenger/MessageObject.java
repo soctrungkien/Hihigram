@@ -2143,10 +2143,10 @@ public class MessageObject {
             } else {
                 paint = Theme.chat_msgTextPaint;
             }
-            int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
+            int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool() ? new int[1] : null;
             messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
             messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
-            if (emojiOnly != null && emojiOnly[0] > 1) {
+            if (emojiOnly != null && (emojiOnly[0] > 1 || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool())) {
                 replaceEmojiToLottieFrame(messageText, emojiOnly);
             }
             checkEmojiOnly(emojiOnly);
@@ -3754,10 +3754,10 @@ public class MessageObject {
             paint = Theme.chat_msgTextPaint;
         }
 
-        int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
+        int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool() ? new int[1] : null;
         messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
         messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
-        if (emojiOnly != null && emojiOnly[0] > 1) {
+        if (emojiOnly != null && (emojiOnly[0] > 1 || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool())) {
             replaceEmojiToLottieFrame(messageText, emojiOnly);
         }
         checkEmojiOnly(emojiOnly);
@@ -4063,11 +4063,11 @@ public class MessageObject {
         } else {
             paint = Theme.chat_msgTextPaint;
         }
-        int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
+        int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool() ? new int[1] : null;
         messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
         messageText = replaceAnimatedEmoji(messageText, entities, paint.getFontMetricsInt());
         messageText = MessageHelper.zalgoFilter(messageText);
-        if (emojiOnly != null && emojiOnly[0] > 1) {
+        if (emojiOnly != null && (emojiOnly[0] > 1 || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool())) {
             replaceEmojiToLottieFrame(messageText, emojiOnly);
         }
         checkEmojiOnly(emojiOnly);
@@ -7219,10 +7219,10 @@ public class MessageObject {
             } else {
                 paint = Theme.chat_msgTextPaint;
             }
-            int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
+            int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool() ? new int[1] : null;
             messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
             messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
-            if (emojiOnly != null && emojiOnly[0] > 1) {
+            if (emojiOnly != null && (emojiOnly[0] > 1 || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool())) {
                 replaceEmojiToLottieFrame(messageText, emojiOnly);
             }
             checkEmojiOnly(emojiOnly);
@@ -8383,7 +8383,7 @@ public class MessageObject {
     }
 
     public void replaceEmojiToLottieFrame(CharSequence text, int[] emojiOnly) {
-        if (!(text instanceof Spannable) || Emoji.isSelectedCustomPack()) {
+        if (!(text instanceof Spannable) || Emoji.isSelectedCustomPack() && !NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool()) {
             return;
         }
         Spannable spannable = (Spannable) text;

@@ -14,11 +14,19 @@ pluginManagement {
     // media3 (TMessagesProj_Modules/media, Telegram's fork) is an included build since 1.11.
     includeBuild('TMessagesProj_Modules/media/build-logic-settings')
 }
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+    id 'gradlebuild.media3-settings-logic'
+}
+
 include ':TMessagesProj'
 // Third-party modules, kept in TMessagesProj_Modules (media3 is an included build there, below).
 include ':TMessagesProj_Modules:webrtc'
-include ':TMessagesProj_Modules:jlatexmath'
-project(':TMessagesProj_Modules:jlatexmath').projectDir = file('TMessagesProj_Modules/jlatexmath/jlatexmath')
+if (file('TMessagesProj_Modules/jlatexmath/jlatexmath').exists()) {
+    include ':TMessagesProj_Modules:jlatexmath'
+    project(':TMessagesProj_Modules:jlatexmath').projectDir = file('TMessagesProj_Modules/jlatexmath/jlatexmath')
+}
 
 dependencyResolutionManagement {
     repositories {

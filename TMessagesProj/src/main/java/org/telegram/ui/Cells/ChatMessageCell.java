@@ -14621,6 +14621,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (textLayoutBlocks == null || textLayoutBlocks.isEmpty() || alpha == 0 || currentMessageObject == null) {
             return;
         }
+        // Some enter/transition animations can briefly supply an alpha above 1;
+        // canvas/color helpers require 0..1 here and 0..255 for the derived colors.
+        alpha = Math.max(0f, Math.min(1f, alpha));
         if (shouldTranslucentDeleted() && ayuDeleted && caption) {
             Theme.chat_msgTextPaint.setAlpha((int) (255 * 0.75f));
         }

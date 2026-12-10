@@ -198,6 +198,7 @@ import org.telegram.ui.Cells.DrawerAddCell;
 import org.telegram.ui.Cells.DrawerProfileCell;
 import org.telegram.ui.Cells.DrawerUserCell;
 import org.telegram.ui.Cells.LanguageCell;
+import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.utils.twidget.WidgetMedia;
 import org.telegram.ui.Components.ActivityWindowEmptyBackgroundDrawable;
 import org.telegram.ui.Components.AlertsCreator;
@@ -4917,6 +4918,67 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }, 300);
     }
 
+    /**
+     * Deep link t.me/hihigrambot?start=join offers to join the Hihigram channel and chat.
+     * Joining is opt-in per row; the normal bot /start flow continues either way.
+     */
+    private void showHihigramJoinPrompt(int account, BaseFragment fragment) {
+        if (isFinishing() || fragment == null) {
+            return;
+        }
+        final MessagesController controller = MessagesController.getInstance(account);
+        final String[] usernames = {"Hihi_E_Button", "ChatWith_Hihi"};
+        final TLRPC.Chat[] chats = new TLRPC.Chat[2];
+        final boolean[] joining = {false};
+        final LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        final int padding = AndroidUtilities.dp(20);
+        content.setPadding(padding, AndroidUtilities.dp(6), padding, 0);
+        final TextCheckCell[] cells = new TextCheckCell[2];
+        final String[] titles = {
+                LocaleController.getString(R.string.HihigramJoinChannel),
+                LocaleController.getString(R.string.HihigramJoinGroup)
+        };
+        for (int i = 0; i < 2; i++) {
+            cells[i] = new TextCheckCell(this, fragment.getResourceProvider());
+            cells[i].setTextAndCheck(titles[i], true, i == 0);
+            content.addView(cells[i], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        }
+        AlertDialog.Builder builder = new AlertDialog.Builder(this, fragment.getResourceProvider())
+                .setTitle(LocaleController.getString(R.string.HihigramJoinPromptTitle))
+                .setView(content)
+                .setPositiveButton(LocaleController.getString(R.string.HihigramJoinAction), (dialog, which) -> {
+                    if (joining[0]) {
+                        return;
+                    }
+                    joining[0] = true;
+                    for (int i = 0; i < 2; i++) {
+                        if (!cells[i].isChecked() || chats[i] == null || !ChatObject.isNotInChat(chats[i])) {
+                            continue;
+                        }
+                        controller.addUserToChat(chats[i].id, null, 0, null, fragment, null);
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        fragment.showDialog(builder.create());
+        for (int i = 0; i < 2; i++) {
+            final int index = i;
+            controller.getUserNameResolver().resolve(usernames[i], peerId -> {
+                if (peerId == null || peerId == 0 || isFinishing()) {
+                    cells[index].setEnabled(false, null);
+                    cells[index].setChecked(false);
+                    return;
+                }
+                TLRPC.Chat chat = controller.getChat(-peerId);
+                chats[index] = chat;
+                if (chat == null || !ChatObject.isNotInChat(chat)) {
+                    cells[index].setEnabled(false, null);
+                    cells[index].setChecked(false);
+                }
+            });
+        }
+    }
+
     private void runLinkRequest(
         final int intentAccount,
         final String username,
@@ -5007,6 +5069,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             builder.setPositiveButton(LocaleController.getString(R.string.OK), null);
             showAlertDialog(builder);
             return;
+        }
+        if ("join".equals(botUser) && username != null && username.equalsIgnoreCase("hihigrambot")) {
+            showHihigramJoinPrompt(intentAccount, getLastFragment());
         }
         final AlertDialog progressDialog = new AlertDialog(this, AlertDialog.ALERT_TYPE_SPINNER);
         final Runnable dismissLoading = () -> {

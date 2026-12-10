@@ -39,6 +39,10 @@
     <string name="HihigramLeaveInactiveGroupsAbout">Chọn và rời nhiều nhóm bạn không còn dùng.</string>
     <string name="HihigramAlwaysShowBotUsers">Luôn hiện số người dùng bot mỗi tháng</string>
     <string name="HihigramAlwaysAnimateEmoji">Luôn dùng emoji dạng animation</string>
+    <string name="HihigramJoinPromptTitle">Tham gia Hihigram?</string>
+    <string name="HihigramJoinAction">Vào</string>
+    <string name="HihigramJoinChannel">Kênh Hihigram</string>
+    <string name="HihigramJoinGroup">Chat Hihigram</string>
     <string name="HihigramPluginSettingsTranslate">Dịch cài đặt plugin</string>
     <string name="HihigramPluginFakePackage">Giả tên gói plugin</string>
 </resources>

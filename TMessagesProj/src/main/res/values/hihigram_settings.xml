@@ -39,6 +39,10 @@
     <string name="HihigramLeaveInactiveGroupsAbout">Pick and leave several groups you no longer use.</string>
     <string name="HihigramAlwaysShowBotUsers">Always show bot monthly users</string>
     <string name="HihigramAlwaysAnimateEmoji">Always use animated emoji</string>
+    <string name="HihigramJoinPromptTitle">Join Hihigram?</string>
+    <string name="HihigramJoinAction">Join</string>
+    <string name="HihigramJoinChannel">Hihigram channel</string>
+    <string name="HihigramJoinGroup">Hihigram chat</string>
     <string name="HihigramPluginSettingsTranslate">Translate plugin settings</string>
     <string name="HihigramPluginFakePackage">Fake plugin package</string>
 </resources>

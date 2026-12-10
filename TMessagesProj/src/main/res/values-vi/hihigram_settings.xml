@@ -37,4 +37,7 @@
     <string name="HihigramForceFireworks">Pháo hoa trên thanh tiêu đề</string>
     <string name="HihigramLeaveInactiveGroups">Rời nhóm không hoạt động</string>
     <string name="HihigramLeaveInactiveGroupsAbout">Chọn và rời nhiều nhóm bạn không còn dùng.</string>
+    <string name="HihigramAlwaysShowBotUsers">Luôn hiện số người dùng bot mỗi tháng</string>
+    <string name="HihigramPluginSettingsTranslate">Dịch cài đặt plugin</string>
+    <string name="HihigramPluginFakePackage">Giả tên gói plugin</string>
 </resources>

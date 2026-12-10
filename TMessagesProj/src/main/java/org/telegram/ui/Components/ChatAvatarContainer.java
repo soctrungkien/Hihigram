@@ -1520,8 +1520,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                     newStatus = getString(R.string.ServiceNotifications);
                 } else if (MessagesController.isSupportUser(user)) {
                     newStatus = getString(R.string.SupportStatus);
-                } else if (user.bot && user.bot_active_users != 0) {
-                    newStatus = LocaleController.formatPluralStringComma("BotUsers", user.bot_active_users, ',');
+                } else if (user.bot && (user.bot_active_users > 0 || NaConfig.INSTANCE.getAlwaysShowBotUsers().Bool())) {
+                    newStatus = LocaleController.formatPluralStringComma("BotUsers", Math.max(0, user.bot_active_users), ',');
                 } else if (user.bot) {
                     newStatus = UserObject.getBotStatus(user);
                 } else {

@@ -104,6 +104,12 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, getString(R.string.UnlimitedFavoredStickersAbout)));
     private final AbstractConfigCell dividerGeneral = cellGroup.appendCell(new ConfigCellDivider());
 
+    // Plugins
+    private final AbstractConfigCell headerPlugins = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramPluginCatalog)));
+    private final AbstractConfigCell pluginTranslateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPluginSettingsTranslate()));
+    private final AbstractConfigCell pluginFakePackageRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getPluginFakePackage(), "elyx_plugins.hihigram", null));
+    private final AbstractConfigCell dividerPlugins = cellGroup.appendCell(new ConfigCellDivider());
+
     // Connections
     private final AbstractConfigCell headerConnection = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Connection)));
     private final AbstractConfigCell speedBoostRow = cellGroup.appendCell(new ConfigCellCustom("SpeedBoost", ConfigCellCustom.CUSTOM_ITEM_SpeedBoost, false));

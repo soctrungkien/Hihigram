@@ -17,6 +17,7 @@ import java.util.Locale;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.translate.Translator;
 import tw.nekomimi.nekogram.translate.TranslatorKt;
+import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Machine translation of plugin settings texts, cached per plugin and per cache identity.
@@ -53,7 +54,7 @@ public final class PluginSettingsTranslation {
     private String detectedLanguage;
     private boolean detecting;
     private boolean detectionFailed;
-    private boolean enabled;
+    private boolean enabled = true;
 
     /**
      * Notified on the UI thread when the translate mode is toggled, when a batch starts or finishes,
@@ -191,7 +192,7 @@ public final class PluginSettingsTranslation {
         if (detectedLanguage == null && !detecting && !detectionFailed && LanguageDetector.hasSupport()) {
             detect(texts);
         }
-        if (!enabled) {
+        if (!enabled || !NaConfig.INSTANCE.getPluginSettingsTranslate().Bool()) {
             return;
         }
         final LinkedHashSet<String> request = new LinkedHashSet<>();
@@ -253,10 +254,7 @@ public final class PluginSettingsTranslation {
                     if (--remaining[0] > 0) {
                         return;
                     }
-                    // Stop offering the mode once nothing can be translated at all.
-                    if (anyFailed[0] && translations.isEmpty()) {
-                        enabled = false;
-                    }
+                    // Never auto-disable: the setting stays on until the user turns it off.
                     notifyListeners(anyFailed[0]);
                 }
             });

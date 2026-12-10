@@ -177,6 +177,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
 
     private final AbstractConfigCell leaveInactiveGroupsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("LeaveInactiveGroups", getString(R.string.HihigramLeaveInactiveGroups), getString(R.string.HihigramLeaveInactiveGroupsAbout), R.drawable.msg_delete, true, () ->
             presentFragment(new TooManyCommunitiesActivity(TooManyCommunitiesActivity.TYPE_EDIT))));
+    private final AbstractConfigCell alwaysShowBotUsersRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAlwaysShowBotUsers()));
     private final AbstractConfigCell dividerMessages = cellGroup.appendCell(new ConfigCellDivider());
 
     // Chats

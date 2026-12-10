@@ -1260,10 +1260,26 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                         + file + "). Make sure your plugin id matches the plugin file name.");
             }
             PyObject pluginClass = findPluginClass(module);
+            boolean legacy = false;
             if (pluginClass == null) {
-                throw new Exception("Could not find a class inheriting from BasePlugin in " + pluginId + ".py. Make sure your main plugin class extends BasePlugin.");
+                try {
+                    pluginClass = getPython().getModule("legacy_plugin_adapter").callAttr("find_legacy_class", module);
+                    legacy = pluginClass != null;
+                } catch (Throwable t) {
+                    FileLog.e("Legacy plugin class discovery failed for " + pluginId, t);
+                }
+            }
+            if (pluginClass == null) {
+                throw new Exception("Could not find a plugin class in " + pluginId + ".py.");
             }
             PyObject instance = pluginClass.call();
+            if (legacy) {
+                try {
+                    instance = getPython().getModule("legacy_plugin_adapter").callAttr("wrap", instance, pluginId);
+                } catch (Throwable t) {
+                    FileLog.e("Legacy plugin adapter failed for " + pluginId, t);
+                }
+            }
             instance.put("id", plugin.getId());
             instance.put("name", plugin.getName());
             instance.put("description", plugin.getDescription());

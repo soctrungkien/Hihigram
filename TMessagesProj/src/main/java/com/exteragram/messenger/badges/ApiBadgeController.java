@@ -214,10 +214,14 @@ public final class ApiBadgeController {
         if (!hasBadge(userId)) {
             return null;
         }
-        Drawable drawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.menu_supporter_badge);
+        Drawable drawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.hihigram_badge_check);
         if (drawable != null) {
             drawable = drawable.mutate();
             drawable.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultTitle), PorterDuff.Mode.SRC_IN);
+            // 85% of the original badge size.
+            int w = Math.round(drawable.getIntrinsicWidth() * 0.85f);
+            int h = Math.round(drawable.getIntrinsicHeight() * 0.85f);
+            drawable.setBounds(0, 0, w, h);
         }
         return drawable;
     }

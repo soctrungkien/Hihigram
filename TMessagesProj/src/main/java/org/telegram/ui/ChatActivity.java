@@ -27636,6 +27636,9 @@ public class ChatActivity extends BaseFragment implements
             Long uid = (Long) args[0];
             if (currentUser != null && currentUser.id == uid) {
                 userInfo = (TLRPC.UserFull) args[1];
+                if (avatarContainer != null) {
+                    avatarContainer.updateSubtitle(true);
+                }
                 updateGreetingLock();
                 updateGreetInfo();
                 updateBottomOverlay();
@@ -34131,7 +34134,7 @@ public class ChatActivity extends BaseFragment implements
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         syncRecentDialogsSidebar(false);
-        if (wasPaused && currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
+        if (currentUser != null && currentUser.bot && chatMode == MODE_DEFAULT) {
             getMessagesController().reloadFullUserIfOutdated(currentUser, classGuid, 5000);
         }
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {

@@ -1795,7 +1795,9 @@ object NaConfig {
     val hideReferralMessages = addConfig("HihigramHideReferralMessages", ConfigItem.configTypeBool, false)
     val sendLongMessagesAsFile = addConfig("HihigramSendLongMessagesAsFile", ConfigItem.configTypeBool, true)
     val longMessageFileName = addConfig("HihigramLongMessageFileName", ConfigItem.configTypeString, "hihigram-text-{time}.md")
-    val forceFireworks = addConfig("HihigramForceFireworks", ConfigItem.configTypeBool, false)
+    val alwaysShowBotUsers = addConfig("HihigramAlwaysShowBotUsers", ConfigItem.configTypeBool, true)
+    val pluginSettingsTranslate = addConfig("HihigramPluginSettingsTranslate", ConfigItem.configTypeBool, true)
+    val pluginFakePackage = addConfig("HihigramPluginFakePackage", ConfigItem.configTypeString, "")
     val unlimitedSelection = addConfig("HihigramUnlimitedSelection", ConfigItem.configTypeBool, false)
     val unlimitedRoundVideo = addConfig("HihigramUnlimitedRoundVideo", ConfigItem.configTypeBool, false)
 

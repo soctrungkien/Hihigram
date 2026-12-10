@@ -103,15 +103,16 @@ public class NekoConfig {
     public static ConfigItem mapPreviewProvider = addConfig("MapPreviewProvider", configTypeInt, 0);
     public static ConfigItem hideProxySponsorChannel = addConfig("HideProxySponsorChannel", configTypeBool, false);
     public static ConfigItem disableAds = addConfig("DisableAds", configTypeBool, false);
-    public static ConfigItem showAddToSavedMessages = addConfig("showAddToSavedMessages", configTypeBool, true);
+    public static ConfigItem showAddToSavedMessages = addConfig("showAddToSavedMessages", configTypeBool, false);
     public static ConfigItem showReport = addConfig("showReport", configTypeBool, false);
-    public static ConfigItem showViewHistory = addConfig("showViewHistory", configTypeBool, true);
-    public static ConfigItem showAdminActions = addConfig("showAdminActions", configTypeBool, true);
-    public static ConfigItem showChangePermissions = addConfig("showChangePermissions", configTypeBool, true);
+    public static ConfigItem showViewHistory = addConfig("showViewHistory", configTypeBool, false);
+    public static ConfigItem showAdminActions = addConfig("showAdminActions", configTypeBool, false);
+    public static ConfigItem showChangePermissions = addConfig("showChangePermissions", configTypeBool, false);
     public static ConfigItem showDeleteDownloadedFile = addConfig("showDeleteDownloadedFile", configTypeBool, true);
-    public static ConfigItem showMessageDetails = addConfig("showMessageDetails", configTypeBool, true);
-    public static ConfigItem showTranslate = addConfig("showTranslate", configTypeBool, true);
-    public static ConfigItem showRepeat = addConfig("showRepeat", configTypeBool, true);
+    public static ConfigItem showOpenFileInOtherApp = addConfig("showOpenFileInOtherApp", configTypeBool, true);
+    public static ConfigItem showMessageDetails = addConfig("showMessageDetails", configTypeBool, false);
+    public static ConfigItem showTranslate = addConfig("showTranslate", configTypeBool, false);
+    public static ConfigItem showRepeat = addConfig("showRepeat", configTypeBool, false);
     public static ConfigItem showShareMessages = addConfig("showShareMessages", configTypeBool, false);
     public static ConfigItem showMessageHide = addConfig("showMessageHide", configTypeBool, false);
 
@@ -301,47 +302,54 @@ public class NekoConfig {
             for (int i = 0; i < configs.size(); i++) {
                 ConfigItem o = configs.get(i);
 
-                if (o.type == configTypeBool) {
-                    o.value = getPreferences().getBoolean(o.key, (boolean) o.defaultValue);
-                }
-                if (o.type == configTypeInt) {
-                    o.value = getPreferences().getInt(o.key, (int) o.defaultValue);
-                }
-                if (o.type == configTypeLong) {
-                    o.value = getPreferences().getLong(o.key, (Long) o.defaultValue);
-                }
-                if (o.type == configTypeFloat) {
-                    o.value = getPreferences().getFloat(o.key, (Float) o.defaultValue);
-                }
-                if (o.type == configTypeString) {
-                    o.value = getPreferences().getString(o.key, (String) o.defaultValue);
-                }
-                if (o.type == configTypeSetInt) {
-                    Set<String> ss = getPreferences().getStringSet(o.key, new HashSet<>());
-                    HashSet<Integer> si = new HashSet<>();
-                    for (String s : ss) {
-                        si.add(Integer.parseInt(s));
+                try {
+                    if (o.type == configTypeBool) {
+                        o.value = getPreferences().getBoolean(o.key, (boolean) o.defaultValue);
                     }
-                    o.value = si;
-                }
-                if (o.type == configTypeMapIntInt) {
-                    String cv = getPreferences().getString(o.key, "");
-                    if (cv.isEmpty()) {
-                        o.value = new HashMap<Integer, Integer>();
-                    } else {
-                        try {
-                            byte[] data = Base64.decode(cv, Base64.DEFAULT);
-                            ObjectInputStream ois = new ObjectInputStream(
-                                    new ByteArrayInputStream(data));
-                            o.value = ois.readObject();
-                            if (o.value == null) {
+                    if (o.type == configTypeInt) {
+                        o.value = getPreferences().getInt(o.key, (int) o.defaultValue);
+                    }
+                    if (o.type == configTypeLong) {
+                        o.value = getPreferences().getLong(o.key, (Long) o.defaultValue);
+                    }
+                    if (o.type == configTypeFloat) {
+                        o.value = getPreferences().getFloat(o.key, (Float) o.defaultValue);
+                    }
+                    if (o.type == configTypeString) {
+                        o.value = getPreferences().getString(o.key, (String) o.defaultValue);
+                    }
+                    if (o.type == configTypeSetInt) {
+                        Set<String> ss = getPreferences().getStringSet(o.key, new HashSet<>());
+                        HashSet<Integer> si = new HashSet<>();
+                        for (String s : ss) {
+                            si.add(Integer.parseInt(s));
+                        }
+                        o.value = si;
+                    }
+                    if (o.type == configTypeMapIntInt) {
+                        String cv = getPreferences().getString(o.key, "");
+                        if (cv.isEmpty()) {
+                            o.value = new HashMap<Integer, Integer>();
+                        } else {
+                            try {
+                                byte[] data = Base64.decode(cv, Base64.DEFAULT);
+                                ObjectInputStream ois = new ObjectInputStream(
+                                        new ByteArrayInputStream(data));
+                                o.value = ois.readObject();
+                                if (o.value == null) {
+                                    o.value = new HashMap<Integer, Integer>();
+                                }
+                                ois.close();
+                            } catch (Exception e) {
                                 o.value = new HashMap<Integer, Integer>();
                             }
-                            ois.close();
-                        } catch (Exception e) {
-                            o.value = new HashMap<Integer, Integer>();
                         }
                     }
+                } catch (ClassCastException e) {
+                    // The stored value has another type (a key that changed type, an imported backup):
+                    // reading it would throw on every start, so drop it and use the default.
+                    o.value = o.defaultValue;
+                    getPreferences().edit().remove(o.key).apply();
                 }
             }
             if (!configLoaded)

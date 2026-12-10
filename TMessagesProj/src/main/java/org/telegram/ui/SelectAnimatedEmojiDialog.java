@@ -1393,9 +1393,9 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                 drawableToBounds = new Rect();
             }
             final float xmagic = (scale > 1f && scale < 1.5f ? 2 : 0);
-            final float ymagic = -(scale > 1.5f ? (bounds.height() * .81f + 1) : 0);
+            final float pivotY = scrimDrawableParent == null ? 0 : scrimDrawableParent.getPivotY();
             final float cx = emojiX + xmagic;
-            final float cy = bounds.centerY() * (scale - 1) + ymagic + (!isBottom() ? dp(topMarginDp) : getMeasuredHeight() - dp(topMarginDp) / 2f) + getScrimDrawableTranslationY();
+            final float cy = (bounds.centerY() - pivotY) * (scale - 1) +(!isBottom() ? dp(topMarginDp) : getMeasuredHeight() - dp(topMarginDp) / 2f) + getScrimDrawableTranslationY();
             final float sw = bounds.width() * scale / 2f;
             final float sh = bounds.height() * scale / 2f;
             drawableToBounds.set((int) (cx - sw), (int) (cy - sh), (int) (cx + sw), (int) (cy + sh));
@@ -5084,7 +5084,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
     private AnimationNotificationsLocker notificationsLocker = new AnimationNotificationsLocker();
 
     private boolean isAnimatedShow() {
-        return type != TYPE_TOPIC_ICON && type != TYPE_AVATAR_CONSTRUCTOR && type != TYPE_CHAT_REACTIONS;
+        return type != TYPE_TOPIC_ICON && type != TYPE_AVATAR_CONSTRUCTOR && type != TYPE_CHAT_REACTIONS && type != TYPE_AI_STYLE_ICON;
     }
 
     public void onShow(Runnable dismiss) {

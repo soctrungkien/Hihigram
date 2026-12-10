@@ -3751,7 +3751,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             req.flags |= 131072;
         }
         if (entities != null) {
-            req.entities = entities;
+            ArrayList<TLRPC.MessageEntity> editEntities = new ArrayList<>(entities);
+            com.exteragram.messenger.utils.text.LocalCustomEmojiUtils.replaceCustomEmojis(currentAccount, messageObject.getDialogId(), editEntities);
+            req.entities = editEntities;
             req.flags |= 8;
         }
         if (scheduleDate != 0) {
@@ -4621,6 +4623,10 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         boolean searchLinks = sendMessageParams.searchLinks;
         MessageObject retryMessageObject = sendMessageParams.retryMessageObject;
         ArrayList<TLRPC.MessageEntity> entities = sendMessageParams.entities;
+        if (entities != null && !entities.isEmpty() && com.exteragram.messenger.utils.text.LocalCustomEmojiUtils.canUseLocalPremiumEmojis(currentAccount)) {
+            entities = new ArrayList<>(entities);
+            com.exteragram.messenger.utils.text.LocalCustomEmojiUtils.replaceCustomEmojis(currentAccount, peer, entities);
+        }
         TLRPC.ReplyMarkup replyMarkup = sendMessageParams.replyMarkup;
         HashMap<String, String> params = sendMessageParams.params;
         boolean notify = sendMessageParams.notify;
@@ -8494,7 +8500,6 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                 lastFragment.getContext(),
                                 lastFragment.getResourceProvider(),
                                 AmountUtils.Amount.fromNano(media.ton_amount, AmountUtils.Currency.TON),
-                                false,
                                 () -> performSendMessageRequest(req, msgObj, originalPath, parentMessage, check, delayedMessage, parentObject, params, scheduled)
                             ).show();
                             final ArrayList<MessageObject> arrayList = new ArrayList<>();
@@ -9338,7 +9343,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 if (MessageObject.isNewGifDocument(sentMedia.document)) {
                     boolean save;
                     if (MessageObject.isDocumentHasAttachedStickers(sentMedia.document)) {
-                        save = getMessagesController().saveGifsWithStickers;
+                        save = getMessagesController().config.saveGifsWithStickers.get();
                     } else {
                         save = true;
                     }
@@ -9691,7 +9696,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
             sizes.add(size);
         }
         if (highQuality) {
-            size = ImageLoader.scaleAndSaveImage(null, bitmap, Bitmap.CompressFormat.JPEG, true, AndroidUtilities.getPhotoSize(highQuality), AndroidUtilities.getPhotoSize(highQuality), 99, false, 101, 101, false);
+            // The server re-encodes uploaded photos at q87; matching its tables keeps that pass nearly lossless
+            size = ImageLoader.scaleAndSaveImage(null, bitmap, Bitmap.CompressFormat.JPEG, true, AndroidUtilities.getPhotoSize(highQuality), AndroidUtilities.getPhotoSize(highQuality), 87, false, 101, 101, false);
         } else {
             size = ImageLoader.scaleAndSaveImage(bitmap, AndroidUtilities.getPhotoSize(highQuality), AndroidUtilities.getPhotoSize(highQuality), true, 80, false, 101, 101);
         }
@@ -10639,6 +10645,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                         }
                     }
                 } else if (result.content != null) {
+                    if (!ImageLoader.isHttpUrl(result.content.url)) {
+                        return;
+                    }
                     String ext = ImageLoader.getHttpUrlExtension(result.content.url, null);
                     if (TextUtils.isEmpty(ext)) {
                         ext = FileLoader.getExtensionByMimeType(result.content.mime_type);

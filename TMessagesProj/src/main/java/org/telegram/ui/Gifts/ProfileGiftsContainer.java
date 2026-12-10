@@ -94,7 +94,6 @@ import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
-import org.telegram.ui.Components.Premium.boosts.UserSelectorBottomSheet;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -372,9 +371,9 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     if (isCollection) {
                         parent.fillTabs(true);
                     }
-                    final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-                    if (lastFragment instanceof ProfileActivity && ((ProfileActivity) lastFragment).giftsView != null) {
-                        ((ProfileActivity) lastFragment).giftsView.update();
+                    // the profile may be a main tab: its fragment is not the last one of the stack
+                    if (parent.fragment instanceof ProfileActivity && ((ProfileActivity) parent.fragment).giftsView != null) {
+                        ((ProfileActivity) parent.fragment).giftsView.update();
                     }
                     return true;
                 }
@@ -606,15 +605,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
             if (listView.adapter != null) {
                 listView.adapter.updateWithoutNotify();
             }
-            if (reordering) {
-                final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-                if (lastFragment instanceof ProfileActivity) {
-                    ((ProfileActivity) lastFragment).scrollToSharedMedia(false);
-                    AndroidUtilities.runOnUIThread(() -> {
-                        ((ProfileActivity) lastFragment).scrollToSharedMedia(true);
-                    });
-                }
-            }
         }
 
         public void saveReordering() {
@@ -808,7 +798,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     }
                     if (list.togglePinned(userGift, newPinned, true, false)) {
                         BulletinFactory.of(parent.fragment)
-                            .createSimpleBulletin(R.raw.chats_infotip, LocaleController.formatPluralStringComma("GiftsPinLimit", MessagesController.getInstance(currentAccount).stargiftsPinnedToTopLimit))
+                            .createSimpleBulletin(R.raw.chats_infotip, LocaleController.formatPluralStringComma("GiftsPinLimit", MessagesController.getInstance(currentAccount).config.stargiftsPinnedToTopLimit.get()))
                             .show();
                     }
                     if (newPinned) {
@@ -1508,7 +1498,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                         .setBirthday(BirthdayController.getInstance(currentAccount).isToday(dialogId))
                         .show();
                 } else {
-                    UserSelectorBottomSheet.open(UserSelectorBottomSheet.TYPE_STAR_GIFT, 0, BirthdayController.getInstance(currentAccount).getState());
+                    GiftRecipientSheet.open(BirthdayController.getInstance(currentAccount).getState());
                 }
             } else {
                 addGifts();
@@ -1663,15 +1653,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         this.reorderingCollections = reordering;
         updatedReordering(isReordering());
         tabsView.setReordering(reordering);
-        if (reordering) {
-            final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
-            if (lastFragment instanceof ProfileActivity) {
-                ((ProfileActivity) lastFragment).scrollToSharedMedia(false);
-                AndroidUtilities.runOnUIThread(() -> {
-                    ((ProfileActivity) lastFragment).scrollToSharedMedia(true);
-                });
-            }
-        }
         if (!reordering) {
             AndroidUtilities.cancelRunOnUIThread(sendCollectionsOrder);
             if (save && (collectionsSnapshot == null || !collectionsSnapshot.equals(getCollectionIds()))) {
@@ -1704,6 +1685,23 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
     }
 
     /** Leaves gift and collection reordering with their original order, sending nothing. */
+    public void discardReordering() {
+        final Page currentPage = getCurrentPage();
+        if (currentPage != null) {
+            currentPage.discardReordering();
+        }
+        setReorderingCollections(false, false);
+    }
+
+    public boolean hasReorderChanges() {
+        final Page currentPage = getCurrentPage();
+        if (currentPage != null && currentPage.hasReorderChanges()) {
+            return true;
+        }
+        return reorderingCollections && collectionsSnapshot != null && !collectionsSnapshot.equals(getCollectionIds());
+    }
+
+    /** Leaves the reordering of the gifts and of the collections with the order they started with. */
     public void discardReordering() {
         final Page currentPage = getCurrentPage();
         if (currentPage != null) {

@@ -91,6 +91,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -112,12 +113,11 @@ import org.telegram.ui.Components.FloatingDebug.FloatingDebugController;
 import org.telegram.ui.Components.HintsController;
 import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.ImageUpdater;
-import org.telegram.ui.Components.InstantCameraView;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.Paint.PersistColorPalette;
-import org.telegram.ui.Components.Premium.boosts.UserSelectorBottomSheet;
+import org.telegram.ui.Gifts.GiftRecipientSheet;
 import org.telegram.ui.Components.ProfileGooeyView;
 import org.telegram.ui.Components.RadialProgressView;
 import org.telegram.ui.Components.RecyclerListView;
@@ -221,7 +221,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             observersGroup = null;
         }
 
-        observersGroup = NotificationCenter.getGlobalInstance()
+        observersGroup = getNotificationCenter()
             .createObserversGroup(this)
             .add(NotificationCenter.updateInterfaces)
             .add(NotificationCenter.starBalanceUpdated)
@@ -791,7 +791,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 getString(R.string.GraceSuggestionMessage),
                 null, null,
                 getString(R.string.GraceSuggestionButton), v -> {
-                    Browser.openUrl(getContext(), getMessagesController().premiumManageSubscriptionUrl);
+                    Browser.openUrl(getContext(), getMessagesController().config.premiumManageSubscriptionUrl.get());
                     getMessagesController().removeSuggestion(0, "PREMIUM_GRACE");
                 }
             ));
@@ -875,23 +875,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 long balance = c.getBalance().amount;
                 items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
             }
-            StarsController.getInstance(currentAccount, true).getBalance();
-            if (ApplicationLoader.isBetaBuild() || ApplicationLoader.isStandaloneBuild() || ApplicationLoader.isHuaweiStoreBuild() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive()))) {
-                final StarsController c = StarsController.getTonInstance(currentAccount);
-                final long balance = c.getBalance().amount;
-                items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
+            final StarsController tonEarnings = StarsController.getTonInstance(currentAccount);
+            final TL_stars.StarsAmount tonBalance = tonEarnings.getBalance();
+            if (tonEarnings.balanceAvailable() && tonBalance.positive()) {
+                items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
             }
 
 //            items.add(SettingCell.Factory.of(14, 0, "Wallet"));
-        if (!getMessagesController().premiumFeaturesBlocked()) {
-            items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));
-        }
-        if (!getMessagesController().premiumPurchaseBlocked()) {
-            items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));
-        }
-        if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW && !hideHelp) {
-            items.add(UItem.asShadow(null));
-        }
+            if (!getMessagesController().premiumFeaturesBlocked()) {
+                items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));
+            }
+            if (!getMessagesController().premiumPurchaseBlocked()) {
+                items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));
+            }
+            if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW && !hideHelp) {
+                items.add(UItem.asShadow(null));
+            }
         }
 
         if (!hideHelp) {
@@ -1018,7 +1017,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 presentSettingFragment(new PremiumPreviewFragment(PremiumPreviewFragment.FEATURES_BUSINESS, "settings"));
                 break;
             case 16:
-                UserSelectorBottomSheet.open(0, BirthdayController.getInstance(UserConfig.selectedAccount).getState());
+                GiftRecipientSheet.open(BirthdayController.getInstance(UserConfig.selectedAccount).getState());
                 break;
 
             case 17:
@@ -1732,7 +1731,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Force remove premium suggestions" : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Share device info" : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? "Force performance class" : null,
-                BuildVars.DEBUG_PRIVATE_VERSION && !InstantCameraView.allowBigSizeCameraDebug() ? !SharedConfig.bigCameraForRound ? "Force big camera for round" : "Disable big camera for round" : null,
+                null,
                 getString(DualCameraView.dualAvailableStatic(getContext()) ? "DebugMenuDualOff" : "DebugMenuDualOn"),
                 BuildVars.DEBUG_VERSION ? SharedConfig.useSurfaceInStories ? "back to TextureView in stories" : "use SurfaceView in stories" : null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? SharedConfig.photoViewerBlur ? "do not blur in photoviewer" : "blur in photoviewer" : null,
@@ -1748,7 +1747,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 getString(R.string.DebugMenuReloadAppConfig),
                 !SharedConfig.forceForumTabs ? getString(R.string.DebugMenuForceForumTabs) : getString(R.string.DebugMenuDoNotForceForumTabs),
                 getString(R.string.DebugMenuMakeMemoryDump),
-                BuildVars.DEBUG_PRIVATE_VERSION ? (SharedConfig.fastWallpaperDisabled ? "enable wallpaper shader" : "disable wallpaper shader") : null,
+                null,
                 getString(SharedConfig.frameMetricsEnabled ? R.string.DebugMenuHideFrameMetrics : R.string.DebugMenuShowFrameMetrics),
                 null,
                 BuildVars.DEBUG_PRIVATE_VERSION ? (SharedConfig.debugViewMetrics ? "disable debug view metrics" : "enable debug view metrics") : null,
@@ -1827,8 +1826,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 editor.apply();
             } else if (which == 7) { // Call settings
                 VoIPHelper.showCallDebugSettings(getParentActivity());
-            } else if (which == 8) { // ?
-                SharedConfig.toggleRoundCamera16to9();
             } else if (which == 9) { // Check app update
                 ((LaunchActivity) getParentActivity()).checkAppUpdate(true, null);
             } else if (which == 10) { // Read all chats
@@ -2007,8 +2004,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 });
                 builder2.setNegativeButton(getString("Cancel", R.string.Cancel), null);
                 builder2.show();
-            } else if (which == 22) {
-                SharedConfig.toggleRoundCamera();
             } else if (which == 23) {
                 boolean enabled = DualCameraView.dualAvailableStatic(getContext());
                 MessagesController.getGlobalMainSettings().edit().putBoolean("dual_available", !enabled).apply();
@@ -2027,8 +2022,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 SharedConfig.togglePaymentByInvoice();
             } else if (which == 27) {
                 getMediaDataController().loadAttachMenuBots(false, true);
-            } else if (which == 28) {
-                SharedConfig.toggleUseCamera2(currentAccount);
             } else if (which == 29) {
                 BotBiometry.clear();
                 BotLocation.clear();
@@ -2054,8 +2047,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 SharedConfig.toggleForceForumTabs();
             } else if (which == 37) {
                 FileLog.getInstance().dumpMemory(true);
-            } else if (which == 38) {
-                SharedConfig.toggleFastWallpaperDisabled();
             } else if (which == 39) {
                 SharedConfig.toggleFrameMetricsEnabled();
                 if (LaunchActivity.instance != null) {

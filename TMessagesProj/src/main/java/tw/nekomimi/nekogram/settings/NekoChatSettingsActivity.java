@@ -21,6 +21,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -47,6 +48,7 @@ import org.telegram.ui.Cells.TextCheckCell2;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.AnimatedTextView;
+import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
@@ -80,6 +82,8 @@ import tw.nekomimi.nekogram.helpers.TranscribeHelper;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
+import com.exteragram.messenger.preferences.chats.SwipeActionsPreferencesActivity;
+import com.exteragram.messenger.utils.chats.SwipeAction;
 import tw.nekomimi.nekogram.ui.cells.DoubleTapPreviewCell;
 import tw.nekomimi.nekogram.ui.cells.EmojiSetCell;
 import tw.nekomimi.nekogram.ui.cells.MessageSettingsPreviewCell;
@@ -241,12 +245,12 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell doubleTapPreviewRow = cellGroup.appendCell(new ConfigCellCustom("DoubleTapPreview", ConfigCellCustom.CUSTOM_ITEM_DoubleTapPreview, false));
     private final AbstractConfigCell doubleTapActionRow = cellGroup.appendCell(new ConfigCellCustom("DoubleTapIncoming", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell doubleTapActionOutRow = cellGroup.appendCell(new ConfigCellCustom("DoubleTapOutgoing", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell swipeActionsRow = cellGroup.appendCell(new ConfigCellCustom("SwipeActions", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell dividerDoubleTap = cellGroup.appendCell(new ConfigCellDivider());
     private DoubleTapPreviewCell doubleTapPreviewCell;
 
     // Camera
     private final AbstractConfigCell headerCamera = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.VoipCamera)));
-    private final AbstractConfigCell cameraTypeRow = cellGroup.appendCell(new ConfigCellCustom("CameraType", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final ConfigItem cameraDual = new ConfigItem("rounddual_available", ConfigItem.configTypeBool, false) {
         @Override
         public void saveConfig() {
@@ -318,6 +322,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
                 add(new ConfigCellTextCheckIcon(NekoConfig.showRepeat, getString(R.string.Repeat), R.drawable.msg_repeat));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowRepeatAsCopy(), R.drawable.msg_repeat));
                 add(new ConfigCellTextCheckIcon(NekoConfig.showDeleteDownloadedFile, getString(R.string.DeleteDownloadedFile), R.drawable.msg_clear));
+                add(new ConfigCellTextCheckIcon(NekoConfig.showOpenFileInOtherApp, getString(R.string.OpenFileInOtherApp), R.drawable.msg_openin));
                 add(new ConfigCellTextCheckIcon(NekoConfig.showViewHistory, getString(R.string.ViewHistory), R.drawable.menu_recent));
                 add(new ConfigCellTextCheckIcon(NekoConfig.showTranslate, getString(R.string.Translate), R.drawable.msg_translate));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowTranslateMessageLLM(), R.drawable.magic_stick));
@@ -585,28 +590,18 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         addRowsToMap(cellGroup);
     }
 
-    private boolean isUsingCamera2Setting() {
-        return SharedConfig.isUsingCamera2(currentAccount);
-    }
-
     private Context getCameraCapabilityContext() {
         Context context = getContext();
         return context != null ? context : ApplicationLoader.applicationContext;
     }
 
     private void syncAyuCameraRows() {
-        boolean useCamera2 = isUsingCamera2Setting();
         Context context = getCameraCapabilityContext();
-        if (useCamera2 && !DualCameraView.dualAvailableStatic(context)) {
+        if (!DualCameraView.dualAvailableStatic(context)) {
             MessagesController.getGlobalMainSettings().edit().putBoolean("rounddual_available", false).apply();
         }
         cameraDual.changed(DualCameraView.roundDualAvailableStatic(context));
-        if (useCamera2) {
-            addAfterIfMissing(cameraExtensionsRow, cameraTypeRow);
-        } else {
-            removeCameraExtensionRows();
-            removeIfPresent(cameraExtensionsRow);
-        }
+        addAfterIfMissing(cameraExtensionsRow, headerCamera);
         if (NaConfig.INSTANCE.getCameraInVideoMessages().Int() != 2) {
             addAfterIfMissing(rememberLastUsedCameraRow, cameraInVideoMessages);
         } else {
@@ -651,41 +646,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             }
         }
         return count;
-    }
-
-    private void syncAyuCameraRowsAnimated() {
-        boolean useCamera2 = isUsingCamera2Setting();
-        Context context = getCameraCapabilityContext();
-        if (useCamera2 && !DualCameraView.dualAvailableStatic(context)) {
-            MessagesController.getGlobalMainSettings().edit().putBoolean("rounddual_available", false).apply();
-        }
-        cameraDual.changed(DualCameraView.roundDualAvailableStatic(context));
-
-        int cameraTypeIndex = cellGroup.rows.indexOf(cameraTypeRow);
-        boolean hasCameraSettings = cellGroup.rows.contains(cameraExtensionsRow);
-        if (useCamera2 && !hasCameraSettings) {
-            int insertIndex = cameraTypeIndex + 1;
-            cellGroup.rows.add(insertIndex, cameraExtensionsRow);
-            int inserted = 1;
-            if (cameraExtensionsRow instanceof ConfigCellTextCheck2 row && !row.isCollapsed()) {
-                inserted += insertCameraExtensionRows(insertIndex, row.getVisibleCheckBox());
-            }
-            addRowsToMap(cellGroup);
-            listAdapter.notifyItemChanged(cameraTypeIndex);
-            listAdapter.notifyItemRangeInserted(insertIndex, inserted);
-        } else if (!useCamera2 && hasCameraSettings) {
-            int removeIndex = cellGroup.rows.indexOf(cameraExtensionsRow);
-            int removed = 1 + getVisibleCameraExtensionRowsInListCount();
-            removeCameraExtensionRows();
-            removeIfPresent(cameraExtensionsRow);
-            addRowsToMap(cellGroup);
-            listAdapter.notifyItemChanged(cameraTypeIndex);
-            listAdapter.notifyItemRangeRemoved(removeIndex, removed);
-        } else {
-            syncAyuCameraRows();
-            addRowsToMap(cellGroup);
-            listAdapter.notifyItemChanged(cameraTypeIndex);
-        }
     }
 
     private void addAfterIfMissing(AbstractConfigCell row, AbstractConfigCell anchor) {
@@ -740,6 +700,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             } else if (key.equals(NekoConfig.disableProximityEvents.getKey())) {
                 MediaController.getInstance().recreateProximityWakeLock();
             } else if (key.equals(NekoConfig.showSeconds.getKey())
+                    || key.equals("WidePosts_check")
                     || key.equals(NaConfig.INSTANCE.getWidePostsInFeed().getKey())
                     || key.equals(NaConfig.INSTANCE.getWidePostsInChannels().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
@@ -937,14 +898,8 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             });
             builder.setNegativeButton(getString(R.string.Cancel), null);
             showDialog(builder.create());
-        } else if (position == cellGroup.rows.indexOf(cameraTypeRow)) {
-            showSingleChoiceDialog(getParentActivity(), R.string.CameraType, new String[]{"Camera 1", "Camera 2"}, SharedConfig.isUsingCamera2(currentAccount) ? 1 : 0, getResourceProvider(), i -> {
-                boolean useCamera2 = i == 1;
-                if (SharedConfig.isUsingCamera2(currentAccount) != useCamera2) {
-                    SharedConfig.toggleUseCamera2(currentAccount);
-                }
-                syncAyuCameraRowsAnimated();
-            });
+        } else if (position == cellGroup.rows.indexOf(swipeActionsRow)) {
+            presentFragment(new SwipeActionsPreferencesActivity());
         } else if (position == cellGroup.rows.indexOf(emojiSetsRow)) {
             presentFragment(new NekoEmojiSettingsActivity());
         } else if (position == cellGroup.rows.indexOf(transcribeProviderCfCredentialsRow)) {
@@ -1253,6 +1208,36 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         }
     }
 
+    private CharSequence buildSwipeActionsValue() {
+        List<SwipeAction> enabled = SwipeAction.enabled();
+        if (enabled.isEmpty()) {
+            return getString(R.string.Disable);
+        }
+        Context context = getContext();
+        if (context == null) {
+            return String.valueOf(enabled.size());
+        }
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        int maxIcons = Math.min(enabled.size(), 5);
+        for (int i = 0; i < maxIcons; i++) {
+            if (i > 0) {
+                sb.append(' ');
+            }
+            Drawable drawable = ContextCompat.getDrawable(context, enabled.get(i).iconRes);
+            if (drawable != null) {
+                int start = sb.length();
+                sb.append('*');
+                ColoredImageSpan span = new ColoredImageSpan(drawable.mutate());
+                span.setSize(AndroidUtilities.dp(18));
+                sb.setSpan(span, start, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        if (enabled.size() > maxIcons) {
+            sb.append(" +").append(String.valueOf(enabled.size() - maxIcons));
+        }
+        return sb;
+    }
+
     //impl ListAdapter
     private class ListAdapter extends BaseListAdapter {
 
@@ -1265,16 +1250,12 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             if (holder.itemView instanceof TextSettingsCell textCell) {
                 if (position == cellGroup.rows.indexOf(maxRecentStickerCountRow)) {
                     textCell.setTextAndValue(getString(R.string.maxRecentStickerCount), String.valueOf(NekoConfig.maxRecentStickerCount.Int()), false, cellGroup.needSetDivider(maxRecentStickerCountRow));
-                } else if (position == cellGroup.rows.indexOf(cameraTypeRow)) {
-                    textCell.setTextAndValue(
-                            getString(R.string.CameraType),
-                            SharedConfig.isUsingCamera2(currentAccount) ? "Camera 2" : "Camera 1",
-                            true,
-                            cellGroup.needSetDivider(cameraTypeRow));
                 } else if (position == cellGroup.rows.indexOf(doubleTapActionRow)) {
                     textCell.setTextAndValue(getString(R.string.DoubleTapIncoming), DoubleTap.doubleTapActionMap.get(NaConfig.INSTANCE.getDoubleTapAction().Int()), true);
                 } else if (position == cellGroup.rows.indexOf(doubleTapActionOutRow)) {
                     textCell.setTextAndValue(getString(R.string.DoubleTapOutgoing), DoubleTap.doubleTapActionMap.get(NaConfig.INSTANCE.getDoubleTapActionOut().Int()), true);
+                } else if (position == cellGroup.rows.indexOf(swipeActionsRow)) {
+                    textCell.setTextAndValue(getString(R.string.SwipeActions), buildSwipeActionsValue(), cellGroup.needSetDivider(swipeActionsRow));
                 } else if (position == cellGroup.rows.indexOf(transcribeProviderCfCredentialsRow)) {
                     textCell.setTextAndValue(getString(R.string.CloudflareCredentials), "", true);
                 } else if (position == cellGroup.rows.indexOf(transcribeProviderGeminiApiKeyRow)) {

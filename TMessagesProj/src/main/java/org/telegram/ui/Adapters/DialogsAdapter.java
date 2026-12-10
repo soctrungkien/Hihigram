@@ -1080,7 +1080,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 DialogsEmptyCell cell = (DialogsEmptyCell) holder.itemView;
                 int fromDialogsEmptyType = lastDialogsEmptyType;
                 cell.setType(lastDialogsEmptyType = dialogsEmptyType(), isOnlySelect);
-                if (dialogsType != 7 && dialogsType != 8) {
+                if (dialogsType != 7 && dialogsType != 8 && lastDialogsEmptyType != DialogsEmptyCell.TYPE_FILTER_NO_UNREAD_CHATS) {
                     cell.setOnUtyanAnimationEndListener(() -> parentFragment.setScrollDisabled(false));
                     cell.setOnUtyanAnimationUpdateListener(progress -> parentFragment.setContactsAlpha(progress));
                     if (!cell.isUtyanAnimationTriggered() && dialogsCount == 0) {
@@ -1772,6 +1772,18 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             return;
         }
 
+        // the All chats list in the "Show Unread" mode keeps the archive row, which is no chat
+        final boolean unreadOnly = isUnreadOnlyList();
+        boolean unreadOnlyEmpty = unreadOnly && dialogsCount > 0;
+        if (unreadOnlyEmpty) {
+            for (int k = 0; k < array.size(); k++) {
+                if (!(array.get(k) instanceof TLRPC.TL_dialogFolder)) {
+                    unreadOnlyEmpty = false;
+                    break;
+                }
+            }
+        }
+
         boolean stopUpdate = false;
         if (!unreadOnly && dialogsCount == 0 && forceUpdatingContacts) {
             isEmpty = true;
@@ -1783,7 +1795,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             itemInternals.add(new ItemInternal(VIEW_TYPE_SHADOW));
             itemInternals.add(new ItemInternal(VIEW_TYPE_HEADER));
             itemInternals.add(new ItemInternal(VIEW_TYPE_CONTACTS_FLICKER));
-        } else if (onlineContacts != null && !onlineContacts.isEmpty() && dialogsType != 7 && dialogsType != 8) {
+        } else if (onlineContacts != null && !onlineContacts.isEmpty() && dialogsType != 7 && dialogsType != 8 && !unreadOnly) {
             if (dialogsCount == 0) {
                 isEmpty = true;
                 if (requestPeerType != null) {

@@ -40,6 +40,8 @@ public abstract class AiConfig {
     public static final ConfigItem showResponseOnlyConfig = new ConfigItem("aiChat_showResponseOnly", ConfigItem.configTypeBool, false);
     public static final ConfigItem insertAsQuoteConfig = new ConfigItem("aiChat_insertAsQuote", ConfigItem.configTypeBool, true);
     public static final ConfigItem temperatureConfig = new ConfigItem("aiChat_temperature", ConfigItem.configTypeInt, 10);
+    public static final ConfigItem webSearchConfig = new ConfigItem("aiChat_webSearch", ConfigItem.configTypeBool, false);
+    public static final ConfigItem searchProviderConfig = new ConfigItem("aiChat_searchProvider", ConfigItem.configTypeInt, 0);
 
 
 
@@ -50,6 +52,8 @@ public abstract class AiConfig {
     public static boolean showResponseOnly;
     public static boolean insertAsQuote;
     public static int temperature;
+    public static boolean webSearch;
+    public static int searchProvider;
 
     private static boolean configLoaded;
 
@@ -71,6 +75,8 @@ public abstract class AiConfig {
             showResponseOnlyConfig.value = nekoPrefs.getBoolean(showResponseOnlyConfig.key, (boolean) showResponseOnlyConfig.defaultValue);
             insertAsQuoteConfig.value = nekoPrefs.getBoolean(insertAsQuoteConfig.key, (boolean) insertAsQuoteConfig.defaultValue);
             temperatureConfig.value = nekoPrefs.getInt(temperatureConfig.key, (int) temperatureConfig.defaultValue);
+            webSearchConfig.value = nekoPrefs.getBoolean(webSearchConfig.key, (boolean) webSearchConfig.defaultValue);
+            searchProviderConfig.value = nekoPrefs.getInt(searchProviderConfig.key, (int) searchProviderConfig.defaultValue);
 
             saveHistory = saveHistoryConfig.Bool();
             useLlmProvider = useLlmProviderConfig.Bool();
@@ -78,6 +84,8 @@ public abstract class AiConfig {
             showResponseOnly = showResponseOnlyConfig.Bool();
             insertAsQuote = insertAsQuoteConfig.Bool();
             temperature = temperatureConfig.Int();
+            webSearch = webSearchConfig.Bool();
+            searchProvider = searchProviderConfig.Int();
 
             configLoaded = true;
         }
@@ -103,6 +111,8 @@ public abstract class AiConfig {
         showResponseOnly = showResponseOnlyConfig.Bool();
         insertAsQuote = insertAsQuoteConfig.Bool();
         temperature = temperatureConfig.Int();
+        webSearch = webSearchConfig.Bool();
+        searchProvider = searchProviderConfig.Int();
     }
 
     private static long historyRevision;
@@ -228,16 +238,25 @@ public abstract class AiConfig {
     }
 
     public static int getSelectedService() {
-        return preferences.getInt("selectedService", DEFAULT_SERVICE.hashCode());
+        return preferences.getInt("selectedService", DEFAULT_SERVICE.getLegacyHash());
+    }
+
+    public static String getSelectedServiceId() {
+        return preferences.getString("selectedServiceId", null);
     }
 
     public static void setSelectedServices(Service service) {
-        editor.putInt("selectedService", service.hashCode()).commit();
+        if (service == null) return;
+        editor.putString("selectedServiceId", service.getId())
+                .putInt("selectedService", service.getLegacyHash())
+                .commit();
         clearConversationHistory();
     }
 
     public static void clearSelectedService() {
-        editor.remove("selectedService").commit();
+        editor.remove("selectedServiceId")
+                .remove("selectedService")
+                .commit();
         clearConversationHistory();
     }
 
@@ -247,7 +266,17 @@ public abstract class AiConfig {
         if (json == null) return new ArrayList<>();
         try {
             ArrayList<Service> list = GSON.fromJson(json, type);
-            return list != null ? list : new ArrayList<>();
+            if (list == null) return new ArrayList<>();
+            boolean migrated = false;
+            for (Service s : list) {
+                if (s != null && s.ensureId()) {
+                    migrated = true;
+                }
+            }
+            if (migrated) {
+                saveServices(list);
+            }
+            return list;
         } catch (Exception e) {
             FileLog.e(e);
             return new ArrayList<>();

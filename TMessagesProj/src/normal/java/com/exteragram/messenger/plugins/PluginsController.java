@@ -66,6 +66,9 @@ public class PluginsController {
     public static void markPendingSafeModeCrash(String reason, String crashedPluginId) {
     }
 
+    public static void prepareNativeRuntimeEarly() {
+    }
+
     public static PluginsController getInstance() {
         return INSTANCE;
     }

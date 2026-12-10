@@ -158,6 +158,12 @@ public class DialogsEmptyCell extends LinearLayout {
                     help = LocaleController.getString(R.string.FilterNoChatsToDisplayInfo);
                 }
                 break;
+            case TYPE_FILTER_NO_UNREAD_CHATS:
+                imageView.setAutoRepeat(false);
+                icon = R.raw.filter_no_chats;
+                titleView.setText(LocaleController.getString(R.string.FilterNoUnreadChats));
+                help = LocaleController.getString(R.string.FilterNoUnreadChatsInfo);
+                break;
             default:
             case TYPE_FILTER_ADDING_CHATS:
                 imageView.setAutoRepeat(true);
@@ -277,7 +283,7 @@ public class DialogsEmptyCell extends LinearLayout {
 
     public void updateLayout() {
         int offset = 0;
-        if (getParent() instanceof View && (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS)) {
+        if (getParent() instanceof View && (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS || currentType == TYPE_FILTER_NO_UNREAD_CHATS)) {
             View view = (View) getParent();
             int paddingTop = view.getPaddingTop();
             if (paddingTop != 0) {
@@ -311,7 +317,7 @@ public class DialogsEmptyCell extends LinearLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (currentType == TYPE_WELCOME_NO_CONTACTS || currentType == TYPE_WELCOME_WITH_CONTACTS) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measureUtyanHeight(heightMeasureSpec), MeasureSpec.EXACTLY));
-        } else if (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS) {
+        } else if (currentType == TYPE_FILTER_NO_CHATS_TO_DISPLAY || currentType == TYPE_FILTER_ADDING_CHATS || currentType == TYPE_FILTER_NO_UNREAD_CHATS) {
             int totalHeight;
             if (getParent() instanceof View) {
                 View view = (View) getParent();

@@ -32,6 +32,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          fetch-depth: 1
           submodules: recursive
       - name: Set up JDK
         uses: actions/setup-java@v4
@@ -41,7 +42,8 @@ jobs:
       - name: Set up Ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          append-timestamp: false
+          max-size: 4G
+          append-timestamp: true
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -92,6 +94,7 @@ jobs:
           name: normal-staging
           path: TMessagesProj/build/outputs/apk/plugin/staging/
           if-no-files-found: error
+          compression-level: 0
 
 #  upload:
 #    name: Upload staging

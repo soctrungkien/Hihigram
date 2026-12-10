@@ -2143,7 +2143,7 @@ public class MessageObject {
             } else {
                 paint = Theme.chat_msgTextPaint;
             }
-            int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
+            int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
             messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
             messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
             if (emojiOnly != null && emojiOnly[0] > 1) {
@@ -3754,7 +3754,7 @@ public class MessageObject {
             paint = Theme.chat_msgTextPaint;
         }
 
-        int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
+        int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
         messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
         messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
         if (emojiOnly != null && emojiOnly[0] > 1) {
@@ -4063,7 +4063,7 @@ public class MessageObject {
         } else {
             paint = Theme.chat_msgTextPaint;
         }
-        int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
+        int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
         messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
         messageText = replaceAnimatedEmoji(messageText, entities, paint.getFontMetricsInt());
         messageText = MessageHelper.zalgoFilter(messageText);
@@ -7219,7 +7219,7 @@ public class MessageObject {
             } else {
                 paint = Theme.chat_msgTextPaint;
             }
-            int[] emojiOnly = allowsBigEmoji() ? new int[1] : null;
+            int[] emojiOnly = allowsBigEmoji() || NaConfig.INSTANCE.getAnimateSingleEmoji().Bool() ? new int[1] : null;
             messageText = Emoji.replaceEmoji(messageText, paint.getFontMetricsInt(), false, emojiOnly);
             messageText = replaceAnimatedEmoji(messageText, paint.getFontMetricsInt());
             if (emojiOnly != null && emojiOnly[0] > 1) {

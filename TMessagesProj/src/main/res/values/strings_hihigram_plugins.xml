@@ -155,4 +155,5 @@
     <string name="HihigramPluginInstallDisabledInfo">New plugins stay disabled unless you choose to enable them. Installing dependencies may still download additional code.</string>
     <string name="HihigramPluginInstallSafeModeInfo">Safe mode is active. This new plugin will be installed disabled and will not be enabled when safe mode ends.</string>
     <string name="HihigramPluginUpdateStateInfo">Updating preserves the current enabled or disabled choice unless you explicitly choose to enable it. Safe mode still prevents execution.</string>
+    <string name="HihigramPluginTranslateLive">Live translate</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.chaquo.python.PyObject;
 import com.exteragram.messenger.plugins.Plugin;
 import com.exteragram.messenger.plugins.PluginsConstants;
+import com.exteragram.messenger.plugins.PluginStrings;
 import com.exteragram.messenger.plugins.PluginsController;
 import com.exteragram.messenger.plugins.PythonPluginsEngine;
 import com.exteragram.messenger.plugins.models.CustomSetting;
@@ -67,12 +68,14 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
     /** Header entries: the reset button keeps the base id, the translate entry owns 1. */
     private static final int MENU_RESET = 0;
     private static final int MENU_TRANSLATE = 1;
+    private static final int LIVE_TRANSLATE_ID = Integer.MIN_VALUE + 7;
 
     private final Plugin plugin;
     private final String customTitle;
     private final PyObject createSubFragmentCallback;
     private final PluginSettingsTranslation translation;
     private List<SettingItem> settingItems;
+    private ArrayList<String> translatableTexts;
     private String settingsLinkPrefix;
     private String targetSettingName;
     private Integer targetSettingItemId;
@@ -464,10 +467,12 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
         for (SettingItem definition : definitions) {
             collectTranslatableTexts(definition, texts);
         }
+        translatableTexts = texts;
         translation.check(texts);
         updateTranslateButton();
 
         boolean foundTarget = false;
+        items.add(UItem.asButton(LIVE_TRANSLATE_ID, R.drawable.msg_translate, com.exteragram.messenger.plugins.PluginStrings.get(R.string.HihigramPluginTranslateLive)));
         for (SettingItem item : definitions) {
             if (item == null) {
                 continue;
@@ -665,6 +670,11 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
 
     private void onClick(final UItem item, View view, int position, float x, float y) {
         if (item == null || plugin == null) {
+            return;
+        }
+        if (item.id == LIVE_TRANSLATE_ID) {
+            translation.checkLive(translatableTexts);
+            updateTranslateButton();
             return;
         }
         final SettingItem settingItem = getSettingItem(item);

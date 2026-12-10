@@ -54,7 +54,7 @@ public final class PluginSettingsTranslation {
     private String detectedLanguage;
     private boolean detecting;
     private boolean detectionFailed;
-    private boolean enabled = true;
+    private boolean enabled = false;
 
     /**
      * Notified on the UI thread when the translate mode is toggled, when a batch starts or finishes,
@@ -175,7 +175,9 @@ public final class PluginSettingsTranslation {
      * when the target follows it - invalidates the cache and abandons the results that are still in
      * flight.
      */
-    public void check(Collection<String> texts) {
+    public void check(Collection<String> texts) { check(texts, false); }
+
+    private void check(Collection<String> texts, boolean force) {
         final String tag = resolveTargetTag();
         final int provider = resolveTargetProvider();
         if (!TextUtils.equals(tag, targetTag) || provider != targetProvider) {
@@ -192,7 +194,7 @@ public final class PluginSettingsTranslation {
         if (detectedLanguage == null && !detecting && !detectionFailed && LanguageDetector.hasSupport()) {
             detect(texts);
         }
-        if (!enabled || !NaConfig.INSTANCE.getPluginSettingsTranslate().Bool()) {
+        if (!enabled || !force && !NaConfig.INSTANCE.getPluginSettingsTranslate().Bool()) {
             return;
         }
         final LinkedHashSet<String> request = new LinkedHashSet<>();
@@ -259,6 +261,13 @@ public final class PluginSettingsTranslation {
                 }
             });
         }
+    }
+
+    /** Explicit live translation; works even when automatic translation is turned off. */
+    public void checkLive(Collection<String> texts) {
+        enabled = true;
+        failed.clear();
+        check(texts, true);
     }
 
     /** Samples the page texts once, to know whether translating them would be pointless. */

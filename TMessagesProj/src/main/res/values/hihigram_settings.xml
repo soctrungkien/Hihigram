@@ -38,6 +38,7 @@
     <string name="HihigramLeaveInactiveGroups">Leave inactive groups</string>
     <string name="HihigramLeaveInactiveGroupsAbout">Pick and leave several groups you no longer use.</string>
     <string name="HihigramAlwaysShowBotUsers">Always show bot monthly users</string>
+    <string name="HihigramAnimateSingleEmoji">Animate single emoji messages</string>
     <string name="HihigramPluginSettingsTranslate">Translate plugin settings</string>
     <string name="HihigramPluginFakePackage">Fake plugin package</string>
 </resources>

@@ -710,11 +710,14 @@ dependencies {
     implementation "androidx.camera:camera-core:${camerax_version}"
     implementation "androidx.camera:camera-camera2:${camerax_version}"
     implementation "androidx.camera:camera-lifecycle:${camerax_version}"
-    implementation project(':TMessagesProj_Modules:media3:media-lib-exoplayer')
-    implementation project(':TMessagesProj_Modules:media3:media-lib-exoplayer-dash')
-    implementation project(':TMessagesProj_Modules:media3:media-lib-exoplayer-hls')
-    implementation project(':TMessagesProj_Modules:media3:media-lib-decoder-ffmpeg')
-    implementation project(':TMessagesProj_Modules:media3:media-lib-session')
+    // androidx.media3:media3-* is substituted with the local TMessagesProj_Modules/media
+    // checkout by includeMedia3() in settings.gradle, so the version is only a placeholder.
+    def media3Version = '1.11.1'
+    implementation "androidx.media3:media3-exoplayer:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-dash:$media3Version"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
+    implementation "androidx.media3:media3-decoder-ffmpeg:$media3Version"
+    implementation "androidx.media3:media3-session:$media3Version"
     // vendored zxing sources were removed upstream; QR now goes through the maven artifact
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'com.neovisionaries:nv-websocket-client:2.14'

@@ -87,14 +87,13 @@ jobs:
           COMMIT_ID: ${{ github.event.head_commit.id }}
         run: |
           export BUILD_TIMESTAMP=$(date +%s)
-          ./gradlew TMessagesProj:assemblePluginStaging
-      # Chỉ build flavor `plugin`; đây là bản phát hành thông dụng duy nhất.
-      - uses: actions/upload-artifact@v4
+          ./gradlew :TMessagesProj:assemblePluginStaging --build-cache
+      - name: Upload Plugin APKs
+        uses: actions/upload-artifact@v4
         with:
-          name: normal-staging
+          name: plugin-staging
           path: TMessagesProj/build/outputs/apk/plugin/staging/
           if-no-files-found: error
-          compression-level: 0
 
 #  upload:
 #    name: Upload staging

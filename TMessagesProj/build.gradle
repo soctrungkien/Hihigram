@@ -10,8 +10,11 @@ import org.telegram.chaquopy.ChaquopyPipDownload
 
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
+    id 'com.google.devtools.ksp' version '2.2.10-2.0.2'
     id 'com.google.gms.google-services'
     id 'com.google.firebase.crashlytics'
+    id 'com.movtery.buildkeys'
     id 'org.telegram.build-plugin'
     id 'org.telegram.build-app-plugin'
     id 'idea'
@@ -610,6 +613,24 @@ tasks.register("generateChaquopyBuildJson", ChaquopyBuildJson) {
     outFile.set(layout.buildDirectory.file('generated/chaquopyBuildJson/chaquopy/build.json'))
 }
 
+// BUILD_TIMESTAMP from CI (or the current time) packaged as an APK asset.
+def buildTimestampDir = file("$buildDir/generated/buildTimestamp")
+def generateBuildTimestamp = tasks.register('generateBuildTimestamp') {
+    def outputDir = buildTimestampDir
+    def timestamp = System.getenv('BUILD_TIMESTAMP') ?: String.valueOf(System.currentTimeMillis() / 1000L)
+    inputs.property('timestamp', timestamp)
+    outputs.dir(outputDir)
+    doLast {
+        def file = new File(outputDir, 'BUILD_TIMESTAMP.txt')
+        file.parentFile.mkdirs()
+        file.text = timestamp + '\n'
+    }
+}
+android.sourceSets.main.assets.srcDir(buildTimestampDir)
+tasks.matching { it.name.startsWith('merge') && it.name.endsWith('Assets') }.configureEach {
+    dependsOn(generateBuildTimestamp)
+}
+
 androidComponents {
     onVariants(selector().all()) { variant ->
         boolean isPluginFlavor = variant.name.startsWith('plugin')
@@ -629,16 +650,9 @@ androidComponents {
                         .replace('-staging', '')
                 )
             }
-            String gramName = 'Hihigram'
-            String first = String.format('%s-v%s(%s)', gramName, verName, verCode)
-            output.outputFileName.set(
-                output.outputFileName.get()
-                    .replace('TMessagesProj', first)
-                    .replace('-release', '')
-                    .replace('-staging', '')
-                    // Bản plugin là bản phát hành thông dụng duy nhất.
-                    .replace('-plugin', '')
-            )
+            // Bản plugin là bản phát hành thông dụng duy nhất.
+            // Inlined (no local variable) to avoid a Gradle 9.9 Groovy AST bug.
+            output.outputFileName.set(output.outputFileName.get().replace('TMessagesProj', String.format('%s-v%s(%s)', 'Hihigram', verName, verCode)).replace('-release', '').replace('-staging', '').replace('-plugin', ''))
         }
         if (isPluginFlavor) {
             // AGP 9 has no per-variant preBuild tasks; wire to the merge tasks instead.

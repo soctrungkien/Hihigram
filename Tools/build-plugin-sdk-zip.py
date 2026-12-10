@@ -66,27 +66,50 @@ def source_files() -> list[Path]:
     return sorted(files, key=lambda path: path.relative_to(SRC).as_posix())
 
 
-def compile_required(stage: Path) -> None:
+def normalize_source(data: bytes) -> bytes:
+    """Canonicalize line endings so archives do not depend on the checkout OS.
+
+    Windows checkouts (core.autocrlf=true) have CRLF in the working tree while
+    CI has LF.  Archives are built and verified from LF bytes only, otherwise
+    ``--check`` fails on one of the two platforms (and the .pyc source hashes
+    would not match either).
+    """
+    return data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
+def read_sources() -> dict[str, bytes]:
+    return {
+        path.relative_to(SRC).as_posix(): normalize_source(path.read_bytes())
+        for path in source_files()
+    }
+
+
+def compile_required(stage: Path, sources: dict[str, bytes]) -> None:
     """Byte-compile the modules the host requires as .pyc."""
     for module in REQUIRED_MODULES:
-        src = SRC / f"{module}.py"
-        if not src.exists():
-            raise SystemExit(f"Required module missing from sdk_pysrc: {module}.py")
+        source_name = f"{module}.py"
+        if source_name not in sources:
+            raise SystemExit(f"Required module missing from sdk_pysrc: {source_name}")
+        # Compile from the normalized bytes (not the working-tree file) so the
+        # checked-hash header matches the .py that ships inside the archive.
+        staged_source = stage / source_name
+        staged_source.write_bytes(sources[source_name])
         # dont_write_bytecode-safe: write straight to the staging dir, and keep
         # the recorded filename relative so the archive carries no local paths.
         py_compile.compile(
-            str(src),
+            str(staged_source),
             cfile=str(stage / f"{module}.pyc"),
-            dfile=f"{module}.py",
+            dfile=source_name,
             doraise=True,
             invalidation_mode=py_compile.PycInvalidationMode.CHECKED_HASH,
         )
 
 
 def build_archive(dest: Path, version: str) -> None:
+    sources = read_sources()
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp)
-        compile_required(stage)
+        compile_required(stage, sources)
 
         dest.parent.mkdir(parents=True, exist_ok=True)
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -97,8 +120,8 @@ def build_archive(dest: Path, version: str) -> None:
                 info.external_attr = 0o644 << 16
                 archive.writestr(info, data)
 
-            for path in source_files():
-                write(path.relative_to(SRC).as_posix(), path.read_bytes())
+            for name, data in sources.items():
+                write(name, data)
             for module in REQUIRED_MODULES:
                 write(f"{module}.pyc", (stage / f"{module}.pyc").read_bytes())
             write("v.txt", version.encode("utf-8"))
@@ -165,7 +188,7 @@ def main() -> int:
     files = source_files()
 
     if args.check:
-        sources = {path.relative_to(SRC).as_posix(): path.read_bytes() for path in files}
+        sources = read_sources()
         for module in REQUIRED_MODULES:
             if f"{module}.py" not in sources:
                 raise SystemExit(f"Required module missing from sdk_pysrc: {module}.py")

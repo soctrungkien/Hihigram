@@ -1,0 +1,3 @@
+# Plugin SDK sources are packaged into the shipped zip archives; keep the
+# checkout canonical (LF) so the archives are identical on Windows and CI.
+sdk_pysrc/** text eol=lf

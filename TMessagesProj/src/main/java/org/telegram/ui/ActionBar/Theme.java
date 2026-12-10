@@ -4688,20 +4688,9 @@ public class Theme {
                     dialogs_holidayDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.newyear);
                     dialogs_holidayDrawableOffsetX = -dp(3);
                     dialogs_holidayDrawableOffsetY = -dp(-7);
-                } else if (NaConfig.INSTANCE.getForceChristmasHat().Bool()) {
-                    dialogs_holidayDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.hihigram_christmas_santa_hat);
-                    dialogs_holidayDrawableOffsetX = -dp(3);
-                    dialogs_holidayDrawableOffsetY = -dp(-7);
-                }
             }
         }
         return dialogs_holidayDrawable;
-    }
-
-    /** Drops the cached holiday decoration so the next draw picks up a changed setting. */
-    public static void resetHolidayDrawable() {
-        lastHolidayCheckTime = 0;
-        dialogs_holidayDrawable = null;
     }
 
     public static int getCurrentHolidayDrawableXOffset() {

@@ -34,9 +34,7 @@
     <string name="HihigramSendLongMessagesAsFileAbout">Messages longer than the Telegram limit are sent as one document instead of being split into several messages.</string>
     <string name="HihigramLongMessageFileName">Long-message file name</string>
     <string name="HihigramLongMessageFileNameHint">hihigram-text-{time}.md</string>
-    <string name="HihigramForceChristmasHat">Christmas hat on top bar</string>
     <string name="HihigramForceFireworks">Fireworks on top bar</string>
-    <string name="HihigramAiAgentMode">AI Agents mode (compact bot messages)</string>
     <string name="HihigramLeaveInactiveGroups">Leave inactive groups</string>
     <string name="HihigramLeaveInactiveGroupsAbout">Pick and leave several groups you no longer use.</string>
 </resources>

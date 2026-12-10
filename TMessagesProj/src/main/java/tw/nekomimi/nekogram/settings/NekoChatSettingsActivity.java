@@ -171,7 +171,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell unlimitedSelectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedSelection(), getString(R.string.HihigramUnlimitedSelectionAbout)));
     private final AbstractConfigCell unlimitedRoundVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUnlimitedRoundVideo(), getString(R.string.HihigramUnlimitedRoundVideoAbout)));
 
-    private final AbstractConfigCell aiAgentModeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAiAgentMode()));
     private final AbstractConfigCell leaveInactiveGroupsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("LeaveInactiveGroups", getString(R.string.HihigramLeaveInactiveGroups), getString(R.string.HihigramLeaveInactiveGroupsAbout), R.drawable.msg_delete, true, () ->
             presentFragment(new TooManyCommunitiesActivity(TooManyCommunitiesActivity.TYPE_EDIT))));
     private final AbstractConfigCell dividerMessages = cellGroup.appendCell(new ConfigCellDivider());

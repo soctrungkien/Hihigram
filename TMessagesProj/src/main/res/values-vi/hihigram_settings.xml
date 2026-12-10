@@ -34,9 +34,7 @@
     <string name="HihigramSendLongMessagesAsFileAbout">Tin nhắn vượt giới hạn Telegram sẽ được gửi thành một tài liệu thay vì chia thành nhiều tin nhắn.</string>
     <string name="HihigramLongMessageFileName">Tên file tin nhắn dài</string>
     <string name="HihigramLongMessageFileNameHint">hihigram-text-{time}.md</string>
-    <string name="HihigramForceChristmasHat">Mũ Giáng sinh trên thanh tiêu đề</string>
     <string name="HihigramForceFireworks">Pháo hoa trên thanh tiêu đề</string>
-    <string name="HihigramAiAgentMode">Chế độ AI Agents (gộp tin nhắn bot)</string>
     <string name="HihigramLeaveInactiveGroups">Rời nhóm không hoạt động</string>
     <string name="HihigramLeaveInactiveGroupsAbout">Chọn và rời nhiều nhóm bạn không còn dùng.</string>
 </resources>

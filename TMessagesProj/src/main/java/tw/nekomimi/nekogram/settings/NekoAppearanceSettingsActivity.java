@@ -175,7 +175,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell disableAvatarBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableAvatarBlur()));
     private final AbstractConfigCell forceLiquidGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceLiquidGlass()));
     private final AbstractConfigCell bypassLiteModeForGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassLiteModeForGlass()));
-    private final AbstractConfigCell forceChristmasHatRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceChristmasHat()));
     private final AbstractConfigCell forceFireworksRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceFireworks()));
     private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.ForceSnow));
     private final AbstractConfigCell headerMessageMotion = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramMessageMotion)));
@@ -350,10 +349,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
                 if (chatListPreviewCell != null) {
                     chatListPreviewCell.refresh();
                 }
-            } else if (key.equals(NaConfig.INSTANCE.getForceChristmasHat().getKey())) {
-                Theme.resetHolidayDrawable();
-                getNotificationCenter().postNotificationName(NotificationCenter.invalidateMotionBackground);
-                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
             } else if (key.equals(NaConfig.INSTANCE.getCustomTitle().getKey())
                     || key.equals(NaConfig.INSTANCE.getFolderNameAsTitle().getKey())) {
                 if (chatListPreviewCell != null) {

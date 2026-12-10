@@ -13908,13 +13908,8 @@ public class ChatActivity extends BaseFragment implements
         }
 
         final float paddingBottom;
-        final boolean aiAgentMode = NaConfig.INSTANCE.getAiAgentMode().Bool()
-                && currentUser != null && currentUser.bot && !isInScheduleMode() && !isReport();
         if (isInsideContainer && parentChatActivity == null) {
             paddingBottom = AndroidUtilities.navigationBarHeight;
-        } else if (aiAgentMode) {
-            // AI Agents mode drops the empty area Telegram leaves below bot replies.
-            paddingBottom = dp(9 + 7) + windowInsetsStateHolder.getAnimatedMaxBottomInset();
         } else {
             // Bottom tabs reserve: the tab bar itself (56dp) plus one side
             // margin, mirroring the floating-button offset used by the

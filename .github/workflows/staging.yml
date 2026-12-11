@@ -61,6 +61,8 @@ jobs:
         with:
           path: ~/.gradle
           key: gradle-${{ hashFiles('**/*.gradle') }}
+          restore-keys: |
+            gradle-
       - name: Set up Android SDK Tools
         uses: android-actions/setup-android@v3
         with:
@@ -95,7 +97,15 @@ jobs:
           LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
         run: |
           export BUILD_TIMESTAMP=$(date +%s)
-          ./gradlew :TMessagesProj:assemblePluginStaging --build-cache
+          # Maven Central rate-limits shared CI IPs (HTTP 429), so retry with backoff.
+          for attempt in 1 2 3; do
+            if ./gradlew :TMessagesProj:assemblePluginStaging --build-cache; then
+              exit 0
+            fi
+            echo "Gradle failed (attempt $attempt/3), retrying in 60s..."
+            sleep 60
+          done
+          exit 1
       - name: Upload Plugin APKs
         uses: actions/upload-artifact@v4
         with:

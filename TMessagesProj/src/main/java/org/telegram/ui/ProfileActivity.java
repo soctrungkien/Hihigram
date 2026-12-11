@@ -475,7 +475,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int nowPlayingSectionRow = -1;
     private ProfileBalanceView balanceView;
     private AnimatedStatusView animatedStatusView;
-    private AvatarImageView avatarImage;
+    private HihigramAvatarShapeDrawable avatarShapeDrawable;
     private View avatarOverlay;
     private AnimatorSet avatarAnimation;
     private RadialProgressView avatarProgressView;
@@ -2535,6 +2535,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         if (avatarImage != null) {
             avatarImage.setImageDrawable(null);
+        }
+        if (avatarShapeDrawable != null) {
+            avatarShapeDrawable.setBitmap(null);
+            avatarShapeDrawable = null;
         }
         if (imageUpdater != null) {
             imageUpdater.clear();

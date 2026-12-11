@@ -45,4 +45,13 @@
     <string name="HihigramJoinGroup">Hihigram chat</string>
     <string name="HihigramPluginSettingsTranslate">Translate plugin settings</string>
     <string name="HihigramPluginFakePackage">Fake plugin package</string>
+    <string name="HihigramAvatarShape">Avatar shape</string>
+    <string name="HihigramAvatarShapeAbout">Pick a Material 3 shape for your avatar. Shapes morph and rotate with animation.</string>
+    <string name="HihigramAvatarShapePreview">Preview</string>
+    <string name="HihigramAvatarRotate">Rotate avatar</string>
+    <string name="HihigramAvatarShapeDefault">Default (circle)</string>
+    <string name="HihigramProfileBanner">Profile banner</string>
+    <string name="HihigramProfileBannerAbout">Set a local banner image for your profile. Only you can see it.</string>
+    <string name="HihigramProfileBannerPick">Choose image</string>
+    <string name="HihigramProfileBannerRemove">Remove banner</string>
 </resources>

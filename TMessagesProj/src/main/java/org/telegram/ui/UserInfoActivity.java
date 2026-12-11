@@ -681,7 +681,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         return (
             !TextUtils.equals(currentFirstName == null ? "" : currentFirstName, firstNameEdit.getText().toString()) ||
             !TextUtils.equals(currentLastName == null ? "" : currentLastName, lastNameEdit.getText().toString()) ||
-            !TextUtils.equals(currentBio == null ? "" : currentBio, bioEdit.getText().toString()) ||
+            !TextUtils.equals(currentBio == null ? "" : currentBio, bioEdit.getText().toString().replace("\\n", "\n")) ||
             !birthdaysEqual(currentBirthday, birthday) ||
             currentChannel != (channel != null ? channel.id : 0)
         );
@@ -732,7 +732,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             req1.last_name = user.last_name = lastNameEdit.getText().toString();
 
             req1.flags |= 4;
-            req1.about = userFull.about = bioEdit.getText().toString();
+            String newBio = bioEdit.getText().toString().replace("\\n", "\n");
+            req1.about = userFull.about = newBio;
             userFull.flags = TextUtils.isEmpty(userFull.about) ? (userFull.flags & ~2) : (userFull.flags | 2);
 
             requests.add(req1);

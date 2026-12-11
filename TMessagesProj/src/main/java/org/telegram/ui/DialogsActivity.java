@@ -9638,16 +9638,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         filterTabsView.setUnreadOnlyBannerVisible(visible, animated && filterTabsView.getVisibility() == View.VISIBLE);
     }
 
-    private MessagesController.DialogFilter findDefaultDialogFilter() {
-        final ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
-        for (int i = 0; i < filters.size(); i++) {
-            if (filters.get(i).isDefault()) {
-                return filters.get(i);
-            }
-        }
-        return null;
-    }
-
     /** the "Show Unread" mode on the All chats tab of the main list */
     private boolean isAllChatsUnreadOnlyList() {
         return filterTabsView != null && initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0 && communityId == 0 && getMessagesController().isAllChatsUnreadOnly();

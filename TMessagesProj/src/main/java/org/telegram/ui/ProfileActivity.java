@@ -271,6 +271,7 @@ import org.telegram.ui.Components.FiltersListBottomSheet;
 import org.telegram.ui.Components.FloatingDebug.FloatingDebugController;
 import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.FragmentFloatingButton;
+import org.telegram.ui.Components.HihigramAvatarShapeDrawable;
 import org.telegram.ui.Components.HintView;
 import org.telegram.ui.Components.HintsController;
 import org.telegram.ui.Components.IdenticonDrawable;

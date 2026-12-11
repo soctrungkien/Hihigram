@@ -1693,23 +1693,6 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         setReorderingCollections(false, false);
     }
 
-    public boolean hasReorderChanges() {
-        final Page currentPage = getCurrentPage();
-        if (currentPage != null && currentPage.hasReorderChanges()) {
-            return true;
-        }
-        return reorderingCollections && collectionsSnapshot != null && !collectionsSnapshot.equals(getCollectionIds());
-    }
-
-    /** Leaves the reordering of the gifts and of the collections with the order they started with. */
-    public void discardReordering() {
-        final Page currentPage = getCurrentPage();
-        if (currentPage != null) {
-            currentPage.discardReordering();
-        }
-        setReorderingCollections(false, false);
-    }
-
     public boolean canAdd() {
         if (!collections.isMine()) return false;
         return collections.getCollections().size() < MessagesController.getInstance(currentAccount).config.stargiftsCollectionsLimit.get();

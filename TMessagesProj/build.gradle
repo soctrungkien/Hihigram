@@ -718,6 +718,8 @@ dependencies {
     implementation "androidx.media3:media3-exoplayer-hls:$media3Version"
     implementation "androidx.media3:media3-decoder-ffmpeg:$media3Version"
     implementation "androidx.media3:media3-session:$media3Version"
+    // Keep the Java SDK matched to the WebRTC native code built into libtmessages.
+    implementation project(':TMessagesProj_Modules:webrtc')
     // vendored zxing sources were removed upstream; QR now goes through the maven artifact
     implementation 'com.google.zxing:core:3.5.4'
     implementation 'com.neovisionaries:nv-websocket-client:2.14'

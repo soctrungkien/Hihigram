@@ -791,6 +791,7 @@ dependencies {
     implementation("io.noties.markwon:ext-latex:4.6.2") {
         exclude group: 'ru.noties', module: 'jlatexmath-android'
     }
+    implementation 'ru.noties:jlatexmath-android:0.2.0'
 
     // wear auth
     implementation 'com.google.android.gms:play-services-wearable:18.0.0'

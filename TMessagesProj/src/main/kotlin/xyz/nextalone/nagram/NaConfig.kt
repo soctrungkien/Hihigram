@@ -148,6 +148,42 @@ object NaConfig {
             ConfigItem.configTypeBool,
             true
         )
+    val showTextFancyItalic =
+        addConfig(
+            "TextFancyItalic",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val showTextFancyBoldItalic =
+        addConfig(
+            "TextFancyBoldItalic",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val showTextFancySansBold =
+        addConfig(
+            "TextFancySansBold",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val showTextFancyMonospace =
+        addConfig(
+            "TextFancyMonospace",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val showTextFancyCircled =
+        addConfig(
+            "TextFancyCircled",
+            ConfigItem.configTypeBool,
+            false
+        )
+    val showTextFancySquared =
+        addConfig(
+            "TextFancySquared",
+            ConfigItem.configTypeBool,
+            false
+        )
     val textStyleOrder =
         addConfig(
             "TextStyleOrder",

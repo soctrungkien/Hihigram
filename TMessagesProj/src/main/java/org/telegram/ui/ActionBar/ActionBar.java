@@ -568,24 +568,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         boolean result = super.drawChild(canvas, child, drawingTime);
         if (supportsHolidayImage && !titleOverlayShown && !LocaleController.isRTL && (child == titleTextView[0] || child == titleTextView[1] || child == titlesContainer && useContainerForTitles)) {
-            Drawable drawable = Theme.getCurrentHolidayDrawable();
-            if (drawable != null) {
-                SimpleTextView titleView = child == titlesContainer ? titleTextView[0] : (SimpleTextView) child;
-                if (titleView != null && titleView.getVisibility() == View.VISIBLE && titleView.getText() instanceof String) {
-                    TextPaint textPaint = titleView.getTextPaint();
-                    textPaint.getFontMetricsInt(fontMetricsInt);
-                    textPaint.getTextBounds((String) titleView.getText(), 0, 1, rect);
-                    int x = titleView.getTextStartX() + Theme.getCurrentHolidayDrawableXOffset() + (rect.width() - (drawable.getIntrinsicWidth() + Theme.getCurrentHolidayDrawableXOffset())) / 2;
-                    int y = titleView.getTextStartY() + Theme.getCurrentHolidayDrawableYOffset() + (int) Math.ceil((titleView.getTextHeight() - rect.height()) / 2.0f) + (int) (dp(8) * (1f - titleView.getScaleY()));
-                    drawable.setBounds(x, y - drawable.getIntrinsicHeight(), x + drawable.getIntrinsicWidth(), y);
-                    drawable.setAlpha((int) (255 * titleView.getAlpha() * titleView.getAlpha()));
-                    drawable.draw(canvas);
-                    if (overlayTitleAnimationInProgress) {
-                        child.invalidate();
-                        invalidate();
-                    }
-                }
-            }
             if (NaConfig.INSTANCE.getForceFireworks().Bool()) {
                 if (snowflakesEffect != null) {
                     snowflakesEffect = null;

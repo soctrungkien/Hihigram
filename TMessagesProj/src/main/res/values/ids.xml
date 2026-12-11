@@ -12,6 +12,12 @@
     <item name="menu_underline" type="id"/>
     <item name="menu_date" type="id"/>
     <item name="menu_groupbolditalic" type="id"/>
+    <item name="menu_fancy_italic" type="id"/>
+    <item name="menu_fancy_bolditalic" type="id"/>
+    <item name="menu_fancy_sans" type="id"/>
+    <item name="menu_fancy_mono" type="id"/>
+    <item name="menu_fancy_circled" type="id"/>
+    <item name="menu_fancy_squared" type="id"/>
     <item name="menu_delete" type="id"/>
     <item name="menu_translate" type="id"/>
     <item name="parent_tag" type="id"/>

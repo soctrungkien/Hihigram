@@ -61,7 +61,7 @@
     <string name="HihigramPluginSourceBundledIds">ID dự phòng tích hợp: %1$s</string>
     <string name="HihigramPluginSourceNoListing">Không có trong các danh sách nhà phát hành hiện có</string>
     <string name="HihigramPluginSourceNoChannel">Tệp này không có thông tin nguồn từ kênh Telegram.</string>
-    <string name="HihigramPluginSourceLimits">Nhận diện dựa trên siêu dữ liệu nhà phát hành của exteraGram hoặc NagramXF, hay ID dự phòng tích hợp. Danh sách có thể là bản lưu hoặc không khả dụng. Điều này không xác thực tác giả, phê duyệt plugin hay chứng nhận độ an toàn.</string>
+    <string name="HihigramPluginSourceLimits">Nhận diện dựa trên siêu dữ liệu nhà phát hành của exteraGram hoặc Hihigram, hay ID dự phòng tích hợp. Danh sách có thể là bản lưu hoặc không khả dụng. Điều này không xác thực tác giả, phê duyệt plugin hay chứng nhận độ an toàn.</string>
     <string name="HihigramPluginSourceIndexIntegrity">Tệp phải khớp SHA-256 và ID/phiên bản plugin trong chỉ mục kho HTTPS. Mã băm trong chỉ mục kiểm tra tính nhất quán, không phải xác minh độc lập về độ tin cậy hay an toàn.</string>
     <string name="HihigramPluginSourceNoChecksum">Không có mã băm từ nhà phát hành. SHA-256 cục bộ chỉ ràng buộc việc cài đặt với các byte đã phân tích; đây không phải chữ ký của nhà phát hành.</string>
 

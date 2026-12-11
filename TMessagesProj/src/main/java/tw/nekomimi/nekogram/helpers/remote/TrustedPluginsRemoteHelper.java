@@ -34,7 +34,7 @@ public final class TrustedPluginsRemoteHelper {
     private static final long CACHE_MS = 24 * 60 * 60 * 1000L;
     private static final int REQUEST_TIMEOUT_MS = 15_000;
     private static final Source EXTERA = new Source("exteraGram", 2227431611L, "XS6GEcz5ZXMu82UvXQc", 2562664432L, false);
-    private static final Source NAGRAM = new Source("NagramXF", 3499386246L, "nagram_fork_remote_metadata", 4422962060L, true);
+    private static final Source NAGRAM = new Source("Hihigram", 3499386246L, "nagram_fork_remote_metadata", 4422962060L, true);
     private static final Source[] SOURCES = {EXTERA, NAGRAM};
     private static final TrustedPluginsRemoteHelper INSTANCE = new TrustedPluginsRemoteHelper();
     private final Set<String> inFlight = ConcurrentHashMap.newKeySet();

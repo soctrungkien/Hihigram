@@ -61,7 +61,7 @@
     <string name="HihigramPluginSourceBundledIds">Bundled fallback ID: %1$s</string>
     <string name="HihigramPluginSourceNoListing">Not present in the available publisher lists</string>
     <string name="HihigramPluginSourceNoChannel">No Telegram channel provenance is available for this file.</string>
-    <string name="HihigramPluginSourceLimits">Recognition comes from exteraGram or NagramXF publisher metadata, or a bundled fallback ID. Lists may be cached or unavailable. It does not authenticate the author, approve the plugin, or certify its safety.</string>
+    <string name="HihigramPluginSourceLimits">Recognition comes from exteraGram or Hihigram publisher metadata, or a bundled fallback ID. Lists may be cached or unavailable. It does not authenticate the author, approve the plugin, or certify its safety.</string>
     <string name="HihigramPluginSourceIndexIntegrity">The file must match the SHA-256 and plugin ID/version from the HTTPS repository index. An index checksum verifies consistency, not independent trust or safety.</string>
     <string name="HihigramPluginSourceNoChecksum">No publisher checksum is available. The local SHA-256 binds installation to the analyzed bytes only; it is not a publisher signature.</string>
 

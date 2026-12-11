@@ -3,6 +3,12 @@
     <string name="N_Config">Hihigram config</string>
     <string name="CombineMessage">Combine Messages</string>
     <string name="TextStyle">Text Style</string>
+    <string name="TextStyleFancyItalic">Cursive</string>
+    <string name="TextStyleFancyBoldItalic">Bold cursive</string>
+    <string name="TextStyleFancySansBold">Bold sans</string>
+    <string name="TextStyleFancyMonospace">Typewriter</string>
+    <string name="TextStyleFancyCircled">Circled</string>
+    <string name="TextStyleFancySquared">Squared</string>
     <string name="NoiseSuppressAndVoiceEnhance">Voice Enhancements</string>
     <string name="RepeatAsCopy">Repost as Copy</string>
     <string name="DoubleTapAction">Double Tap Actions</string>

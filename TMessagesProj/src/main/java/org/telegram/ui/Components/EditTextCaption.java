@@ -218,6 +218,28 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
         applyTextStyleToSelection(new TextStyleSpan(run));
     }
 
+    /**
+     * Replaces the selected characters with their styled Unicode look-alikes
+     * (for example "abc" becomes "𝑎𝑏𝑐"). Applies once, there is no toggle back.
+     */
+    public void makeSelectedFancy(int style) {
+        final int start;
+        final int end;
+        if (selectionStart >= 0 && selectionEnd >= 0) {
+            start = selectionStart;
+            end = selectionEnd;
+            selectionStart = selectionEnd = -1;
+        } else {
+            start = getSelectionStart();
+            end = getSelectionEnd();
+        }
+        final Editable editable = getText();
+        if (editable == null || start < 0 || end < 0 || start >= end || end > editable.length()) {
+            return;
+        }
+        editable.replace(start, end, FancyText.map(style, editable.subSequence(start, end)));
+    }
+
     public void makeSelectedCode() {
         AlertDialog.Builder builder;
         if (adaptiveCreateLinkDialog) {
@@ -1349,6 +1371,24 @@ public class EditTextCaption extends EditTextBoldCursor implements FloatingToolb
             return true;
         } else if (itemId == R.id.menu_translate) {
             translateSelected();
+            return true;
+        } else if (itemId == R.id.menu_fancy_italic) {
+            makeSelectedFancy(FancyText.STYLE_ITALIC);
+            return true;
+        } else if (itemId == R.id.menu_fancy_bolditalic) {
+            makeSelectedFancy(FancyText.STYLE_BOLD_ITALIC);
+            return true;
+        } else if (itemId == R.id.menu_fancy_sans) {
+            makeSelectedFancy(FancyText.STYLE_SANS_BOLD);
+            return true;
+        } else if (itemId == R.id.menu_fancy_mono) {
+            makeSelectedFancy(FancyText.STYLE_MONOSPACE);
+            return true;
+        } else if (itemId == R.id.menu_fancy_circled) {
+            makeSelectedFancy(FancyText.STYLE_CIRCLED);
+            return true;
+        } else if (itemId == R.id.menu_fancy_squared) {
+            makeSelectedFancy(FancyText.STYLE_SQUARED);
             return true;
         }
         return false;

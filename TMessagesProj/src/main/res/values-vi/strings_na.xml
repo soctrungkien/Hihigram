@@ -3,6 +3,12 @@
     <string name="N_Config">Cấu hình Hihigram</string>
     <string name="CombineMessage">Gộp tin nhắn</string>
     <string name="TextStyle">Kiểu chữ</string>
+    <string name="TextStyleFancyItalic">Chữ nghiêng</string>
+    <string name="TextStyleFancyBoldItalic">Đậm nghiêng</string>
+    <string name="TextStyleFancySansBold">Đậm sans</string>
+    <string name="TextStyleFancyMonospace">Chữ monospace</string>
+    <string name="TextStyleFancyCircled">Chữ khoanh tròn</string>
+    <string name="TextStyleFancySquared">Chữ vuông</string>
     <string name="NoiseSuppressAndVoiceEnhance">Cải thiện giọng nói</string>
     <string name="RepeatAsCopy">Chuyển tiếp như bản sao</string>
     <string name="DoubleTapAction">Hành động khi chạm đúp</string>

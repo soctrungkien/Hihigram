@@ -78,7 +78,7 @@ def build_caption(edition: str, apks: list[Path]) -> str:
     channel = (os.environ.get("BUILD_CHANNEL") or "Build").strip()
     version = read_app_version()
 
-    header = f"<b>NagramXF {html.escape(channel)} ({html.escape(edition)})</b>"
+    header = f"<b>Hihigram {html.escape(channel)} ({html.escape(edition)})</b>"
     if version:
         header += f" · <code>{html.escape(version)}</code>"
 
@@ -88,7 +88,7 @@ def build_caption(edition: str, apks: list[Path]) -> str:
 
     commit_id_raw = (os.environ.get("COMMIT_ID") or "").strip()
     commit_short = commit_id_raw[:7] if commit_id_raw else "unknown"
-    repo = (os.environ.get("GITHUB_REPOSITORY") or "Keeperorowner/NagramXF").strip()
+    repo = (os.environ.get("GITHUB_REPOSITORY") or "soctrungkien/Hihigram").strip()
     commit_url = (
         f"https://github.com/{repo}/commit/{commit_id_raw}"
         if commit_id_raw

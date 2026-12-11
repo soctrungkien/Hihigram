@@ -31899,6 +31899,36 @@ public class ChatActivity extends BaseFragment implements
                 menu.add(R.id.menu_groupbolditalic, R.id.menu_regular, order.getAndIncrement(), getString(R.string.Regular));
             }
         });
+        addActions.put("fancyItalic", () -> {
+            if (NaConfig.INSTANCE.getShowTextFancyItalic().Bool()) {
+                menu.add(R.id.menu_groupbolditalic, R.id.menu_fancy_italic, order.getAndIncrement(), FancyText.map(FancyText.STYLE_ITALIC, getString(R.string.TextStyleFancyItalic)));
+            }
+        });
+        addActions.put("fancyBoldItalic", () -> {
+            if (NaConfig.INSTANCE.getShowTextFancyBoldItalic().Bool()) {
+                menu.add(R.id.menu_groupbolditalic, R.id.menu_fancy_bolditalic, order.getAndIncrement(), FancyText.map(FancyText.STYLE_BOLD_ITALIC, getString(R.string.TextStyleFancyBoldItalic)));
+            }
+        });
+        addActions.put("fancySansBold", () -> {
+            if (NaConfig.INSTANCE.getShowTextFancySansBold().Bool()) {
+                menu.add(R.id.menu_groupbolditalic, R.id.menu_fancy_sans, order.getAndIncrement(), FancyText.map(FancyText.STYLE_SANS_BOLD, getString(R.string.TextStyleFancySansBold)));
+            }
+        });
+        addActions.put("fancyMonospace", () -> {
+            if (NaConfig.INSTANCE.getShowTextFancyMonospace().Bool()) {
+                menu.add(R.id.menu_groupbolditalic, R.id.menu_fancy_mono, order.getAndIncrement(), FancyText.map(FancyText.STYLE_MONOSPACE, getString(R.string.TextStyleFancyMonospace)));
+            }
+        });
+        addActions.put("fancyCircled", () -> {
+            if (NaConfig.INSTANCE.getShowTextFancyCircled().Bool()) {
+                menu.add(R.id.menu_groupbolditalic, R.id.menu_fancy_circled, order.getAndIncrement(), FancyText.map(FancyText.STYLE_CIRCLED, getString(R.string.TextStyleFancyCircled)));
+            }
+        });
+        addActions.put("fancySquared", () -> {
+            if (NaConfig.INSTANCE.getShowTextFancySquared().Bool()) {
+                menu.add(R.id.menu_groupbolditalic, R.id.menu_fancy_squared, order.getAndIncrement(), FancyText.map(FancyText.STYLE_SQUARED, getString(R.string.TextStyleFancySquared)));
+            }
+        });
         // Apply in saved order
         String orderStr = NaConfig.INSTANCE.getTextStyleOrder().String();
         if (!TextUtils.isEmpty(orderStr)) {
@@ -31907,7 +31937,7 @@ public class ChatActivity extends BaseFragment implements
                 Runnable r = addActions.get(k);
                 if (r != null) r.run();
             }
-            for (String k : new String[]{"translate","bold","italic","mono","code","strike","underline","quote","spoiler","link","mention","date","regular"}){
+            for (String k : new String[]{"translate","bold","italic","mono","code","strike","underline","quote","spoiler","link","mention","date","regular","fancyItalic","fancyBoldItalic","fancySansBold","fancyMonospace","fancyCircled","fancySquared"}){
                 if (!orderStr.contains(k)){
                     Runnable r = addActions.get(k);
                     if (r != null) r.run();
@@ -31927,6 +31957,12 @@ public class ChatActivity extends BaseFragment implements
             addActions.get("mention").run();
             addActions.get("date").run();
             addActions.get("regular").run();
+            addActions.get("fancyItalic").run();
+            addActions.get("fancyBoldItalic").run();
+            addActions.get("fancySansBold").run();
+            addActions.get("fancyMonospace").run();
+            addActions.get("fancyCircled").run();
+            addActions.get("fancySquared").run();
         }
     }
 

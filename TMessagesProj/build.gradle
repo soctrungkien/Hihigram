@@ -635,7 +635,7 @@ androidComponents {
     onVariants(selector().all()) { variant ->
         boolean isPluginFlavor = variant.name.startsWith('plugin')
         variant.outputs.forEach { output ->
-            String first = "NagramXF-v${verName}(${verCode})"
+            String first = "Hihigram-v${verName}(${verCode})"
             if (canaryApks) {
                 output.outputFileName.set("${first}-${isPluginFlavor ? 'full' : 'lite'}.apk".toString())
             } else {

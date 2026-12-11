@@ -50,6 +50,7 @@ import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.FancyText;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
@@ -397,6 +398,18 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         items.add(new Item("mention", getString(R.string.CreateMention), new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextCreateMention(), null, getString(R.string.CreateMention))));
         items.add(new Item("date", getString(R.string.FormattedDate), new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextCreateDate(), null, getString(R.string.FormattedDate))));
         items.add(new Item("regular", getString(R.string.Regular), new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextRegular(), null, getString(R.string.Regular))));
+        CharSequence fancyTitle = FancyText.map(FancyText.STYLE_ITALIC, getString(R.string.TextStyleFancyItalic));
+        items.add(new Item("fancyItalic", fancyTitle, new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextFancyItalic(), null, fancyTitle)));
+        fancyTitle = FancyText.map(FancyText.STYLE_BOLD_ITALIC, getString(R.string.TextStyleFancyBoldItalic));
+        items.add(new Item("fancyBoldItalic", fancyTitle, new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextFancyBoldItalic(), null, fancyTitle)));
+        fancyTitle = FancyText.map(FancyText.STYLE_SANS_BOLD, getString(R.string.TextStyleFancySansBold));
+        items.add(new Item("fancySansBold", fancyTitle, new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextFancySansBold(), null, fancyTitle)));
+        fancyTitle = FancyText.map(FancyText.STYLE_MONOSPACE, getString(R.string.TextStyleFancyMonospace));
+        items.add(new Item("fancyMonospace", fancyTitle, new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextFancyMonospace(), null, fancyTitle)));
+        fancyTitle = FancyText.map(FancyText.STYLE_CIRCLED, getString(R.string.TextStyleFancyCircled));
+        items.add(new Item("fancyCircled", fancyTitle, new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextFancyCircled(), null, fancyTitle)));
+        fancyTitle = FancyText.map(FancyText.STYLE_SQUARED, getString(R.string.TextStyleFancySquared));
+        items.add(new Item("fancySquared", fancyTitle, new ConfigCellTextCheck(NaConfig.INSTANCE.getShowTextFancySquared(), null, fancyTitle)));
 
         // recover saved order
         String orderStr = NaConfig.INSTANCE.getTextStyleOrder().String();

@@ -10153,7 +10153,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final boolean dropsOnceRead = (!actionBar.isActionModeShowed() || actionBar.isActionModeShowed(null)) && pageDropsDialogOnceRead(viewPages[0], dialog);
         debugLastUpdateAction = 2;
         int selectedDialogIndex = -1;
-        if (isUnreadOnlyList(viewPages[0].dialogsType) || filter != null && (filter.flags & MessagesController.DIALOG_FILTER_FLAG_EXCLUDE_READ) != 0 && !filter.alwaysShow(currentAccount, dialog)) {
+        if (dropsOnceRead) {
             setDialogsListFrozen(true);
             checkAnimationFinished();
             if (frozenDialogsList != null) {

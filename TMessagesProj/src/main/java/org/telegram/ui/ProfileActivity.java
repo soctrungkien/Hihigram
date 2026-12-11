@@ -489,6 +489,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ProfileGalleryView avatarsViewPager;
     private PagerIndicatorView avatarsViewPagerIndicatorView;
     private AvatarDrawable avatarDrawable;
+    private AvatarImageView avatarImage;
     private ImageUpdater imageUpdater;
     private int avatarColor;
     TimerDrawable autoDeleteItemDrawable;

@@ -648,6 +648,12 @@ object NaConfig {
             ConfigItem.configTypeBool,
             false
         )
+    val forceFireworks =
+        addConfig(
+            "ForceFireworks",
+            ConfigItem.configTypeBool,
+            false
+        )
     val adaptiveChatTitleWidth =
         addConfig(
             "AdaptiveChatTitleWidth",

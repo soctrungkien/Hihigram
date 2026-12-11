@@ -430,6 +430,9 @@ public class NotificationCenter {
     public static final int feedTabVisibleToggled = totalEvents++;
     public static final int exportStateChanged = totalEvents++;
 
+    // ExteraGram
+    public static final int aiChatStyleUpdated = totalEvents++;
+
     private final SparseArray<ArrayList<NotificationCenterDelegate>> observers = new SparseArray<>();
     private final SparseArray<ArrayList<NotificationCenterDelegate>> removeAfterBroadcast = new SparseArray<>();
     private final SparseArray<ArrayList<NotificationCenterDelegate>> addAfterBroadcast = new SparseArray<>();

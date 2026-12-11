@@ -871,9 +871,7 @@ public class FileLoadOperation {
                 totalBytesCount > 0 && key == null && !encryptFile && !isPreloadVideoOperation && preloadPrefixSize == 0;
         if (useDownloadByteBudget) {
             final int configuredRequests = Math.max(1, currentMaxDownloadRequests);
-            boolean premium = UserConfig.getInstance(currentAccount).isPremium();
             downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-            int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
             int budgetRequests = Math.max(1, byteBudget / currentDownloadChunkSize);
             // The byte budget must not silently undo the selected speed boost: with big
             // parts a 2 MB budget would otherwise cap a boosted download to 2-4 requests.

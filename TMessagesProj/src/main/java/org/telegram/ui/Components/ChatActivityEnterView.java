@@ -1204,6 +1204,18 @@ public class ChatActivityEnterView extends FrameLayout implements
     private boolean removeEmojiViewAfterAnimation;
 
     private Boolean pendingCameraFront = null; // nax
+    private Runnable onFinishInitCameraRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (delegate != null) {
+                if (pendingCameraFront != null) {
+                    delegate.setVideoRecordingCameraFront(pendingCameraFront);
+                    pendingCameraFront = null;
+                }
+                delegate.needStartRecordVideo(0, true, 0, 0, 0, 0, 0);
+            }
+        }
+    };
     private boolean recordAudioVideoRunnableStarted;
     private boolean calledRecordRunnable;
     private Runnable recordAudioVideoRunnable = new Runnable() {

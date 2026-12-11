@@ -574,6 +574,11 @@ public class MessagesController extends BaseController implements NotificationCe
         return getUserConfig().isPremium() ? config.messageLengthLimitPremium.get() : config.messageLengthLimitDefault.get();
     }
     public int maxCaptionLength;
+    public int roundVideoSize;
+    public int roundVideoBitrate;
+    public int roundAudioBitrate;
+    public boolean androidDisableRoundCamera2;
+    public boolean getfileExperimentalParams;
     public boolean blockedCountry;
     public boolean preloadFeaturedStickers;
     public boolean showFiltersTooltip;
@@ -1357,6 +1362,9 @@ public class MessagesController extends BaseController implements NotificationCe
 
     // Device-only list mode: never encode this in a folder's server-saved flags.
     private final HashSet<Integer> unreadOnlyFilterIds = new HashSet<>();
+    // Open chats (ChatActivity, TopicsFragment) that were unread when opened: they stay in
+    // lists hiding read dialogs while open.
+    private final HashMap<Long, Integer> keptReadDialogs = new HashMap<>();
     public final ArrayList<TLRPC.Dialog> dialogsUnreadOnly = new ArrayList<>();
 
     private void loadUnreadOnlyFilters() {
@@ -1449,6 +1457,88 @@ public class MessagesController extends BaseController implements NotificationCe
             return counts[0] > 0 || counts[1] > 0 && !chat.monoforum;
         }
         return dialog.unread_count > 0 || dialog.unread_mentions_count > 0 && !ChatObject.isMonoForum(chat);
+    }
+
+    /**
+     * Called when a chat screen opens: an unread dialog stays in the lists that hide read dialogs while it is open,
+     * so it does not vanish behind the chat once read. Pair a true result with releaseReadDialog.
+     * Only on tablets, where the list stays visible next to the chat: on phones the list is hidden behind the chat,
+     * so the dialog leaves it once read instead of jumping out when the chat closes.
+     */
+    public boolean retainReadDialog(long dialogId) {
+        if (dialogId == 0 || !AndroidUtilities.isTablet()) {
+            return false;
+        }
+        final Integer count = keptReadDialogs.get(dialogId);
+        if (count != null) {
+            keptReadDialogs.put(dialogId, count + 1);
+            return true;
+        }
+        if (!isDialogUnreadForList(dialogs_dict.get(dialogId))) {
+            return false;
+        }
+        keptReadDialogs.put(dialogId, 1);
+        return true;
+    }
+
+    /** the chat screen closed: a read dialog leaves the lists (without animation, like other list updates) */
+    public void releaseReadDialog(long dialogId) {
+        final Integer count = keptReadDialogs.get(dialogId);
+        if (count == null) {
+            return;
+        }
+        if (count > 1) {
+            keptReadDialogs.put(dialogId, count - 1);
+            return;
+        }
+        keptReadDialogs.remove(dialogId);
+        if (!isDialogUnreadForList(dialogs_dict.get(dialogId)) && dialogsListsHideRead()) {
+            sortDialogs(null);
+            // the lists reload their visible pages
+            getNotificationCenter().postNotificationName(NotificationCenter.dialogsReadKeptReleased, dialogId);
+        }
+    }
+
+    public boolean isReadDialogKept(long dialogId) {
+        return keptReadDialogs.containsKey(dialogId);
+    }
+
+    private boolean isKeptInUnreadList(TLRPC.Dialog d, long dialogId) {
+        if (keptReadDialogs.isEmpty()) {
+            return false;
+        }
+        if (keptReadDialogs.containsKey(d.id) || keptReadDialogs.containsKey(dialogId)) {
+            return true;
+        }
+        if (d instanceof TLRPC.TL_dialogCommunity) {
+            // a chat collapsed into this community row is open
+            for (Long keptId : keptReadDialogs.keySet()) {
+                final long communityId;
+                if (keptId > 0) {
+                    final TLRPC.User user = getUser(keptId);
+                    communityId = user != null ? user.linked_community_id : 0;
+                } else {
+                    final TLRPC.Chat chat = getChat(-keptId);
+                    communityId = chat != null ? chat.linked_community_id : 0;
+                }
+                if (communityId != 0 && -communityId == d.id) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** the dialog id the lists key a row by: a secret chat resolves to the user id */
+    private long getUnreadListDialogId(TLRPC.Dialog d) {
+        long dialogId = d.id;
+        if (DialogObject.isEncryptedDialog(dialogId)) {
+            final TLRPC.EncryptedChat encryptedChat = getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
+            if (encryptedChat != null) {
+                dialogId = encryptedChat.user_id;
+            }
+        }
+        return dialogId;
     }
 
     private void applyUnreadOnlyFilter(DialogFilter filter) {
@@ -1675,6 +1765,11 @@ public class MessagesController extends BaseController implements NotificationCe
         maxFolderPinnedDialogsCountPremium = mainPreferences.getInt("maxFolderPinnedDialogsCountPremium", 100);
         maxMessageLength = mainPreferences.getInt("maxMessageLength", 4096);
         maxCaptionLength = mainPreferences.getInt("maxCaptionLength", 1024);
+        roundVideoSize = mainPreferences.getInt("roundVideoSize", 384);
+        roundVideoBitrate = mainPreferences.getInt("roundVideoBitrate", 1000);
+        roundAudioBitrate = mainPreferences.getInt("roundAudioBitrate", 64);
+        androidDisableRoundCamera2 = mainPreferences.getBoolean("androidDisableRoundCamera2", true);
+        getfileExperimentalParams = mainPreferences.getBoolean("getfileExperimentalParams", false);
         mapProvider = mainPreferences.getInt("mapProvider", 0);
         int mapPreviewOverride = NekoConfig.mapPreviewProvider.Int();
         if (mapPreviewOverride == 0) {
@@ -4531,6 +4626,7 @@ public class MessagesController extends BaseController implements NotificationCe
         dialogsForward.clear();
         dialogsUnreadOnly.clear();
         unreadOnlyFilterIds.clear();
+        keptReadDialogs.clear();
         allDialogs.clear();
         dialogsLoadedTillDate = Integer.MAX_VALUE;
         filterCachePreloaded = false;

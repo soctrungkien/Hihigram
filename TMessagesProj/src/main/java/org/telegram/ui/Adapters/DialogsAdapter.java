@@ -1773,7 +1773,6 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         }
 
         // the All chats list in the "Show Unread" mode keeps the archive row, which is no chat
-        final boolean unreadOnly = isUnreadOnlyList();
         boolean unreadOnlyEmpty = unreadOnly && dialogsCount > 0;
         if (unreadOnlyEmpty) {
             for (int k = 0; k < array.size(); k++) {

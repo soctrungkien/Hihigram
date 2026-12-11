@@ -36,19 +36,19 @@ public final class LocalCustomEmojiUtils {
             legacyMigrated = true;
             try {
                 SharedPreferences prefs = NaConfig.INSTANCE.getPreferences();
-                String key = NaConfig.INSTANCE.getSendPremiumEmojis().getKey();
+                String key = NaConfig.INSTANCE.getCustomEmojiSendMode().getKey();
                 if (!prefs.contains(key)) {
                     if (prefs.contains("CustomEmojiMode")) {
-                        NaConfig.INSTANCE.getSendPremiumEmojis().setConfigInt(prefs.getInt("CustomEmojiMode", MODE_LOCAL));
+                        NaConfig.INSTANCE.getCustomEmojiSendMode().setConfigInt(prefs.getInt("CustomEmojiMode", MODE_LOCAL));
                     } else if (NaConfig.INSTANCE.getSendLockedCustomEmojiAsSticker().Bool()) {
-                        NaConfig.INSTANCE.getSendPremiumEmojis().setConfigInt(MODE_STICKER);
+                        NaConfig.INSTANCE.getCustomEmojiSendMode().setConfigInt(MODE_STICKER);
                     }
                 }
             } catch (Throwable t) {
                 FileLog.e(t);
             }
         }
-        return NaConfig.INSTANCE.getSendPremiumEmojis().Int();
+        return NaConfig.INSTANCE.getCustomEmojiSendMode().Int();
     }
 
     public static boolean canSendAsSticker(int currentAccount) {

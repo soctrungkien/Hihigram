@@ -158,12 +158,6 @@ public class DialogsEmptyCell extends LinearLayout {
                     help = LocaleController.getString(R.string.FilterNoChatsToDisplayInfo);
                 }
                 break;
-            case TYPE_FILTER_NO_UNREAD_CHATS:
-                imageView.setAutoRepeat(false);
-                icon = R.raw.filter_no_chats;
-                titleView.setText(LocaleController.getString(R.string.FilterNoUnreadChats));
-                help = LocaleController.getString(R.string.FilterNoUnreadChatsInfo);
-                break;
             default:
             case TYPE_FILTER_ADDING_CHATS:
                 imageView.setAutoRepeat(true);

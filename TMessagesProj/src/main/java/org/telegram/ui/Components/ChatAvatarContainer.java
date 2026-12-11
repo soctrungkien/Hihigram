@@ -1154,7 +1154,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, TLRPC.EmojiStatus emojiStatus, boolean animated) {
-        setTitle(value, scam, fake, false, verified, premium, emojiStatus, animated, false);
+        setTitle(value, scam, fake, verified, premium, emojiStatus, animated, false);
     }
 
     /** Catalog/profile metadata badges never replace Telegram status or safety indicators. */

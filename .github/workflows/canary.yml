@@ -92,15 +92,7 @@ jobs:
           COMMIT_ID: ${{ github.event.head_commit.id }}
         run: |
           export BUILD_TIMESTAMP=$(date +%s)
-          # Maven Central rate-limits shared CI IPs (HTTP 429), so retry with backoff.
-          for attempt in 1 2 3; do
-            if ./gradlew TMessagesProj:assemblePluginStaging; then
-              exit 0
-            fi
-            echo "Gradle failed (attempt $attempt/3), retrying in 60s..."
-            sleep 60
-          done
-          exit 1
+          ./gradlew TMessagesProj:assemblePluginStaging
       - uses: actions/upload-artifact@v4
         with:
           name: normal-canary

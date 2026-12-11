@@ -4350,12 +4350,17 @@ public class Theme {
             }
         } else {
             // exteraGram's forced holiday events: 1 = off, 2 = New Year, 3 = Valentine, 4 = Halloween.
-            eventType = switch (configured) {
-                case 2 -> 0;
-                case 3 -> 1;
-                case 4 -> 2;
-                default -> eventType;
-            };
+            switch (configured) {
+                case 2:
+                    eventType = 0;
+                    break;
+                case 3:
+                    eventType = 1;
+                    break;
+                case 4:
+                    eventType = 2;
+                    break;
+            }
         }
         return eventType;
     }
@@ -4379,6 +4384,7 @@ public class Theme {
                     dialogs_holidayDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.newyear);
                     dialogs_holidayDrawableOffsetX = -dp(3);
                     dialogs_holidayDrawableOffsetY = -dp(-7);
+                }
             }
         }
         return dialogs_holidayDrawable;

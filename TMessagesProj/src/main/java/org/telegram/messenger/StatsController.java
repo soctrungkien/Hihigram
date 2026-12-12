@@ -118,7 +118,7 @@ public class StatsController extends BaseController {
         }
     };
 
-    private static volatile StatsController[] Instance = new StatsController[UserConfig.MAX_ACCOUNT_COUNT];
+    private static volatile StatsController[] Instance = new StatsController[100];
 
     public static StatsController getInstance(int num) {
         StatsController localInstance = Instance[num];

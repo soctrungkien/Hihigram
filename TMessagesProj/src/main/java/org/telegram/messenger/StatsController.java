@@ -33,7 +33,7 @@ public class StatsController extends BaseController {
     private static final int OLD_TYPES_COUNT = 7;
     private static final int TYPES_COUNT = 8;
 
-    private byte[] buffer = new byte[8];
+    private final byte[] buffer = new byte[8];
     private final Object fileLock = new Object();
     private final Object fileLock = new Object();
     private final Object fileSync = new Object();

@@ -27,8 +27,8 @@ import tw.nekomimi.nekogram.NekoConfig;
 public class UserConfig extends BaseController {
 
     public static int selectedAccount;
-    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 100;
-    public final static int MAX_ACCOUNT_COUNT = 16;
+    public final static int MAX_ACCOUNT_DEFAULT_COUNT = 10;
+    public final static int MAX_ACCOUNT_COUNT = 10;
 
     private final Object sync = new Object();
     private volatile boolean configLoaded;
@@ -299,6 +299,10 @@ public class UserConfig extends BaseController {
             SharedPreferences preferences = getPreferences();
             if (currentAccount == 0) {
                 selectedAccount = preferences.getInt("selectedAccount", 0);
+                // MAX_ACCOUNT_COUNT may have shrunk since this was saved (Instances are arrays of it).
+                if (selectedAccount < 0 || selectedAccount >= MAX_ACCOUNT_COUNT) {
+                    selectedAccount = MAX_ACCOUNT_COUNT - 1;
+                }
             }
             registeredForPush = preferences.getBoolean("registeredForPush", false);
             lastSendMessageId = preferences.getInt("lastSendMessageId", -210000);

@@ -30,7 +30,7 @@
 #define CONNECTION_BACKGROUND_KEEP_TIME 10000
 // Must match UserConfig.MAX_ACCOUNT_COUNT on the Java side: jniEnv[] and the per-account delegate
 // registration are sized by it.
-#define MAX_ACCOUNT_COUNT 16
+#define MAX_ACCOUNT_COUNT 10
 #define USE_DELEGATE_HOST_RESOLVE
 
 #define USE_IPV4_ONLY 0

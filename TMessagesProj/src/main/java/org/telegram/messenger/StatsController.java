@@ -34,6 +34,10 @@ public class StatsController extends BaseController {
     private static final int TYPES_COUNT = 8;
 
     private byte[] buffer = new byte[8];
+    private final Object fileLock = new Object();
+    private final Object fileSync = new Object();
+    private final Object sync = new Object();
+    private final Object fileLock = new Object();
 
     private long lastInternalStatsSaveTime;
     private long[][] sentBytes = new long[3][TYPES_COUNT];
@@ -109,9 +113,11 @@ public class StatsController extends BaseController {
                         byteArrayOutputStream.write(intToBytes(receivedItems[a][b]), 0, 4);
                     }
                 }
-                statsFile.seek(0);
-                statsFile.write(byteArrayOutputStream.buf, 0, byteArrayOutputStream.count());
-                statsFile.getFD().sync();
+                if (statsFile != null) {
+                    statsFile.seek(0);
+                    statsFile.write(byteArrayOutputStream.buf, 0, byteArrayOutputStream.count());
+                    statsFile.getFD().sync();
+                }
             } catch (Exception ignore) {
 
             }

@@ -52,11 +52,12 @@ jobs:
       - name: Set up Ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
-          max-size: 5G
-          append-timestamp: true
+          max-size: 2G
           key: ${{ runner.os }}-ccache-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-ccache-
+            ccache-
+            ccache-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Set up Android SDK Tools

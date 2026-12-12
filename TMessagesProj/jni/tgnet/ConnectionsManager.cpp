@@ -397,6 +397,10 @@ void *ConnectionsManager::ThreadProc(void *data) {
     if (LOGS_ENABLED) DEBUG_D("network thread started");
     auto networkManager = (ConnectionsManager *) (data);
 #ifdef ANDROID
+    if (networkManager->instanceNum < 0 || networkManager->instanceNum >= MAX_ACCOUNT_COUNT) {
+        if (LOGS_ENABLED) DEBUG_E("account%d: network thread beyond MAX_ACCOUNT_COUNT %d", networkManager->instanceNum, MAX_ACCOUNT_COUNT);
+        return nullptr;
+    }
     javaVm->AttachCurrentThread(&jniEnv[networkManager->instanceNum], nullptr);
 #endif
     if (networkManager->engineMode && networkManager->delegate != nullptr) {

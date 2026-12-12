@@ -16319,7 +16319,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (lastLoadingSizeTotal > 0 && Math.abs(lastLoadingSizeTotal - totalSize) > UPLOADING_ALLOWABLE_ERROR) {
             lastLoadingSizeTotal = totalSize;
         }
-        resetTransferSample(transferKey());
+        onTransferProgress(transferKey(), uploadedSize, totalSize, SystemClock.elapsedRealtime());
         createLoadingProgressLayout(uploadedSize, totalSize);
         if (currentFocusedVirtualView == -1 && hasFocus()) announceForAccessibility((progress * 100) + "%");
     }

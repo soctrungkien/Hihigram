@@ -49,6 +49,8 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
+import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
+import org.telegram.ui.Components.BulletinFactory;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import xyz.nextalone.nagram.NaConfig;
 
@@ -112,6 +114,11 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     // Connections
     private final AbstractConfigCell headerConnection = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Connection)));
     private final AbstractConfigCell speedBoostRow = cellGroup.appendCell(new ConfigCellCustom("SpeedBoost", ConfigCellCustom.CUSTOM_ITEM_SpeedBoost, false));
+    private final AbstractConfigCell speedBoostLinkRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("SpeedBoostLink", getString(R.string.CopyLink), "nasettings/experimental?r=SpeedBoost", R.drawable.msg_link2, false, () -> {
+        String link = String.format(java.util.Locale.ROOT, "https://%s/nasettings/%s?r=%s", getMessagesController().linkPrefix, "experimental", "SpeedBoost");
+        AndroidUtilities.addToClipboard(link);
+        BulletinFactory.of(NekoExperimentalSettingsActivity.this).createCopyLinkBulletin().show();
+    }));
     private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
 
     // Media

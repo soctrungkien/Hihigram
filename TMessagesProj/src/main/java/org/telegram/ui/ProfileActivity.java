@@ -272,6 +272,7 @@ import org.telegram.ui.Components.FloatingDebug.FloatingDebugController;
 import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.HihigramAvatarShapeDrawable;
+import org.telegram.ui.Components.HihigramSettingsIcon;
 import org.telegram.ui.Components.HintView;
 import org.telegram.ui.Components.HintsController;
 import org.telegram.ui.Components.IdenticonDrawable;
@@ -14882,7 +14883,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (position == filtersRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.Filters), R.drawable.msg2_folder, true);
                     } else if (position == nekoRow) {
-                        textCell.setTextAndIcon(getString(R.string.NekoSettings), R.drawable.msg_settings, false);
+                        textCell.setTextAndIcon(getString(R.string.NekoSettings), HihigramSettingsIcon.create(resourcesProvider), false);
                     } else if (position == liteModeRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.PowerUsage), R.drawable.msg2_battery, true);
                     } else if (position == questionRow) {

@@ -1840,7 +1840,6 @@ object NaConfig {
     val alwaysAnimateEmoji = addConfig("HihigramAlwaysAnimateEmoji", ConfigItem.configTypeBool, true)
     val alwaysShowBotUsers = addConfig("HihigramAlwaysShowBotUsers", ConfigItem.configTypeBool, true)
     val pluginSettingsTranslate = addConfig("HihigramPluginSettingsTranslate", ConfigItem.configTypeBool, false)
-    val pluginFakePackage = addConfig("HihigramPluginFakePackage", ConfigItem.configTypeString, "")
     val unlimitedSelection = addConfig("HihigramUnlimitedSelection", ConfigItem.configTypeBool, false)
     val unlimitedRoundVideo = addConfig("HihigramUnlimitedRoundVideo", ConfigItem.configTypeBool, false)
 

@@ -131,7 +131,7 @@ public class TooManyCommunitiesActivity extends BaseFragment {
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(LocaleController.getString(R.string.LimitReached));
+        actionBar.setTitle(LocaleController.getString(type == 1 ? R.string.HihigramLeaveInactiveGroups : R.string.LimitReached));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -434,7 +434,7 @@ public class TooManyCommunitiesActivity extends BaseFragment {
             shadowPosition = rowCount++;
 
             if (!inactiveChats.isEmpty()) {
-                headerPosition = rowCount++;
+                headerPosition = -1;
                 inactiveChatsStartRow = rowCount++;
                 rowCount += inactiveChats.size() - 1;
                 inactiveChatsEndRow = rowCount;
@@ -460,6 +460,7 @@ public class TooManyCommunitiesActivity extends BaseFragment {
                         message = LocaleController.getString(R.string.TooManyCommunitiesHintCreate);
                     }
                     hintCell.setMessageText(message);
+                    hintCell.setType(type);
                     RecyclerView.LayoutParams lp = new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     lp.bottomMargin = AndroidUtilities.dp(16);
                     lp.topMargin = AndroidUtilities.dp(23);

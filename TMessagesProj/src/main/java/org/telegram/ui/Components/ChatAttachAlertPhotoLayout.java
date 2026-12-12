@@ -269,12 +269,14 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     public final static int preview = 7;
     public final static int caption = 8;
     public final static int stars = 9;
+    public final static int round_video = 10;
     public final static int spoiler_update = 30;
 
     private ActionBarMenuSubItem spoilerItem;
     private ActionBarMenuSubItem compressItem;
     private ActionBarMenuSubItem qualityItem;
     private ActionBarMenuSubItem starsItem;
+    private ActionBarMenuSubItem roundVideoItem;
     protected ActionBarMenuSubItem previewItem;
     public MessagePreviewView.ToggleButton captionItem;
 
@@ -831,6 +833,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         qualityItem = parentAlert.selectedMenuItem.addSubItem(quality, R.drawable.menu_quality_hd, getString(R.string.SendInHighQuality));
         parentAlert.selectedMenuItem.addSubItem(caption, captionItem);
         starsItem = parentAlert.selectedMenuItem.addSubItem(stars, R.drawable.menu_feature_paid, getString(R.string.PaidMediaButton));
+        roundVideoItem = parentAlert.selectedMenuItem.addSubItem(round_video, R.drawable.msg_video, getString(R.string.HihigramSendAsRoundVideo));
         parentAlert.selectedMenuItem.setFitSubItems(true);
 
         gridView = new RecyclerListView(context, resourcesProvider) {
@@ -3591,6 +3594,39 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
     @Override
     public void onMenuItemClick(int id) {
+        if (id == round_video) {
+            boolean settingRound = !isRoundVideoSelected();
+            if (settingRound) {
+                boolean failed = false;
+                for (Object o : selectedPhotos.values()) {
+                    if (o instanceof MediaController.PhotoEntry) {
+                        MediaController.PhotoEntry entry = (MediaController.PhotoEntry) o;
+                        if (entry.isVideo && !TextUtils.isEmpty(entry.path)) {
+                            VideoEditedInfo info = SendMessagesHelper.createRoundVideoEditInfo(entry.path);
+                            if (info == null) {
+                                failed = true;
+                            } else {
+                                entry.editedInfo = info;
+                            }
+                        }
+                    }
+                }
+                if (failed) {
+                    BulletinFactory.of(parentAlert.sizeNotifierFrameLayout, resourcesProvider).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
+                }
+            } else {
+                for (Object o : selectedPhotos.values()) {
+                    if (o instanceof MediaController.PhotoEntry) {
+                        MediaController.PhotoEntry entry = (MediaController.PhotoEntry) o;
+                        if (entry.editedInfo != null && entry.editedInfo.roundVideo) {
+                            entry.editedInfo = null;
+                        }
+                    }
+                }
+            }
+            onSelectedItemsCountChanged(getSelectedItemsCount());
+            return;
+        }
         if (id == caption) {
             parentAlert.setCaptionAbove(!parentAlert.captionAbove);
             captionItem.setState(!parentAlert.captionAbove, true);
@@ -3913,6 +3949,32 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         } else {
             parentAlert.selectedMenuItem.hideSubItem(stars);
         }
+        boolean selectedSingleVideo = false;
+        if (count == 1 && parentAlert.editingMessageObject == null) {
+            for (Object o : selectedPhotos.values()) {
+                if (o instanceof MediaController.PhotoEntry && ((MediaController.PhotoEntry) o).isVideo && !TextUtils.isEmpty(((MediaController.PhotoEntry) o).path)) {
+                    selectedSingleVideo = true;
+                }
+            }
+        }
+        if (selectedSingleVideo && getStarsPrice() <= 0) {
+            parentAlert.selectedMenuItem.showSubItem(round_video);
+            roundVideoItem.setText(LocaleController.getString(isRoundVideoSelected() ? R.string.HihigramSendAsNormalVideo : R.string.HihigramSendAsRoundVideo));
+        } else {
+            parentAlert.selectedMenuItem.hideSubItem(round_video);
+        }
+    }
+
+    private boolean isRoundVideoSelected() {
+        for (Object o : selectedPhotos.values()) {
+            if (o instanceof MediaController.PhotoEntry) {
+                VideoEditedInfo info = ((MediaController.PhotoEntry) o).editedInfo;
+                if (info != null && info.roundVideo) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void updateStarsItem() {

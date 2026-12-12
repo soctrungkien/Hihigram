@@ -59,6 +59,8 @@ import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
+import xyz.nextalone.nagram.NaConfig;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -68,7 +70,6 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
     /** Header entries: the reset button keeps the base id, the translate entry owns 1. */
     private static final int MENU_RESET = 0;
     private static final int MENU_TRANSLATE = 1;
-    private static final int LIVE_TRANSLATE_ID = Integer.MIN_VALUE + 7;
 
     private final Plugin plugin;
     private final String customTitle;
@@ -131,7 +132,8 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
         if (translateItem == null) {
             return;
         }
-        final boolean shown = plugin != null && translateButton.isEntryVisible();
+        final boolean enabled = NaConfig.INSTANCE.getPluginSettingsTranslate().Bool();
+        final boolean shown = enabled && plugin != null && translateButton.isEntryVisible();
         // the menu item owns the animated shown state and resizes the pill around the entry
         translateItem.setShown(shown, true);
         final int description = translateButton.isLoading() ? R.string.Loading
@@ -211,6 +213,7 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
     public boolean onFragmentCreate() {
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.pluginSettingsRegistered);
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.pluginSettingsUnregistered);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.reloadInterface);
         return super.onFragmentCreate();
     }
 
@@ -238,6 +241,10 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.reloadInterface) {
+            updateTranslateButton();
+            return;
+        }
         String pluginId = null;
         if (args != null && args.length > 0 && args[0] instanceof String) {
             pluginId = (String) args[0];
@@ -472,7 +479,6 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
         updateTranslateButton();
 
         boolean foundTarget = false;
-        items.add(UItem.asButton(LIVE_TRANSLATE_ID, R.drawable.msg_translate, com.exteragram.messenger.plugins.PluginStrings.get(R.string.HihigramPluginTranslateLive)));
         for (SettingItem item : definitions) {
             if (item == null) {
                 continue;
@@ -670,11 +676,6 @@ public class PluginSettingsActivity extends BaseFragment implements Notification
 
     private void onClick(final UItem item, View view, int position, float x, float y) {
         if (item == null || plugin == null) {
-            return;
-        }
-        if (item.id == LIVE_TRANSLATE_ID) {
-            translation.checkLive(translatableTexts);
-            updateTranslateButton();
             return;
         }
         final SettingItem settingItem = getSettingItem(item);

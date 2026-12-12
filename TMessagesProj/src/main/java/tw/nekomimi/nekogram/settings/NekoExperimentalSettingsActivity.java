@@ -107,7 +107,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     // Plugins
     private final AbstractConfigCell headerPlugins = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramPluginCatalog)));
     private final AbstractConfigCell pluginTranslateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getPluginSettingsTranslate()));
-    private final AbstractConfigCell pluginFakePackageRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getPluginFakePackage(), "elyx_plugins.hihigram", null));
     private final AbstractConfigCell dividerPlugins = cellGroup.appendCell(new ConfigCellDivider());
 
     // Connections

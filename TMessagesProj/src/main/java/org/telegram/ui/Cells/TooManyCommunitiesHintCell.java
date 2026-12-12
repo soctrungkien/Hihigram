@@ -27,6 +27,7 @@ public class TooManyCommunitiesHintCell extends FrameLayout {
     private TextView headerTextView;
     private TextView messageTextView;
     private FrameLayout imageLayout;
+    private boolean hideBadge;
 
     public TooManyCommunitiesHintCell(Context context) {
         super(context);
@@ -62,6 +63,9 @@ public class TooManyCommunitiesHintCell extends FrameLayout {
             @Override
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
+                if (hideBadge) {
+                    return;
+                }
                 paint.setColor(Theme.getColor(Theme.key_text_RedRegular));
 
                 canvas.save();
@@ -83,5 +87,16 @@ public class TooManyCommunitiesHintCell extends FrameLayout {
 
     public void setMessageText(String message) {
         messageTextView.setText(message);
+    }
+
+    /** The "leave inactive groups" entry uses Hihigram branding instead of the Telegram limit artwork. */
+    public void setType(int type) {
+        if (type == 1) {
+            imageView.setImageResource(R.drawable.ic_launcher_hihigram_foreground);
+            headerTextView.setText(LocaleController.getString(R.string.HihigramLeaveInactiveGroups));
+            messageTextView.setText(LocaleController.getString(R.string.HihigramLeaveInactiveGroupsAbout));
+            hideBadge = true;
+            imageLayout.invalidate();
+        }
     }
 }

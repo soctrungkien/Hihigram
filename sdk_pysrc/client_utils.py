@@ -100,23 +100,8 @@ def get_selected_account():
     return get_current_account()
 
 
-def _wrap_plugin_package(context):
-    """Return a Context whose getPackageName() honors the fake-package setting."""
-    try:
-        return jclass("com.exteragram.messenger.plugins.utils.PluginPackageContext")(context)
-    except Exception:
-        return context
-
-
 def get_package_name():
-    """Application package name, optionally faked for plugins via Hihigram settings."""
-    try:
-        NaConfig = jclass("xyz.nextalone.nagram.NaConfig")
-        fake = NaConfig.INSTANCE.getPluginFakePackage().String()
-        if fake and fake.strip():
-            return fake.strip()
-    except Exception:
-        pass
+    """Application package name."""
     try:
         return get_context().getPackageName()
     except Exception:
@@ -128,13 +113,13 @@ def get_context():
     try:
         fragment = get_last_fragment()
         if fragment is not None and fragment.getParentActivity() is not None:
-            return _wrap_plugin_package(fragment.getParentActivity())
+            return fragment.getParentActivity()
     except Exception:
         pass
     try:
         from java import jclass as _jc
         ApplicationLoader = _jc("org.telegram.messenger.ApplicationLoader")
-        return _wrap_plugin_package(ApplicationLoader.applicationContext)
+        return ApplicationLoader.applicationContext
     except Exception:
         return None
 

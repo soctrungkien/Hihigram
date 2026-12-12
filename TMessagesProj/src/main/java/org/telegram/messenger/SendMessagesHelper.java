@@ -12452,6 +12452,20 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         return videoEditedInfo;
     }
 
+    /** Builds edit info that converts a video picked from the gallery into a round video message. */
+    public static VideoEditedInfo createRoundVideoEditInfo(String videoPath) {
+        VideoEditedInfo info = createCompressionSettings(videoPath, 0);
+        if (info == null) {
+            return null;
+        }
+        info.roundVideo = true;
+        info.resultWidth = 512;
+        info.resultHeight = 512;
+        info.bitrate = MediaController.makeVideoBitrate(info.originalHeight, info.originalWidth, info.bitrate, 512, 512);
+        info.estimatedSize = Math.max(1L, (long) (info.estimatedDuration / 1000.0f * info.bitrate / 8));
+        return info;
+    }
+
     @UiThread
     public static void prepareSendingVideo(AccountInstance accountInstance, String videoPath, VideoEditedInfo info, String coverPath, TLRPC.Photo coverPhoto, long dialogId, MessageObject replyToMsg, MessageObject replyToTopMsg, TL_stories.StoryItem storyItem, ChatActivity.ReplyQuote quote, ArrayList<TLRPC.MessageEntity> entities, int ttl, MessageObject editingMessageObject, boolean notify, int scheduleDate, int scheduleRepeatPeriod, boolean forceDocument, boolean hasMediaSpoilers, CharSequence caption, SendMessageChatArguments sendMessageChatArguments, long effectId, long stars) {
         prepareSendingVideo(accountInstance, videoPath, info, coverPath, coverPhoto, dialogId, replyToMsg, replyToTopMsg, storyItem, quote, entities, ttl, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, forceDocument, hasMediaSpoilers, caption, sendMessageChatArguments, effectId, stars, 0, null);

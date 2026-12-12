@@ -8390,7 +8390,8 @@ public class MessageObject {
         Emoji.EmojiSpan[] spans = spannable.getSpans(0, spannable.length(), Emoji.EmojiSpan.class);
         AnimatedEmojiSpan[] aspans = spannable.getSpans(0, spannable.length(), AnimatedEmojiSpan.class);
 
-        if (spans == null || (emojiOnly == null ? 0 : emojiOnly[0]) - spans.length - (aspans == null ? 0 : aspans.length) > 0) {
+        final boolean alwaysAnimate = NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool();
+        if (spans == null || !alwaysAnimate && (emojiOnly == null ? 0 : emojiOnly[0]) - spans.length - (aspans == null ? 0 : aspans.length) > 0) {
             return;
         }
         for (int i = 0; i < spans.length; ++i) {

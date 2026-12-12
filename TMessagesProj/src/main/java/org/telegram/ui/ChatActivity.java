@@ -23810,6 +23810,10 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void sendUrisAsDocuments(ArrayList<Uri> uris, boolean notify, int schedule_date) {
+        sendUrisAsDocuments(uris, notify, schedule_date, null, null);
+    }
+
+    private void sendUrisAsDocuments(ArrayList<Uri> uris, boolean notify, int schedule_date, String caption, ArrayList<TLRPC.MessageEntity> captionEntities) {
         ArrayList<String> paths = null;
         ArrayList<String> originalPaths = null;
         ArrayList<Uri> sendUris = null;
@@ -23859,8 +23863,48 @@ public class ChatActivity extends BaseFragment implements
         }
         fillEditingMediaWithFieldText();
         // send all picked files in one call, so that they are grouped into a single album
-        SendMessagesHelper.prepareSendingDocuments(getAccountInstance(), paths, originalPaths, sendUris, null, null, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, editingMessageObject, notify, schedule_date, null, getMessageChatSendParams(), 0, false, 0);
+        SendMessagesHelper.prepareSendingDocuments(getAccountInstance(), paths, originalPaths, sendUris, caption, captionEntities, null, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, editingMessageObject, notify, schedule_date, 0, null, getMessageChatSendParams(), 0, false, 0, 0, null);
         hideFieldPanel(false);
+    }
+
+    /** Shows the standard caption editor for files picked through the system picker. */
+    private void showPickedFilesCaptionDialog(ArrayList<Uri> uris) {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final EditTextBoldCursor captionField = new EditTextBoldCursor(getParentActivity());
+        captionField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        ThemeBind.textColor(captionField, Theme.key_dialogTextBlack, themeDelegate);
+        ThemeBind.hintTextColor(captionField, Theme.key_dialogTextHint, themeDelegate);
+        captionField.setBackgroundDrawable(null);
+        captionField.setMaxLines(4);
+        captionField.setSingleLine(false);
+        captionField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        captionField.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+        captionField.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(6), AndroidUtilities.dp(21), AndroidUtilities.dp(6));
+        captionField.setHint(LocaleController.getString(R.string.HihigramFileCaptionHint));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+        builder.setTitle(LocaleController.getString(R.string.HihigramFileCaptionTitle));
+        builder.setView(captionField);
+        builder.setPositiveButton(LocaleController.getString(R.string.Send), (dialog, which) -> {
+            final CharSequence[] message = new CharSequence[]{captionField.getText()};
+            final ArrayList<TLRPC.MessageEntity> entities = MediaDataController.getInstance(currentAccount).getEntities(message, true);
+            final String caption = message[0].toString();
+            if (editingMessageObject == null && chatMode == MODE_SCHEDULED) {
+                AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), dialog_id, (notify, scheduleDate, scheduleRepeatPeriod) -> {
+                    fillEditingMediaWithFieldText();
+                    sendUrisAsDocuments(uris, notify, scheduleDate, caption, entities);
+                    afterMessageSend();
+                }, themeDelegate);
+            } else {
+                fillEditingMediaWithFieldText();
+                sendUrisAsDocuments(uris, !AyuGhostController.getInstance(UserConfig.selectedAccount).isSendWithoutSound(), 0, caption, entities);
+                afterMessageSend();
+            }
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        showDialog(builder.create());
     }
 
     @Override
@@ -23941,44 +23985,26 @@ public class ChatActivity extends BaseFragment implements
                     showAttachmentError();
                     return;
                 }
-                if (editingMessageObject == null && chatMode == MODE_SCHEDULED) {
-                    if (data.getData() != null) {
-                        if (chatAttachAlert != null) {
-                            chatAttachAlert.dismiss();
+                ArrayList<Uri> pickedUris = new ArrayList<>();
+                if (data.getData() != null) {
+                    pickedUris.add(data.getData());
+                }
+                if (data.getClipData() != null) {
+                    for (int i = 0; i < data.getClipData().getItemCount(); i++) {
+                        Uri item = data.getClipData().getItemAt(i).getUri();
+                        if (item != null && !pickedUris.contains(item)) {
+                            pickedUris.add(item);
                         }
-                        AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), dialog_id, (notify, scheduleDate, scheduleRepeatPeriod) -> {
-                            fillEditingMediaWithFieldText();
-                            sendUriAsDocument(data.getData(), notify, scheduleDate);
-                            afterMessageSend();
-                        }, themeDelegate);
-                        return;
-                    } else if (data.getClipData() != null) {
-                        if (chatAttachAlert != null) {
-                            chatAttachAlert.dismiss();
-                        }
-                        AlertsCreator.createScheduleDatePickerDialog(getParentActivity(), dialog_id, (notify, scheduleDate, scheduleRepeatPeriod) -> {
-                            fillEditingMediaWithFieldText();
-                            sendClipDataAsDocuments(data.getClipData(), notify, scheduleDate);
-                            afterMessageSend();
-                        }, themeDelegate);
-                        return;
-                    } else {
-                        showAttachmentError();
-                    }
-                } else {
-                    fillEditingMediaWithFieldText();
-                    if (data.getData() != null) {
-                        sendUriAsDocument(data.getData());
-                    } else if (data.getClipData() != null) {
-                        sendClipDataAsDocuments(data.getClipData());
-                    } else {
-                        showAttachmentError();
                     }
                 }
+                if (pickedUris.isEmpty()) {
+                    showAttachmentError();
+                    return;
+                }
+                showPickedFilesCaptionDialog(pickedUris);
                 if (chatAttachAlert != null) {
                     chatAttachAlert.dismiss();
                 }
-                afterMessageSend();
             } else if (requestCode == 28) {
                 if (chatAttachAlert != null) {
                     chatAttachAlert.onPollAttachFilePicker(data);

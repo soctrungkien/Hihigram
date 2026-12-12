@@ -36,13 +36,14 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install Ccache
-        run: sudo apt-get update && sudo apt-get install -y ccache
-
       - name: Set up Ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
           max-size: 5G
+          append-timestamp: false
+          # Tags only read the ccache of the branch they were cut from; saving under a tag would just take quota
+          # from the builds that can share it.
+          save: false
           key: ${{ runner.os }}-ccache-${{ github.sha }}
           restore-keys: |
             ${{ runner.os }}-ccache-

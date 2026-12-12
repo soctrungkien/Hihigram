@@ -53,15 +53,6 @@ jobs:
           append-timestamp: true
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-disabled: true
-      - name: Set up Gradle cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.gradle
-          key: gradle-${{ hashFiles('**/*.gradle') }}
-          restore-keys: |
-            gradle-
       - name: Set up Android SDK Tools
         uses: android-actions/setup-android@v3
         with:

@@ -143,7 +143,11 @@ public class StatsController extends BaseController {
 
         boolean needConvert = true;
         try {
-            statsFile = new RandomAccessFile(new File(filesDir, "stats2.dat"), "rw");
+            File file = new File(filesDir, "stats2.dat");
+            if (file.exists() && file.length() == 0) {
+                file.delete();
+            }
+            statsFile = new RandomAccessFile(file, "rw");
             if (statsFile.length() > 0) {
                 boolean save = false;
                 for (int a = 0; a < 3; a++) {

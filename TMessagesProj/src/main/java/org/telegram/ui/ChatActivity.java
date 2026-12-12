@@ -31992,6 +31992,34 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private void markDuplicateMessages(ArrayList<MessageObject> messages) {
+        if (messages == null) {
+            return;
+        }
+        for (MessageObject message : messages) {
+            message.hihigramDuplicateCount = 0;
+            message.hihigramDuplicateHidden = false;
+        }
+        if (!NaConfig.INSTANCE.getMergeDuplicates().Bool() || messages.isEmpty()) {
+            return;
+        }
+        MessageObject previous = null;
+        int count = 1;
+        for (MessageObject message : messages) {
+            if (previous != null && message.messageOwner != null && previous.messageOwner != null
+                    && message.getSenderId() == previous.getSenderId()
+                    && TextUtils.equals(message.messageText, previous.messageText)
+                    && Math.abs(message.messageOwner.date - previous.messageOwner.date) <= 120) {
+                count++;
+                previous.hihigramDuplicateCount = count;
+                message.hihigramDuplicateHidden = true;
+            } else {
+                count = 1;
+            }
+            previous = message;
+        }
+    }
+
     private void updateScheduledInterface(boolean animated) {
         if (chatActivityEnterView != null) {
             chatActivityEnterView.updateScheduleButton(animated);
@@ -42393,6 +42421,7 @@ public class ChatActivity extends BaseFragment implements
             } else {
                 messages = ChatActivity.this.messages;
             }
+            markDuplicateMessages(messages);
             if (chatMode == MODE_SAVED && isInsideContainer) {
                 hintRow = rowCount++;
             } else {

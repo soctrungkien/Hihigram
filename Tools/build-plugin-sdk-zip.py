@@ -167,9 +167,15 @@ def check_archive(path: Path, sources: dict[str, bytes], version: str) -> str | 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
+        "--out",
+        type=Path,
+        default=OUT_DIR,
+        help="directory where sdk-<abi>.zip and v.txt are written",
+    )
+    parser.add_argument(
         "--check",
         action="store_true",
-        help="verify the committed archives match sdk_pysrc without writing",
+        help="verify archives in --out match sdk_pysrc without writing",
     )
     args = parser.parse_args()
 
@@ -194,11 +200,11 @@ def main() -> int:
                 raise SystemExit(f"Required module missing from sdk_pysrc: {module}.py")
         failures = []
         for abi in ABIS:
-            shipped = OUT_DIR / f"sdk-{abi}.zip"
+            shipped = args.out / f"sdk-{abi}.zip"
             problem = check_archive(shipped, sources, version)
             if problem:
                 failures.append(f"{shipped.name}: {problem}")
-        v_txt = OUT_DIR / "v.txt"
+        v_txt = args.out / "v.txt"
         if not v_txt.exists() or v_txt.read_text(encoding="utf-8").strip() != version:
             failures.append(f"v.txt: does not match __version__ ({version})")
         if failures:

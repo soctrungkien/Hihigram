@@ -16688,6 +16688,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             ((SpannableStringBuilder) timeString).append(" | ").append(String.valueOf(messageObject.messageOwner.id));
         }
+        if (messageObject.hihigramDuplicateCount > 1) {
+            if (!(timeString instanceof SpannableStringBuilder)) {
+                timeString = new SpannableStringBuilder(timeString);
+            }
+            ((SpannableStringBuilder) timeString).append(" ×").append(String.valueOf(messageObject.hihigramDuplicateCount));
+        }
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {
             if (messageObject.messageOwner.via_business_bot_id != 0) {
@@ -16941,6 +16947,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 timeString = new SpannableStringBuilder(timeString);
             }
             ((SpannableStringBuilder) timeString).append(" | ").append(String.valueOf(messageObject.messageOwner.id));
+        }
+        if (messageObject.hihigramDuplicateCount > 1) {
+            if (!(timeString instanceof SpannableStringBuilder)) {
+                timeString = new SpannableStringBuilder(timeString);
+            }
+            ((SpannableStringBuilder) timeString).append(" ×").append(String.valueOf(messageObject.hihigramDuplicateCount));
         }
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {

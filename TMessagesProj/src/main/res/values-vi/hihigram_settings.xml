@@ -51,6 +51,7 @@
     <string name="HihigramWavyProgress">Tiến trình tệp dạng sóng</string>
     <string name="HihigramHideEmojiCategories">Ẩn danh mục tìm kiếm emoji</string>
     <string name="HihigramHidePaidReactionStars">Ẩn cảm xúc sao trả phí</string>
+    <string name="HihigramMergeDuplicates">Gộp tin nhắn giống nhau liên tiếp</string>
     <string name="HihigramAvatarShape">Hình dạng ảnh đại diện</string>
     <string name="HihigramAvatarShapeAbout">Chọn hình dạng Material 3 cho ảnh đại diện. Hình dạng chuyển đổi và xoay có hoạt ảnh.</string>
     <string name="HihigramAvatarShapePreview">Xem trước</string>

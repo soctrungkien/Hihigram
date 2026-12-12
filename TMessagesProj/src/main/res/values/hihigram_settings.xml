@@ -51,6 +51,7 @@
     <string name="HihigramWavyProgress">Wavy file progress</string>
     <string name="HihigramHideEmojiCategories">Hide emoji search categories</string>
     <string name="HihigramHidePaidReactionStars">Hide paid star reactions</string>
+    <string name="HihigramMergeDuplicates">Merge identical consecutive messages</string>
     <string name="HihigramAvatarShape">Avatar shape</string>
     <string name="HihigramAvatarShapeAbout">Pick a Material 3 shape for your avatar. Shapes morph and rotate with animation.</string>
     <string name="HihigramAvatarShapePreview">Preview</string>

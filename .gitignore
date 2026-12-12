@@ -36,6 +36,10 @@ temp/analyzer/
 # local build logs
 build_*.log
 
+# plugin SDK archives are downloaded/built at build time; do not commit them
+TMessagesProj/src/plugin/assets/plugins_pysdk/*.zip
+**/plugins_pysdk/sdk-*.zip
+
 # local apk snapshots and jvm crash dumps
 _apk-archive-*/
 hs_err_pid*.log

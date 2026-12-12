@@ -35,6 +35,7 @@ public class StatsController extends BaseController {
 
     private byte[] buffer = new byte[8];
     private final Object fileLock = new Object();
+    private final Object fileLock = new Object();
     private final Object fileSync = new Object();
     private final Object sync = new Object();
     private final Object fileLock = new Object();

@@ -1182,18 +1182,18 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             fillRecentReactionsList(visibleReactions);
         } else if (hitLimit) {
             allReactionsAvailable = false;
-            if (NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && reactionsChat != null && reactionsChat.paid_reactions_available) {
+            if (NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && !NaConfig.INSTANCE.getHidePaidReactionStars().Bool() && reactionsChat != null && reactionsChat.paid_reactions_available) {
                 hasStar = true;
                 visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.asStar());
             }
             for (TLRPC.ReactionCount result : messageObject.messageOwner.reactions.results) {
-                if (!NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && result.reaction instanceof TLRPC.TL_reactionPaid) {
+                if ((!NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() || NaConfig.INSTANCE.getHidePaidReactionStars().Bool()) && result.reaction instanceof TLRPC.TL_reactionPaid) {
                     continue;
                 }
                 visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.fromTL(result.reaction));
             }
         } else if (reactionsChat != null) {
-            if (NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && reactionsChat.paid_reactions_available) {
+            if (NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && !NaConfig.INSTANCE.getHidePaidReactionStars().Bool() && reactionsChat.paid_reactions_available) {
                 hasStar = true;
                 visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.asStar());
             }
@@ -1256,7 +1256,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             allReactionsAvailable = true;
             fillRecentReactionsList(visibleReactions);
         }
-        if (!NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && visibleReactions.isEmpty() && reactionsChat != null && reactionsChat.paid_reactions_available) {
+        if (!NaConfig.INSTANCE.getPremiumItemStarInReactions().Bool() && !NaConfig.INSTANCE.getHidePaidReactionStars().Bool() && visibleReactions.isEmpty() && reactionsChat != null && reactionsChat.paid_reactions_available) {
             visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.asStar());
         }
         filterReactions(visibleReactions);

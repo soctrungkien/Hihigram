@@ -478,6 +478,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ProfileBalanceView balanceView;
     private AnimatedStatusView animatedStatusView;
     private HihigramAvatarShapeDrawable avatarShapeDrawable;
+    private int appliedAvatarShape = -1;
+    private android.widget.ImageView profileBannerImageView;
     private View avatarOverlay;
     private AnimatorSet avatarAnimation;
     private RadialProgressView avatarProgressView;
@@ -2540,8 +2542,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             avatarImage.setImageDrawable(null);
         }
         if (avatarShapeDrawable != null) {
+            avatarShapeDrawable.setRotating(false);
+            avatarShapeDrawable.setCallback(null);
             avatarShapeDrawable.setBitmap(null);
             avatarShapeDrawable = null;
+            appliedAvatarShape = -1;
         }
         if (imageUpdater != null) {
             imageUpdater.clear();
@@ -5558,6 +5563,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         // the old status stays where it was while the new one cross-fades in at its own place, past the view's bounds
         avatarContainer2.setClipChildren(false);
         frameLayout.addView(avatarContainer2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.START, 0, 0, 0, 0));
+        profileBannerImageView = new android.widget.ImageView(context);
+        profileBannerImageView.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        profileBannerImageView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        avatarContainer2.addView(profileBannerImageView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 152, Gravity.TOP));
+        updateProfileBanner();
         avatarContainer.setPivotX(0);
         avatarContainer.setPivotY(0);
         avatarGooey = new ProfileGooeyView(context);
@@ -5574,6 +5584,36 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     info.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, LocaleController.getString(R.string.AccDescrOpenInPhotoViewer)));
                 } else {
                     info.setVisibleToUser(false);
+                }
+            }
+
+            @Override
+            public void draw(Canvas canvas) {
+                final int shapeIndex = NaConfig.INSTANCE.getAvatarShape().Int();
+                if (shapeIndex > 0) {
+                    if (avatarShapeDrawable == null || appliedAvatarShape != shapeIndex) {
+                        avatarShapeDrawable = new HihigramAvatarShapeDrawable();
+                        avatarShapeDrawable.setShape(shapeIndex, false);
+                        avatarShapeDrawable.setRotating(NaConfig.INSTANCE.getAvatarRotate().Bool());
+                        avatarShapeDrawable.setCallback(this);
+                        appliedAvatarShape = shapeIndex;
+                    }
+                    avatarShapeDrawable.setBounds(0, 0, getWidth(), getHeight());
+                    canvas.save();
+                    final float cx = getWidth() / 2f;
+                    final float cy = getHeight() / 2f;
+                    final float angle = NaConfig.INSTANCE.getAvatarRotate().Bool() ? avatarShapeDrawable.getRotationAngle() : 0f;
+                    if (angle != 0) {
+                        canvas.rotate(angle, cx, cy);
+                    }
+                    canvas.clipPath(avatarShapeDrawable.getClipPath());
+                    if (angle != 0) {
+                        canvas.rotate(-angle, cx, cy);
+                    }
+                    super.draw(canvas);
+                    canvas.restore();
+                } else {
+                    super.draw(canvas);
                 }
             }
 
@@ -10293,6 +10333,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         checkHihigramScamWarning();
+        updateProfileBanner();
         nowPlayingPollingActive = true;
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
@@ -17458,6 +17499,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         });
         o.show();
         return true;
+    }
+
+    private void updateProfileBanner() {
+        if (profileBannerImageView == null) {
+            return;
+        }
+        String path = NaConfig.INSTANCE.getProfileBannerPath().String();
+        if (TextUtils.isEmpty(path) || !new java.io.File(path).exists()) {
+            profileBannerImageView.setImageDrawable(null);
+        } else {
+            profileBannerImageView.setImageURI(android.net.Uri.fromFile(new java.io.File(path)));
+        }
     }
 
     private boolean editRow(View view, int position) {

@@ -48,6 +48,9 @@
     <string name="HihigramJoinChannel">Hihigram channel</string>
     <string name="HihigramJoinGroup">Hihigram chat</string>
     <string name="HihigramPluginSettingsTranslate">Translate plugin settings</string>
+    <string name="HihigramWavyProgress">Wavy file progress</string>
+    <string name="HihigramHideEmojiCategories">Hide emoji search categories</string>
+    <string name="HihigramHidePaidReactionStars">Hide paid star reactions</string>
     <string name="HihigramAvatarShape">Avatar shape</string>
     <string name="HihigramAvatarShapeAbout">Pick a Material 3 shape for your avatar. Shapes morph and rotate with animation.</string>
     <string name="HihigramAvatarShapePreview">Preview</string>

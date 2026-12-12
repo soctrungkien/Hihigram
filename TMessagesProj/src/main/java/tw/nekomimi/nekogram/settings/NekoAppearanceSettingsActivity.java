@@ -7,7 +7,11 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Parcelable;
+import java.io.File;
+import java.io.InputStream;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -21,6 +25,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -31,6 +37,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.HihigramAvatarShapeDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UndoView;
 import org.telegram.ui.LaunchActivity;
@@ -47,6 +54,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
+import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
 import tw.nekomimi.nekogram.ui.cells.AvatarCornersPreviewCell;
 import tw.nekomimi.nekogram.ui.cells.ChatListPreviewCell;
 import tw.nekomimi.nekogram.ui.cells.FabShapePreviewCell;
@@ -119,6 +127,13 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             )
     );
     private final AbstractConfigCell avatarCornersInfoRow = cellGroup.appendCell(new ConfigCellCustom("SingleCornerRadiusInfo", CellGroup.ITEM_TYPE_TEXT, false));
+    private final AbstractConfigCell avatarShapeRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramAvatarShape", NaConfig.INSTANCE.getAvatarShape(), HihigramAvatarShapeDrawable.SHAPE_NAMES, null));
+    private final AbstractConfigCell avatarRotateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getAvatarRotate(), null, getString(R.string.HihigramAvatarRotate)));
+    private final AbstractConfigCell profileBannerPickRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramProfileBannerPick", getString(R.string.HihigramProfileBannerPick), getString(R.string.HihigramProfileBannerAbout), R.drawable.msg_photo_text_framed3, false, this::pickProfileBanner));
+    private final AbstractConfigCell profileBannerRemoveRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramProfileBannerRemove", getString(R.string.HihigramProfileBannerRemove), null, R.drawable.msg_delete, true, () -> {
+        NaConfig.INSTANCE.getProfileBannerPath().setConfigString("");
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+    }));
     private final AbstractConfigCell headerDialogs = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.DialogsSettings)));
     private final AbstractConfigCell chatListPreviewRow = cellGroup.appendCell(new ConfigCellCustom("ChatListPreview", ConfigCellCustom.CUSTOM_ITEM_ChatListPreview, false));
     private final AbstractConfigCell centerActionBarTitleRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCenterActionBarTitle(), null, getString(R.string.CenterActionBarTitleType)));
@@ -178,6 +193,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell bypassLiteModeForGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassLiteModeForGlass()));
     private final AbstractConfigCell forceFireworksRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceFireworks(), null, getString(R.string.HihigramForceFireworks)));
     private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.ForceSnow));
+    private final AbstractConfigCell wavyProgressRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getWavyProgress()));
     private final AbstractConfigCell headerMessageMotion = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramMessageMotion)));
     private final AbstractConfigCell messageMotionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageMotion()));
     private final AbstractConfigCell messageMotionIncomingRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramMessageMotionIncoming", NaConfig.INSTANCE.getMessageMotionInStyle(), new String[]{
@@ -519,6 +535,40 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
                 case ConfigCellCustom.CUSTOM_ITEM_FilterTabsPreview -> filterTabsPreviewCell = new FilterTabsPreviewCell(mContext);
                 default -> null;
             };
+        }
+    }
+
+    private void pickProfileBanner() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("image/*");
+            startActivityForResult(intent, 2109);
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode != 2109 || data == null || data.getData() == null || getParentActivity() == null) {
+            return;
+        }
+        try {
+            Uri uri = data.getData();
+            File dir = new File(ApplicationLoader.applicationContext.getFilesDir(), "hihigram_profile");
+            if (!dir.exists() && !dir.mkdirs()) {
+                return;
+            }
+            File dest = new File(dir, "banner.jpg");
+            try (InputStream input = getParentActivity().getContentResolver().openInputStream(uri)) {
+                if (input == null || !AndroidUtilities.copyFile(input, dest)) {
+                    return;
+                }
+            }
+            NaConfig.INSTANCE.getProfileBannerPath().setConfigString(dest.getAbsolutePath());
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
+        } catch (Exception e) {
+            FileLog.e(e);
         }
     }
 }

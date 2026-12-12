@@ -66,6 +66,14 @@ public class HihigramAvatarShapeDrawable extends Drawable {
         return SHAPE_NAMES[Math.max(0, Math.min(SHAPE_NAMES.length - 1, shape))];
     }
 
+    public Path getClipPath() {
+        return path;
+    }
+
+    public float getRotationAngle() {
+        return rotation;
+    }
+
     public void setBitmap(@Nullable Bitmap value) {
         bitmap = value;
         if (bitmap != null && !bitmap.isRecycled()) {

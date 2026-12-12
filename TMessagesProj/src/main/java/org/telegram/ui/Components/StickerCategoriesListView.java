@@ -42,6 +42,8 @@ import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
+
+import xyz.nextalone.nagram.NaConfig;
 import org.telegram.ui.ActionBar.ThemeBind;
 
 import java.lang.annotation.Retention;
@@ -279,6 +281,7 @@ public class StickerCategoriesListView extends RecyclerListView implements Theme
     private ValueAnimator categoriesShownAnimator;
     private boolean categoriesShouldShow = true;
     public void updateCategoriesShown(boolean show, boolean animated) {
+        show = show && !NaConfig.INSTANCE.getHideEmojiCategories().Bool();
         categoriesShouldShow = show;
         if (categories == null) {
             show = false;

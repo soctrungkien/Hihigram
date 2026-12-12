@@ -24,6 +24,8 @@ import android.view.animation.DecelerateInterpolator;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 
+import xyz.nextalone.nagram.NaConfig;
+
 public class RadialProgress {
 
     private long lastUpdateTime = 0;
@@ -550,6 +552,10 @@ public class RadialProgress {
     private final Path roundRectProgressPath = new Path();
 
     private void drawArc(Canvas canvas, RectF oval, float startAngle, float sweepAngle, boolean useCenter, Paint paint) {
+        if (NaConfig.INSTANCE.getWavyProgress().Bool() && !roundRectProgress && !useCenter && sweepAngle > 0) {
+            HihigramWavyProgressDrawable.draw(canvas, oval, startAngle, sweepAngle, paint);
+            return;
+        }
         if (roundRectProgress) {
             float r = oval.height() * 0.32f;
             if (Math.abs(sweepAngle) == 360) {

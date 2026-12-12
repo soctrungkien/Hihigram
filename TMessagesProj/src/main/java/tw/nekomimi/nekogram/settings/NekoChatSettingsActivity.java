@@ -131,6 +131,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell dontSendGreetingStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.dontSendGreetingSticker));
     private final AbstractConfigCell hideGroupStickerRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideGroupSticker));
     private final AbstractConfigCell maxRecentStickerCountRow = cellGroup.appendCell(new ConfigCellCustom("maxRecentStickerCount", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
+    private final AbstractConfigCell hideEmojiCategoriesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideEmojiCategories(), null, getString(R.string.HihigramHideEmojiCategories)));
     private final AbstractConfigCell dividerRecentStickers = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell headerStickerShape = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.StickerShape)));
     private final AbstractConfigCell stickerShapeRow = cellGroup.appendCell(new ConfigCellCustom("StickerShape", ConfigCellCustom.CUSTOM_ITEM_StickerShapePreview, false));
@@ -309,6 +310,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
             }}));
     private final AbstractConfigCell collapseMessageMenuRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getCollapseMessageMenu(), getString(R.string.HihigramCompactMessageMenuAbout)));
     private final AbstractConfigCell hideReactionListRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactionList(), getString(R.string.HihigramHideReactionListAbout)));
+    private final AbstractConfigCell hidePaidReactionStarsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHidePaidReactionStars(), null, getString(R.string.HihigramHidePaidReactionStars)));
     private final AbstractConfigCell messageMenuRow = cellGroup.appendCell(createConfigMenuCell("MessageMenu", R.string.MessageMenu, R.drawable.msg_list, new ArrayList<>() {{
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowReactions(), R.drawable.msg_reactions2));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowReplyInPrivate(), R.drawable.menu_reply));

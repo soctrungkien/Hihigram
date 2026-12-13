@@ -1,6 +1,6 @@
 # Hihigram
 
-A fork of [NagramXF](https://github.com/Keeperorowner/NagramXF), which itself is based on [Nagram X](https://github.com/risin42/NagramX). Hihigram keeps the feature set of its upstream (including most features from exteraGram and AyuGram) under its own branding and build pipeline.
+A feature-packed Telegram client for Android, built for privacy, deep customization and a smoother everyday chat experience.
 
 ## Download
 

@@ -340,7 +340,8 @@ public class SessionCell extends FrameLayout {
             colorKey = Theme.key_avatar_backgroundBlue;
             colorKey2 = Theme.key_avatar_background2Blue;
         } else if (hihigram) {
-            iconId = R.drawable.ic_launcher_hihigram_foreground;
+            // Use the actual launcher icon (from mipmap) instead of only the vector foreground.
+            iconId = R.mipmap.ic_launcher_hihigram;
             colorKey = -1;
             colorKey2 = -1;
         } else if (nekogram) {

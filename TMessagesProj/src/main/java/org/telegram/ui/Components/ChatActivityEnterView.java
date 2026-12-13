@@ -19068,7 +19068,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 return allowNonPremiumCustomEmoji()
                     && document != null && document.id > 0
                     && !ChatActivityEnterView.this.isGroupEmojiDocument(document)
-                    && (NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_HIHIGRAM_TAG
+                    && (NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_LINK
                         || ChatActivityEnterView.this.isCustomEmojiStickerMime(document));
             }
 
@@ -19077,8 +19077,10 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 if (!canShowNonPremiumCustomEmoji(document)) {
                     return false;
                 }
-                if (NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_HIHIGRAM_TAG) {
-                    ChatActivityEnterView.this.insertHihigramEmojiTag(documentId, document, emoticon, isRecent);
+                if (NaConfig.INSTANCE.getCustomEmojiSendMode().Int() == NaConfig.CUSTOM_EMOJI_SEND_LINK) {
+                    // Insert like a normal custom emoji; SendMessagesHelper turns it into a
+                    // tg://emoji?id=... link at send time. No <hihigram-emoji> tag is emitted.
+                    onCustomEmojiSelected(documentId, document, emoticon, isRecent);
                     return true;
                 }
                 if (!stickersEnabled) {

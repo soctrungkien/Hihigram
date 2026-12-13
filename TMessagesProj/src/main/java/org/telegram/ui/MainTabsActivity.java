@@ -79,7 +79,6 @@ import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.FolderDrawable;
 import org.telegram.ui.Components.HintsController;
-import org.telegram.ui.Components.HihigramSettingsIcon;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
@@ -1687,7 +1686,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 addedAny = true;
             }
             if (!nSettingsInDrawer) {
-                o.add(HihigramSettingsIcon.create(getResourceProvider()), getString(R.string.NekoSettings), () -> presentFragment(new NekoSettingsActivity()));
+                o.add(R.drawable.msg_settings, getString(R.string.NekoSettings), () -> presentFragment(new NekoSettingsActivity()));
                 addedAny = true;
             }
             if (!browserInDrawer) {

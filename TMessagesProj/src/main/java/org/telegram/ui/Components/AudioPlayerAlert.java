@@ -2472,6 +2472,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         if (animated) {
             coverContainer.switchImageViews();
         }
+        // exteraGram cover pipeline (AudioInfo cover / cached artwork / document thumb).
+        if (com.exteragram.messenger.player.PlayerCovers.setCover(imageView.getImageReceiver(), messageObject, 300, true)) {
+            TLRPC.Document document = messageObject.getDocument();
+            currentFile = document != null ? FileLoader.getAttachFileName(document) : null;
+            currentAudioFinishedLoading = true;
+            imageView.invalidate();
+            return;
+        }
         if (audioInfo != null && audioInfo.getCover() != null) {
             imageView.setImageBitmap(audioInfo.getCover());
             currentFile = null;

@@ -17,4 +17,8 @@
     <string name="HihigramLoginRequestSaveError">Could not save the login request. Generate a new QR code and try again.</string>
     <string name="HihigramLoginRequestExpired">This QR code expired or changed while you were saving it. Generate a new login request and save it again.</string>
     <string name="HihigramLoginRequestLoading">Wait for a new QR code, then save the login request.</string>
+    <string name="HihigramLoginSession">Log in with session token</string>
+    <string name="HihigramLoginSessionInfo">Paste a login token from another device, for example the token from a tg://login?token= link. The token is single-use and expires quickly.</string>
+    <string name="HihigramLoginSessionHint">Login token</string>
+    <string name="HihigramLoginSessionInvalid">This login token is invalid or has expired. Generate a new one on the device you want to sign in from.</string>
 </resources>

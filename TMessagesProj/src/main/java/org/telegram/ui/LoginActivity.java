@@ -85,6 +85,7 @@ import android.view.animation.AnimationUtils;
 import android.view.animation.Interpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -279,7 +280,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             VIEW_CODE_WORD = 16,
             VIEW_CODE_PHRASE = 17,
             VIEW_PAY = 18,
-            VIEW_QR_LOGIN = 19;
+            VIEW_QR_LOGIN = 19,
+            VIEW_SESSION_LOGIN = 20;
 
     public final static int COUNTRY_STATE_NOT_SET_OR_VALID = 0,
             COUNTRY_STATE_EMPTY = 1,
@@ -328,7 +330,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             VIEW_CODE_WORD,
             VIEW_CODE_PHRASE,
             VIEW_PAY,
-            VIEW_QR_LOGIN
+            VIEW_QR_LOGIN,
+            VIEW_SESSION_LOGIN
     })
     private @interface ViewNumber {}
 
@@ -341,7 +344,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     @ViewNumber
     private int currentViewNum;
-    private final SlideView[] views = new SlideView[20];
+    private final SlideView[] views = new SlideView[21];
     private CustomPhoneKeyboardView keyboardView;
     private ValueAnimator keyboardAnimator;
     private boolean paid;
@@ -731,6 +734,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         views[VIEW_CODE_WORD] = new LoginActivityPhraseView(context, AUTH_TYPE_WORD);
         views[VIEW_CODE_PHRASE] = new LoginActivityPhraseView(context, AUTH_TYPE_PHRASE);
         views[VIEW_QR_LOGIN] = new LoginActivityQrView(context);
+        views[VIEW_SESSION_LOGIN] = new LoginActivitySessionView(context);
         views[VIEW_PAY] = new LoginPayView(context);
 
         for (int a = 0; a < views.length; a++) {
@@ -827,7 +831,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         moreButtonView.setIcon(R.drawable.ic_ab_other);
         moreButtonView.addSubItem(0, R.drawable.msg_policy, getString(R.string.Proxy));
         moreButtonView.addSubItem(1, R.drawable.msg_qrcode, getString(R.string.HihigramLoginQr));
-        moreButtonView.addSubItem(6, R.drawable.msg_info, getString(R.string.HihigramLoginEmail));
+        moreButtonView.addSubItem(7, R.drawable.msg_link2, getString(R.string.HihigramLoginSession));
         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
         moreButtonView.addSubItem(2, R.drawable.msg_permissions, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
         moreButtonView.addSubItem(3, R.drawable.msg_retry, getString(R.string.TestBackend));
@@ -837,6 +841,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 presentFragment(new ProxyListActivity());
             } else if (id == 1) {
                 setPage(VIEW_QR_LOGIN, true, null, false);
+            } else if (id == 7) {
+                setPage(VIEW_SESSION_LOGIN, true, null, false);
             } else if (id == 2) {
                 try {
                     NekoXConfig.showCustomApiBottomSheet(this);
@@ -9778,6 +9784,120 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (emailChangeIsSuggestion && !getMessagesController().hasSetupEmailSuggestion()) {
                 finishFragment();
             }
+        }
+    }
+
+    /** Sign in by pasting a login token (the same token carried by tg://login?token= links). */
+    public class LoginActivitySessionView extends SlideView {
+        private final EditTextBoldCursor codeField;
+        private final Button loginButton;
+        private boolean requestPending;
+
+        public LoginActivitySessionView(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+
+            TextView title = new TextView(context);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
+            title.setTypeface(AndroidUtilities.bold());
+            title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            title.setGravity(Gravity.CENTER_HORIZONTAL);
+            title.setText(getString(R.string.HihigramLoginSession));
+            addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 24, 0, 8));
+
+            TextView info = new TextView(context);
+            info.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            info.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            info.setGravity(Gravity.CENTER_HORIZONTAL);
+            info.setText(getString(R.string.HihigramLoginSessionInfo));
+            addView(info, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 0, 16, 18));
+
+            OutlineTextContainerView outline = new OutlineTextContainerView(context);
+            outline.setText(getString(R.string.HihigramLoginSessionHint));
+            addView(outline, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 54, 16, 0, 16, 0));
+
+            codeField = new EditTextBoldCursor(context);
+            codeField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            codeField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            codeField.setSingleLine(true);
+            codeField.setInputType(InputType.TYPE_CLASS_TEXT);
+            addView(codeField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 16));
+
+            loginButton = new Button(context);
+            loginButton.setText(getString(R.string.Next));
+            loginButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            loginButton.setOnClickListener(v -> loginWithToken());
+            addView(loginButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 0));
+        }
+
+        @Override
+        public String getHeaderName() {
+            return getString(R.string.HihigramLoginSession);
+        }
+
+        @Override
+        public boolean needBackButton() {
+            return true;
+        }
+
+        private void loginWithToken() {
+            if (requestPending) {
+                return;
+            }
+            String input = codeField.getText().toString().trim();
+            if (TextUtils.isEmpty(input)) {
+                needShowAlert(getString(R.string.HihigramLoginSession), getString(R.string.HihigramLoginSessionInvalid));
+                return;
+            }
+            int index = input.indexOf("token=");
+            String token = index >= 0 ? input.substring(index + 6) : input;
+            final byte[] tokenBytes;
+            try {
+                tokenBytes = Base64.decode(token, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            } catch (Exception e) {
+                needShowAlert(getString(R.string.HihigramLoginSession), getString(R.string.HihigramLoginSessionInvalid));
+                return;
+            }
+            if (tokenBytes.length == 0) {
+                needShowAlert(getString(R.string.HihigramLoginSession), getString(R.string.HihigramLoginSessionInvalid));
+                return;
+            }
+            requestPending = true;
+            loginButton.setEnabled(false);
+            sendImportToken(tokenBytes);
+        }
+
+        private void sendImportToken(byte[] tokenBytes) {
+            TLRPC.TL_auth_importLoginToken request = new TLRPC.TL_auth_importLoginToken();
+            request.token = tokenBytes;
+            getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                if (error != null) {
+                    requestPending = false;
+                    loginButton.setEnabled(true);
+                    needShowAlert(getString(R.string.HihigramLoginSession), error.text != null ? error.text : getString(R.string.HihigramLoginSessionInvalid));
+                } else if (response instanceof TLRPC.TL_auth_loginTokenMigrateTo) {
+                    TLRPC.TL_auth_loginTokenMigrateTo migrate = (TLRPC.TL_auth_loginTokenMigrateTo) response;
+                    ConnectionsManager.native_moveToDatacenter(currentAccount, migrate.dc_id);
+                    sendImportToken(migrate.token);
+                } else if (response instanceof TLRPC.TL_auth_loginTokenSuccess) {
+                    TLRPC.TL_auth_loginTokenSuccess success = (TLRPC.TL_auth_loginTokenSuccess) response;
+                    requestPending = false;
+                    loginButton.setEnabled(true);
+                    if (success.authorization instanceof TLRPC.TL_auth_authorization) {
+                        onAuthSuccess((TLRPC.TL_auth_authorization) success.authorization);
+                    }
+                } else {
+                    requestPending = false;
+                    loginButton.setEnabled(true);
+                    needShowAlert(getString(R.string.HihigramLoginSession), getString(R.string.HihigramLoginSessionInvalid));
+                }
+            }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
+        }
+
+        @Override
+        public void onCancelPressed() {
+            requestPending = false;
+            loginButton.setEnabled(true);
         }
     }
 

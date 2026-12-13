@@ -24001,7 +24001,12 @@ public class ChatActivity extends BaseFragment implements
                     showAttachmentError();
                     return;
                 }
-                showPickedFilesCaptionDialog(pickedUris);
+                if (NaConfig.INSTANCE.getSendFilesWithCaption().Bool()) {
+                    showPickedFilesCaptionDialog(pickedUris);
+                } else {
+                    sendUrisAsDocuments(pickedUris, !AyuGhostController.getInstance(UserConfig.selectedAccount).isSendWithoutSound(), 0);
+                    afterMessageSend();
+                }
                 if (chatAttachAlert != null) {
                     chatAttachAlert.dismiss();
                 }
@@ -32003,20 +32008,29 @@ public class ChatActivity extends BaseFragment implements
         if (!NaConfig.INSTANCE.getMergeDuplicates().Bool() || messages.isEmpty()) {
             return;
         }
-        MessageObject previous = null;
-        int count = 1;
-        for (MessageObject message : messages) {
-            if (previous != null && message.messageOwner != null && previous.messageOwner != null
-                    && message.getSenderId() == previous.getSenderId()
-                    && TextUtils.equals(message.messageText, previous.messageText)
-                    && Math.abs(message.messageOwner.date - previous.messageOwner.date) <= 120) {
-                count++;
-                previous.hihigramDuplicateCount = count;
-                message.hihigramDuplicateHidden = true;
-            } else {
-                count = 1;
+        int i = 0;
+        while (i < messages.size()) {
+            MessageObject first = messages.get(i);
+            int j = i + 1;
+            while (j < messages.size()) {
+                MessageObject next = messages.get(j);
+                if (first.messageOwner == null || next.messageOwner == null
+                        || first.getSenderId() != next.getSenderId()
+                        || !TextUtils.equals(first.messageText, next.messageText)
+                        || Math.abs(next.messageOwner.date - first.messageOwner.date) > 120) {
+                    break;
+                }
+                j++;
             }
-            previous = message;
+            int count = j - i;
+            if (count > 1) {
+                // Keep the first message visible as the merged bubble; the rest collapse to 0 height.
+                first.hihigramDuplicateCount = count;
+                for (int k = i + 1; k < j; k++) {
+                    messages.get(k).hihigramDuplicateHidden = true;
+                }
+            }
+            i = j;
         }
     }
 

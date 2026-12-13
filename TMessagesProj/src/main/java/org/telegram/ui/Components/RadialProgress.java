@@ -498,7 +498,13 @@ public class RadialProgress {
                     miniProgressPaint.setAlpha((int) (255 * overrideAlpha));
                 }
                 cicleRect.set(cx - AndroidUtilities.dp(halfSize - 2) * alpha, cy - AndroidUtilities.dp(halfSize - 2) * alpha, cx + AndroidUtilities.dp(halfSize - 2) * alpha, cy + AndroidUtilities.dp(halfSize - 2) * alpha);
-                canvas.drawArc(cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, miniProgressPaint);
+                // The mini ring used by document/file rows draws directly on the canvas, so route it
+                // through the wavy helper too; otherwise the effect is only visible on the big ring.
+                if (NaConfig.INSTANCE.getWavyProgress().Bool()) {
+                    HihigramWavyProgressDrawable.draw(canvas, cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), miniProgressPaint);
+                } else {
+                    canvas.drawArc(cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, miniProgressPaint);
+                }
                 updateAnimation(true);
             } else {
                 updateAnimation(false);

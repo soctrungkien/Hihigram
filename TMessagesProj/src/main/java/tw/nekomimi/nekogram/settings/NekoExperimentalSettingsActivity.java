@@ -9,7 +9,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Build;
 import android.util.TypedValue;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -33,7 +32,6 @@ import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
-import org.telegram.ui.Components.Switch;
 import org.telegram.ui.Components.UndoView;
 
 import java.util.ArrayList;
@@ -49,8 +47,6 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellSelectBox;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
-import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
-import org.telegram.ui.Components.BulletinFactory;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import xyz.nextalone.nagram.NaConfig;
 
@@ -98,10 +94,9 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             }, null));
     private final AbstractConfigCell springAnimationCrossfadeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSpringAnimationCrossfade()));
     private final AbstractConfigCell customEmojiSendModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getCustomEmojiSendMode(), new String[]{
-            getString(R.string.CustomEmojiSendModeOff),
             getString(R.string.CustomEmojiSendModeSticker),
-            getString(R.string.CustomEmojiSendModeHihigramTag)
-    }, null));
+            getString(R.string.CustomEmojiSendModeLink)
+    }, this::showCustomEmojiSendModeDialog));
     private final AbstractConfigCell unlimitedPinnedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedPinnedDialogs, getString(R.string.UnlimitedPinnedDialogsAbout)));
     private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, getString(R.string.UnlimitedFavoredStickersAbout)));
     private final AbstractConfigCell dividerGeneral = cellGroup.appendCell(new ConfigCellDivider());
@@ -114,17 +109,18 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
     // Connections
     private final AbstractConfigCell headerConnection = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Connection)));
     private final AbstractConfigCell speedBoostRow = cellGroup.appendCell(new ConfigCellCustom("SpeedBoost", ConfigCellCustom.CUSTOM_ITEM_SpeedBoost, false));
-    private final AbstractConfigCell speedBoostLinkRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("SpeedBoostLink", getString(R.string.CopyLink), "nasettings/experimental?r=SpeedBoost", R.drawable.msg_link2, false, () -> {
-        String link = String.format(java.util.Locale.ROOT, "https://%s/nasettings/%s?r=%s", getMessagesController().linkPrefix, "experimental", "SpeedBoost");
-        AndroidUtilities.addToClipboard(link);
-        BulletinFactory.of(NekoExperimentalSettingsActivity.this).createCopyLinkBulletin().show();
-    }));
+    private final AbstractConfigCell uploadSpeedBoostRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.uploadSpeedBoost, new String[]{
+            getString(R.string.UploadSpeedBoostNone),
+            getString(R.string.UploadSpeedBoostAverage),
+            getString(R.string.UploadSpeedBoostExtreme)
+    }, null));
     private final AbstractConfigCell dividerConnection = cellGroup.appendCell(new ConfigCellDivider());
 
     // Media
     private final AbstractConfigCell headerMedia = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.MediaSettings)));
     private final AbstractConfigCell audioEnhanceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getNoiseSuppressAndVoiceEnhance()));
     private final AbstractConfigCell sendMp4DocumentAsVideoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSendMp4DocumentAsVideo()));
+    private final AbstractConfigCell sendFilesWithCaptionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSendFilesWithCaption(), getString(R.string.HihigramSendFilesWithCaptionAbout)));
     private final AbstractConfigCell enhancedVideoBitrateRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEnhancedVideoBitrate()));
     private final AbstractConfigCell useSystemAiServiceRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUseSystemAiService(), getString(R.string.UseSystemAiServiceDesc)));
     private final AbstractConfigCell customAudioBitrateRow = cellGroup.appendCell(new ConfigCellCustom("customGroupVoipAudioBitrate", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
@@ -371,8 +367,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
         private final TextView downloadTitle;
         private final TextView downloadValue;
         private final SeekBarView downloadBar;
-        private final TextView uploadTitle;
-        private final Switch uploadSwitch;
 
         SpeedBoostCell(Context context) {
             super(context);
@@ -422,29 +416,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 }
             });
             addView(downloadBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 38, 0, 2, 0, 0));
-
-            View divider = new View(context);
-            divider.setBackgroundColor(getThemedColor(Theme.key_divider));
-            addView(divider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 1, 0, 12, 0, 12));
-
-            LinearLayout uploadRow = new LinearLayout(context);
-            uploadRow.setOrientation(LinearLayout.HORIZONTAL);
-            uploadRow.setGravity(Gravity.CENTER_VERTICAL);
-            uploadTitle = new TextView(context);
-            uploadTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            uploadTitle.setTypeface(AndroidUtilities.bold());
-            uploadTitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            uploadTitle.setText(getString(R.string.uploadSpeedBoost));
-            uploadRow.addView(uploadTitle, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-            uploadSwitch = new Switch(context, getResourceProvider());
-            uploadSwitch.setOnClickListener(v -> {
-                boolean enabled = !uploadSwitch.isChecked();
-                uploadSwitch.setChecked(enabled, true);
-                NekoConfig.uploadSpeedBoost.setConfigInt(enabled ? NekoConfig.BOOST_AVERAGE : NekoConfig.BOOST_NONE);
-                NekoConfig.uploadSpeedBoost.saveConfig();
-            });
-            uploadRow.addView(uploadSwitch, LayoutHelper.createLinear(44, 28, Gravity.END));
-            addView(uploadRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             bind();
         }
 
@@ -452,7 +423,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             int level = Math.max(0, Math.min(2, NekoConfig.downloadSpeedBoost.Int()));
             downloadBar.setProgress(level / 2f);
             updateDownloadLabel(level);
-            uploadSwitch.setChecked(NekoConfig.uploadSpeedBoost.Int() != NekoConfig.BOOST_NONE, false);
         }
 
         private void updateDownloadLabel(int level) {
@@ -463,6 +433,30 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             downloadValue.setText(text);
             downloadBar.setContentDescription(text);
         }
+    }
+
+    private void showCustomEmojiSendModeDialog() {
+        Context context = getParentActivity();
+        if (context == null) {
+            return;
+        }
+        int current = NaConfig.INSTANCE.getCustomEmojiSendMode().Int();
+        int selected = current == NaConfig.CUSTOM_EMOJI_SEND_LINK ? 1 : 0;
+        String[] items = new String[]{
+                getString(R.string.CustomEmojiSendModeSticker),
+                getString(R.string.CustomEmojiSendModeLink)
+        };
+        showSingleChoiceDialog(context, getString(R.string.CustomEmojiSendMode), items, selected, getResourceProvider(), index -> {
+            int value = index == 1 ? NaConfig.CUSTOM_EMOJI_SEND_LINK : NaConfig.CUSTOM_EMOJI_SEND_STICKER;
+            NaConfig.INSTANCE.getCustomEmojiSendMode().setConfigInt(value);
+            if (listAdapter != null) {
+                listAdapter.notifyItemChanged(cellGroup.rows.indexOf(customEmojiSendModeRow));
+            }
+            if (getParentLayout() != null) {
+                getParentLayout().rebuildAllFragmentViews(false, false);
+            }
+            cellGroup.runCallback(NaConfig.INSTANCE.getCustomEmojiSendMode().getKey(), value);
+        });
     }
 
     private void checkStoriesRows() {

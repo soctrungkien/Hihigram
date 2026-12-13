@@ -89,10 +89,11 @@ public class TooManyCommunitiesHintCell extends FrameLayout {
         messageTextView.setText(message);
     }
 
-    /** The "leave inactive groups" entry uses Hihigram branding instead of the Telegram limit artwork. */
     public void setType(int type) {
         if (type == 1) {
-            imageView.setImageResource(R.drawable.ic_launcher_hihigram_foreground);
+            // No Hihigram logo above the leave-inactive-groups list.
+            imageView.setVisibility(GONE);
+            imageLayout.setVisibility(GONE);
             headerTextView.setText(LocaleController.getString(R.string.HihigramLeaveInactiveGroups));
             messageTextView.setText(LocaleController.getString(R.string.HihigramLeaveInactiveGroupsAbout));
             hideBadge = true;

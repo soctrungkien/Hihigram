@@ -11737,6 +11737,11 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                                     attributeVideo.supports_streaming = true;
                                 }
                                 document.attributes.add(attributeVideo);
+                                // Gallery "send as round video" goes through prepareSendingMedia; mark the
+                                // outgoing document explicitly, otherwise it is sent as a plain video.
+                                if (!isEncrypted && videoEditedInfo != null && videoEditedInfo.roundVideo && attributeVideo instanceof TLRPC.TL_documentAttributeVideo) {
+                                    ((TLRPC.TL_documentAttributeVideo) attributeVideo).round_message = true;
+                                }
 
                                 // na: Fix filename
                                 TLRPC.TL_documentAttributeFilename fileName = new TLRPC.TL_documentAttributeFilename();

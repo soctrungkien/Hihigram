@@ -17,4 +17,8 @@
     <string name="HihigramLoginRequestSaveError">Không thể lưu yêu cầu đăng nhập. Hãy tạo mã QR mới rồi thử lại.</string>
     <string name="HihigramLoginRequestExpired">Mã QR này đã hết hạn hoặc thay đổi trong khi lưu. Hãy tạo và lưu lại yêu cầu đăng nhập mới.</string>
     <string name="HihigramLoginRequestLoading">Hãy chờ mã QR mới rồi lưu yêu cầu đăng nhập.</string>
+    <string name="HihigramLoginSession">Đăng nhập bằng session token</string>
+    <string name="HihigramLoginSessionInfo">Dán mã đăng nhập từ thiết bị khác, ví dụ mã trong liên kết tg://login?token=. Mã chỉ dùng được một lần và hết hạn nhanh chóng.</string>
+    <string name="HihigramLoginSessionHint">Session token</string>
+    <string name="HihigramLoginSessionInvalid">Session token không hợp lệ hoặc đã hết hạn. Hãy tạo mã mới từ thiết bị bạn muốn đăng nhập.</string>
 </resources>

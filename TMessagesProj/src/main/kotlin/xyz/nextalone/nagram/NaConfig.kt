@@ -21,9 +21,13 @@ import java.io.ObjectInputStream
 
 object NaConfig {
     // How a non-premium user sends a locked custom emoji. Only one mode is active.
+    // OFF is kept only for old configs that are migrated away on init; the UI exposes two modes.
     const val CUSTOM_EMOJI_SEND_OFF = 0
     const val CUSTOM_EMOJI_SEND_STICKER = 1
-    const val CUSTOM_EMOJI_SEND_HIHIGRAM_TAG = 2
+    const val CUSTOM_EMOJI_SEND_LINK = 2
+
+    @Deprecated("Renamed to CUSTOM_EMOJI_SEND_LINK; the old <hihigram-emoji> tag is no longer sent.")
+    const val CUSTOM_EMOJI_SEND_HIHIGRAM_TAG = CUSTOM_EMOJI_SEND_LINK
 
     @Volatile
     private var initialized = false
@@ -1802,7 +1806,7 @@ object NaConfig {
         addConfig(
             "CustomEmojiSendMode",
             ConfigItem.configTypeInt,
-            CUSTOM_EMOJI_SEND_OFF
+            CUSTOM_EMOJI_SEND_STICKER
         )
 
     // --- Hihigram Extras (inspired by Mango Client) ---
@@ -1841,11 +1845,14 @@ object NaConfig {
     val alwaysShowBotUsers = addConfig("HihigramAlwaysShowBotUsers", ConfigItem.configTypeBool, true)
     val pluginSettingsTranslate = addConfig("HihigramPluginSettingsTranslate", ConfigItem.configTypeBool, false)
     val wavyProgress = addConfig("HihigramWavyProgress", ConfigItem.configTypeBool, true)
+    val eta = addConfig("HihigramEta", ConfigItem.configTypeBool, true)
+    val sendFilesWithCaption = addConfig("HihigramSendFilesWithCaption", ConfigItem.configTypeBool, true)
     val hideEmojiCategories = addConfig("HihigramHideEmojiCategories", ConfigItem.configTypeBool, false)
     val hidePaidReactionStars = addConfig("HihigramHidePaidReactionStars", ConfigItem.configTypeBool, false)
     val mergeDuplicates = addConfig("HihigramMergeDuplicates", ConfigItem.configTypeBool, false)
+    // Avatar shape / rotation and the local profile banner are no longer exposed in settings.
     val avatarShape = addConfig("HihigramAvatarShape", ConfigItem.configTypeInt, 0)
-    val avatarRotate = addConfig("HihigramAvatarRotate", ConfigItem.configTypeBool, true)
+    val avatarRotate = addConfig("HihigramAvatarRotate", ConfigItem.configTypeBool, false)
     val profileBannerPath = addConfig("HihigramProfileBannerPath", ConfigItem.configTypeString, "")
     val unlimitedSelection = addConfig("HihigramUnlimitedSelection", ConfigItem.configTypeBool, false)
     val unlimitedRoundVideo = addConfig("HihigramUnlimitedRoundVideo", ConfigItem.configTypeBool, false)
@@ -2177,8 +2184,11 @@ object NaConfig {
         ) {
             customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_STICKER)
         }
-        if (customEmojiSendMode.Int() !in CUSTOM_EMOJI_SEND_OFF..CUSTOM_EMOJI_SEND_HIHIGRAM_TAG) {
-            customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_OFF)
+        // Only the sticker and link modes remain. Migrate OFF (and any invalid value) to sticker.
+        if (customEmojiSendMode.Int() != CUSTOM_EMOJI_SEND_STICKER &&
+            customEmojiSendMode.Int() != CUSTOM_EMOJI_SEND_LINK
+        ) {
+            customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_STICKER)
         }
         if (!getPreferences().contains(disableTrendingFlags.key) && getPreferences().contains("DisableTrending")) {
             val legacy = getPreferences().getBoolean("DisableTrending", true)

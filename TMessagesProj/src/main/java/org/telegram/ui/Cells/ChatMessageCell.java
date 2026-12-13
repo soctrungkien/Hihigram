@@ -12578,6 +12578,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (NaConfig.INSTANCE.getMergeDuplicates().Bool() && currentMessageObject != null && currentMessageObject.hihigramDuplicateHidden) {
+            // Merged into the preceding identical message: keep the row for index stability,
+            // but give it no height so it is invisible.
+            setMeasuredDimension(0, 0);
+            return;
+        }
         widePostsParentWidth = getParentWidth();
         measuredCellWidth = MeasureSpec.getSize(widthMeasureSpec);
         final boolean reflowWidePostContent = attachedToWindow && !frozen && messageObjectToSet == null && currentMessageObject != null
@@ -16491,7 +16497,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             w = (int) Math.ceil(Theme.chat_infoPaint.measureText(str));
         }
-        if (transferRate > 0 && etaSeconds > 0 && loadedSize < totalSize) {
+        if (NaConfig.INSTANCE.getEta().Bool() && transferRate > 0 && etaSeconds > 0 && loadedSize < totalSize) {
             // Native counterpart of the transfer HUD: percent • rate • ~ETA, one line under the file name.
             int percent = (int) (Math.min(1f, loadedSize / (float) totalSize) * 100);
             String percentStr = percent >= 100 ? "100%" : String.format(Locale.US, "%2d%%", percent);
@@ -16692,7 +16698,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (!(timeString instanceof SpannableStringBuilder)) {
                 timeString = new SpannableStringBuilder(timeString);
             }
-            ((SpannableStringBuilder) timeString).append(" ×").append(String.valueOf(messageObject.hihigramDuplicateCount));
+            ((SpannableStringBuilder) timeString).append(" x").append(String.valueOf(messageObject.hihigramDuplicateCount));
         }
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {
@@ -16952,7 +16958,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             if (!(timeString instanceof SpannableStringBuilder)) {
                 timeString = new SpannableStringBuilder(timeString);
             }
-            ((SpannableStringBuilder) timeString).append(" ×").append(String.valueOf(messageObject.hihigramDuplicateCount));
+            ((SpannableStringBuilder) timeString).append(" x").append(String.valueOf(messageObject.hihigramDuplicateCount));
         }
         currentTimeString = new SpannableStringBuilder(timeString);
         if (signString != null) {

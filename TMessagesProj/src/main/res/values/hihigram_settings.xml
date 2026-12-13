@@ -49,6 +49,10 @@
     <string name="HihigramJoinGroup">Hihigram chat</string>
     <string name="HihigramPluginSettingsTranslate">Translate plugin settings</string>
     <string name="HihigramWavyProgress">Wavy file progress</string>
+    <string name="HihigramEta">Show download ETA</string>
+    <string name="HihigramEtaAbout">Show the estimated time left in the transfer HUD and under downloading files</string>
+    <string name="HihigramSendFilesWithCaption">Ask for caption when sending from system picker</string>
+    <string name="HihigramSendFilesWithCaptionAbout">Turn off to send picked files immediately, without the caption dialog</string>
     <string name="HihigramHideEmojiCategories">Hide emoji search categories</string>
     <string name="HihigramHidePaidReactionStars">Hide paid star reactions</string>
     <string name="HihigramMergeDuplicates">Merge identical consecutive messages</string>

@@ -292,7 +292,7 @@ public final class DownloadSpeedHud extends FrameLayout implements
         String speed = snapshot.bytesPerSecond < 0 ? LocaleController.getString(R.string.HihigramTransferMeasuring)
                 : TransferFormat.rate(snapshot.bytesPerSecond);
         String text = LocaleController.formatString(R.string.HihigramTransferHudLine, speed, snapshot.activeCount);
-        if (snapshot.etaSeconds >= 0) {
+        if (snapshot.etaSeconds >= 0 && NaConfig.INSTANCE.getEta().Bool()) {
             // Existing localized durations avoid unlabelled/minute-vs-second ambiguity.
             text += "\n" + LocaleController.formatString(R.string.HihigramTransferEta,
                     LocaleController.formatTTLString((int) Math.min(Integer.MAX_VALUE, snapshot.etaSeconds)));

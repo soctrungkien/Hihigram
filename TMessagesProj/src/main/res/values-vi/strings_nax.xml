@@ -569,4 +569,5 @@
     <string name="RestoreSdkFromApk">Khôi phục SDK từ APK</string>
     <string name="PluginsRestartEngine">Khởi động lại máy chủ plugin</string>
     <string name="ForceFontWeightFallback">Buộc dùng độ đậm phông chữ dự phòng</string>
+    <string name="OpenFileInOtherApp">Mở trong ứng dụng khác</string>
 </resources>

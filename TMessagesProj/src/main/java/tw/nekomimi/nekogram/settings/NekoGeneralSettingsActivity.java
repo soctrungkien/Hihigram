@@ -187,6 +187,7 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
 
     private final AbstractConfigCell headerTransferHud = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramDownloadSpeedHud)));
     private final AbstractConfigCell downloadSpeedHudRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDownloadSpeedHud()));
+    private final AbstractConfigCell etaRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getEta(), getString(R.string.HihigramEtaAbout)));
     private final AbstractConfigCell transferHudOpacityRow = cellGroup.appendCell(new ConfigCellCustom("HihigramTransferHudOpacity", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true));
     private final AbstractConfigCell transferHudBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTransferHudBlur(), getString(R.string.HihigramTransferHudBlurAbout)));
     private final AbstractConfigCell transferHudBorderRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getTransferHudBorder(), getString(R.string.HihigramTransferHudBorderAbout)));

@@ -62,6 +62,7 @@ For the functionality obtained through reverse engineering in this section, the 
 - [OctoGram](https://github.com/OctoGramApp/OctoGram)
 - [Plus Messenger](https://github.com/rafalense/Plus-Messenger)
 - [Mango](https://github.com/2492866096/Mango)
+- [LiteGram](https://github.com/nonFeature/LiteGram)
 - [TeleVip Next (LSPosed)](https://github.com/doandat943/TeleVip-Next-LSPosed)
 
 ## Analyzer assets

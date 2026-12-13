@@ -491,7 +491,6 @@
     <string name="ChatHistory_ChatsRemoved_one">已移除 %1$d 個聊天</string>
     <string name="ChatHistory_ChatsRemoved_other">已移除 %1$d 個聊天</string>
 
-    <string name="AppIconNagram">Nagram</string>
     <string name="AppIconTelegram">Telegram</string>
     <string name="AyuMoments">Moments</string>
     <string name="BackAnimationSpring">彈性</string>

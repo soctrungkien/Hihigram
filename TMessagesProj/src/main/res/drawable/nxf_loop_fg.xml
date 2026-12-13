@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="240" android:viewportHeight="240">
+    <group android:pivotX="120" android:pivotY="120" android:scaleX="0.606667" android:scaleY="0.606667">
+        <path android:pathData="@string/nxf_loop_path"
+            android:strokeColor="@color/nxf_paper" android:strokeWidth="18.5" android:strokeLineCap="round" />
+    </group>
+</vector>

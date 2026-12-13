@@ -19,14 +19,11 @@
     <string name="ShowMessageID">Показувати ID повідомлення</string>
     <string name="ShowRPCError">Показувати помилки RPC</string>
     <string name="ShowPremiumStickersAnimation">Показувати анімацію Premium-наліпок</string>
-    <string name="AppIconGoogle" translatable="false">Google</string>
-    <string name="AppIconColorful">Барвистий</string>
-    <string name="AppIconDarkGreen">Темно-зелений</string>
-    <string name="AppIconNeon">Неон</string>
-    <string name="AppIconNiello">Ніелло</string>
-    <string name="AppIconBlue">Синій</string>
-    <string name="AppIconDarkBlue">Темно-синій</string>
-    <string name="AppIconBlurBlue">Розмитий синій</string>
+    <string name="AppIconLoop">Петля</string>
+    <string name="AppIconSwallow">Ластівка</string>
+    <string name="AppIconCourier">Кур’єр</string>
+    <string name="AppIconFold">Крило</string>
+    <string name="AppIconCanary">Canary</string>
     <string name="InputMessageId">Введіть ID повідомлення</string>
     <string name="ToTheMessage">Перейти до повідомлення</string>
     <string name="ZalgoFilter">Фільтр тексту Zalgo</string>
@@ -72,6 +69,7 @@
     <string name="PushServiceTypeMicroG" translatable="false">microG</string>
     <string name="PushServiceTypeInAppDialog">Показувати постійне сповіщення</string>
     <string name="PushServiceTypeUnifiedGateway">Шлюз UnifiedPush</string>
+    <string name="PushServiceTypeUnifiedFcmVapidKey">VAPID-ключ шлюзу</string>
     <string name="SendMp4DocumentAsVideo">Надіслати документи MP4 як відео</string>
     <string name="StickersChooseShortNameForStickerPack">Виберіть коротку назву для свого набору.</string>
     <string name="StickersCopyStickerSet">Скопіювати посилання на набір</string>

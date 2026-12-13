@@ -489,7 +489,6 @@
     <string name="ChatHistory_ChatsRemoved_one">Удалён %1$d чат</string>
     <string name="ChatHistory_ChatsRemoved_few">Удалено %1$d чата</string>
     <string name="ChatHistory_ChatsRemoved_many">Удалено %1$d чатов</string>
-    <string name="AppIconNagram">Nagram</string>
     <string name="AppIconTelegram">Telegram</string>
     <string name="AyuMoments">Moments</string>
     <string name="BackAnimationSpring">Пружинная</string>

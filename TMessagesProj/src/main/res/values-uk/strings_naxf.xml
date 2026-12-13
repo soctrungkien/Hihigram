@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="AppIconTelegram">Telegram</string>
-    <string name="AppIconNagram">Nagram</string>
     <!-- Pillstack (ported from exteragram/ayuGram) -->
     <string name="PillStackPills">Панель віджетів-капсул</string>
     <string name="PillStackPillsInfo">Інтерактивні плашки в полі пошуку</string>
@@ -60,7 +59,7 @@
     <string name="RegexFiltersShadowBannedGroup">Група</string>
     <string name="UseSystemAiService">Системний ШІ-сервіс</string>
     <string name="UseSystemAiServiceDesc">Підтримується лише на HyperOS та ColorOS</string>
-    <string name="AyuGramMenu" translatable="false">Moments</string>
+    <string name="AyuGramMenu" translatable="false">AyuGram</string>
     <string name="DeletedMarkText">Мітка видаленого</string>
     <string name="DeletedMarkNothing">Нічого</string>
     <string name="DeletedMarkTrashBin">Кошик</string>
@@ -68,7 +67,6 @@
     <string name="DeletedMarkEyeCrossed">Перекреслене око</string>
     <string name="NowPlaying">Зараз грає</string>
     <string name="NowPlayingService">Сервіс</string>
-    <string name="NowPlayingLastFmUsername">Ім’я користувача Last.fm</string>
     <string name="NowPlayingStatsFmUsername">Ім’я користувача Stats.fm</string>
     <string name="NowPlayingNothingPlaying">Зараз нічого не грає</string>
     <string name="NowPlayingNotWhitelistedInfo">Ваша картка відтворювача видна лише на цьому пристрої. Картки підтверджених користувачів видимі всім.</string>
@@ -151,8 +149,8 @@
     <string name="JoinDateChat">Ви приєдналися до **%1$s** **%2$s**.</string>
     <string name="CreationDateUserApproximately">Акаунт **%1$s** створено приблизно **%2$s**.</string>
     <string name="CreationDateSelfApproximately">Ви створили свій акаунт приблизно **%1$s**.</string>
-    <string name="ForceSnow">Примусовий снігопад</string>
-    <string name="ForceSnowInfo">Завжди показувати ефект снігопаду в заголовку, бічному меню та на тлі чату незалежно від дати.</string>
+    <string name="ForceSnowfall">Примусовий снігопад</string>
+    <string name="ForceSnowfallInfo">Завжди показувати ефект снігопаду в заголовку, бічному меню та на тлі чату незалежно від дати.</string>
     <string name="CameraType">Тип камери</string>
     <string name="AlwaysSendInHD">Завжди надсилати в HD</string>
     <string name="ExtendedSettings">Розширені налаштування</string>
@@ -363,7 +361,7 @@
     <string name="SwipeActionsOrderInfo">Торкніться дії, щоб перемкнути її. Перетягуйте увімкнені дії, щоб змінити порядок.</string>
     <string name="SwipeActionsDisabled">Вимкнені</string>
     <string name="SwipeActionsReadMessage">Позначити прочитаним</string>
-    <string name="SwipeActionsPreviewAuthor">Hihigram</string>
+    <string name="SwipeActionsPreviewAuthor">NagramXF</string>
     <string name="SwipeActionsPreviewQuote">Забагато натискань, щоб просто скопіювати чи перекласти повідомлення…</string>
     <string name="SwipeActionsPreviewMessage">Просто свайпни вліво й потягни вгору або вниз — усе за один рух!</string>
     <string name="SwipeActionsReaction">Швидка реакція</string>
@@ -377,4 +375,8 @@
     <string name="SendPremiumEmojisSticker">Надсилати як стікер</string>
     <string name="SendPremiumEmojisLocal">Надсилати як локальні емодзі</string>
     <string name="LocalPremiumEmojiHint">У вас немає підписки **Telegram Premium**, тому цей емодзі побачать лише користувачі **сумісних клієнтів**.</string>
+    <string name="AppIconNagram">Nagram</string>
+    <string name="NowPlayingLastFmUsername">Ім’я користувача Last.fm</string>
+    <string name="ForceSnow">Примусовий снігопад</string>
+    <string name="ForceSnowInfo">Завжди показувати ефект снігопаду в заголовку, бічному меню та на тлі чату незалежно від дати.</string>
 </resources>

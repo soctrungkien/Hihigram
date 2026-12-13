@@ -37,6 +37,7 @@
     <string name="SquareFloatingButton">方形浮動按鈕</string>
     <string name="SeparateHeaders">分離標題</string>
     <string name="PushServiceTypeUnifiedGateway">Unified Push 閘道器</string>
+    <string name="PushServiceTypeUnifiedFcmVapidKey">閘道器 VAPID 金鑰</string>
     <string name="RegexFiltersEnabled">啟用訊息過濾</string>
     <string name="RegexFiltersMaskMessagesShort">遮罩而不隱藏</string>
     <string name="RegexFiltersMaskMessagesAbout">過濾或被封鎖的訊息會以遮罩佔位形式保留在聊天中，而不是直接隱藏。</string>
@@ -93,7 +94,7 @@
     <string name="PeekOnlineUnavailable">無法取得精確在線狀態。</string>
     <string name="PeekOnlineRestoreFailed">無法還原「最後上線」隱私設定。</string>
     <string name="ShowRecentChatsSidebar">顯示最近聊天側邊欄</string>
-    <string name="NagramXForkChannel">Hihigram 頻道</string>
+    <string name="NagramXForkChannel">Nagram XF 頻道</string>
     <string name="DeletedMarkText">已刪除標記</string>
     <string name="DeletedMarkNothing">無</string>
     <string name="DeletedMarkTrashBin">垃圾桶</string>
@@ -102,10 +103,7 @@
     <string name="NowPlaying">正在播放</string>
     <string name="NowPlayingService">服務</string>
     <string name="NowPlayingLocalOnlyInfo">僅在本機顯示，只會在目前裝置上顯示。</string>
-    <string name="NowPlayingLastFmUsername">Last.fm 使用者名稱</string>
     <string name="NowPlayingStatsFmUsername">Stats.fm 使用者名稱</string>
-    <string name="NowPlayingLastFmApiKey">Last.fm API Key</string>
-    <string name="NowPlayingLastFmApiKeyInfo">本機模式需要填寫您自己的 **Last.fm API Key**。</string>
     <string name="NowPlayingNothingPlaying">目前沒有播放內容</string>
     <string name="NowPlayingNotWhitelistedInfo">你的卡片僅在本地可見，白名單內贊助者的卡片對所有人可見。</string>
     <string name="NowPlayingBindSuccess">綁定成功</string>
@@ -218,8 +216,8 @@
     <string name="JoinDateChat">您於 **%2$s** 加入 **%1$s**。</string>
     <string name="CreationDateUserApproximately">**%1$s** 約於 **%2$s** 建立帳號。</string>
     <string name="CreationDateSelfApproximately">您約於 **%1$s** 建立了帳號。</string>
-    <string name="ForceSnow">強制飄雪動效</string>
-    <string name="ForceSnowInfo">在標題列、側邊欄與聊天背景上始終顯示飄雪動效，不受日期限制。</string>
+    <string name="ForceSnowfall">強制飄雪動效</string>
+    <string name="ForceSnowfallInfo">在標題列、側邊欄與聊天背景上始終顯示飄雪動效，不受日期限制。</string>
     <string name="CameraType">相機類型</string>
     <string name="AlwaysSendInHD">始終以高畫質傳送</string>
     <string name="ExtendedSettings">延伸設定</string>
@@ -436,7 +434,7 @@
     <string name="SwipeActionsOrderInfo">點擊操作可啟用或停用，拖動已啟用的操作可調整順序。</string>
     <string name="SwipeActionsDisabled">已停用</string>
     <string name="SwipeActionsReadMessage">標記為已讀</string>
-    <string name="SwipeActionsPreviewAuthor">Hihigram</string>
+    <string name="SwipeActionsPreviewAuthor">NagramXF</string>
     <string name="SwipeActionsPreviewQuote">複製或翻譯一則訊息總要點好幾下，太麻煩了…</string>
     <string name="SwipeActionsPreviewMessage">試試左滑後上下拖動，一步就能切換全部常用操作！</string>
     <string name="SwipeActionsReaction">快速回應</string>
@@ -450,4 +448,9 @@
     <string name="SendPremiumEmojisSticker">轉為貼圖傳送</string>
     <string name="SendPremiumEmojisLocal">模擬進階表情傳送</string>
     <string name="LocalPremiumEmojiHint">您沒有 **Telegram Premium** 訂閱，僅使用**相容用戶端**的使用者可以看到此自訂表情。</string>
+    <string name="NowPlayingLastFmUsername">Last.fm 使用者名稱</string>
+    <string name="NowPlayingLastFmApiKey">Last.fm API Key</string>
+    <string name="NowPlayingLastFmApiKeyInfo">本機模式需要填寫您自己的 **Last.fm API Key**。</string>
+    <string name="ForceSnow">強制飄雪動效</string>
+    <string name="ForceSnowInfo">在標題列、側邊欄與聊天背景上始終顯示飄雪動效，不受日期限制。</string>
 </resources>

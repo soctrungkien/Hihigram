@@ -94,6 +94,7 @@ jobs:
           COMMIT_ID: ${{ github.event.head_commit.id }}
         run: |
           export BUILD_TIMESTAMP=$(date +%s)
+          echo "::add-matcher::.github/android-errors.json"
           ./gradlew TMessagesProj:assemblePluginStaging --build-cache
       - name: Upload Plugin APKs
         uses: actions/upload-artifact@v4

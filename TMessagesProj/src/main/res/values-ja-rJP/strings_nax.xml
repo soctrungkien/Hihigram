@@ -484,7 +484,6 @@
     <string name="ForceForwardStatusStoppingCurrentBatch">現在のバッチを停止中</string>
     <string name="ForceFontWeightFallback">フォントウェイトのフォールバックを強制</string>
     <string name="ChatHistory_ChatsRemoved_one">%1$d 件のチャットを削除しました</string>
-    <string name="AppIconNagram">Nagram</string>
     <string name="AppIconTelegram">Telegram</string>
     <string name="AyuMoments">Moments</string>
     <string name="BackAnimationSpring">スプリング</string>

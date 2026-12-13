@@ -19,13 +19,11 @@
     <string name="ShowMessageID">Показывать ID сообщения</string>
     <string name="ShowRPCError">Показывать ошибки RPC</string>
     <string name="ShowPremiumStickersAnimation">Показывать анимацию Premium-стикеров</string>
-    <string name="AppIconColorful">Красочная</string>
-    <string name="AppIconDarkGreen">Тёмно-зелёная</string>
-    <string name="AppIconNeon">Неон</string>
-    <string name="AppIconNiello">Ниелло</string>
-    <string name="AppIconBlue">Синяя</string>
-    <string name="AppIconDarkBlue">Тёмно-синяя</string>
-    <string name="AppIconBlurBlue">Размытая синяя</string>
+    <string name="AppIconLoop">Петля</string>
+    <string name="AppIconSwallow">Ласточка</string>
+    <string name="AppIconCourier">Курьер</string>
+    <string name="AppIconFold">Крыло</string>
+    <string name="AppIconCanary">Canary</string>
     <string name="InputMessageId">Введите ID сообщения</string>
     <string name="ToTheMessage">К сообщению</string>
     <string name="ZalgoFilter">Фильтровать символы «Zalgo»</string>
@@ -67,6 +65,7 @@
     <string name="PushServiceTypeInApp">В приложении</string>
     <string name="PushServiceTypeInAppDialog">Показывать постоянное уведомление</string>
     <string name="PushServiceTypeUnifiedGateway">Шлюз UnifiedPush</string>
+    <string name="PushServiceTypeUnifiedFcmVapidKey">VAPID-ключ шлюза</string>
     <string name="SendMp4DocumentAsVideo">Отправлять MP4 «без сжатия» как видео</string>
     <string name="StickersChooseShortNameForStickerPack">Выберите короткое имя для вашего набора.</string>
     <string name="StickersCopyStickerSet">Копировать набор стикеров</string>

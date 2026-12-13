@@ -18,13 +18,11 @@
     <string name="ShowMessageID">메시지 ID 표시</string>
     <string name="ShowRPCError">RPC 오류 토스트 표시</string>
     <string name="ShowPremiumStickersAnimation">Premium 스티커 애니메이션 표시</string>
-    <string name="AppIconColorful">컬러풀</string>
-    <string name="AppIconDarkGreen">다크 그린</string>
-    <string name="AppIconNeon">네온</string>
-    <string name="AppIconNiello">니엘로</string>
-    <string name="AppIconBlue">블루</string>
-    <string name="AppIconDarkBlue">다크 블루</string>
-    <string name="AppIconBlurBlue">블러 블루</string>
+    <string name="AppIconLoop">한붓그리기</string>
+    <string name="AppIconSwallow">제비</string>
+    <string name="AppIconCourier">배달 고양이</string>
+    <string name="AppIconFold">접힌 날개</string>
+    <string name="AppIconCanary">Canary</string>
     <string name="InputMessageId">메시지 ID 입력</string>
     <string name="ToTheMessage">이동</string>
     <string name="ZalgoFilter">\"Zalgo\" 기호 필터링</string>
@@ -66,6 +64,7 @@
     <string name="PushServiceTypeInApp">앱 내</string>
     <string name="PushServiceTypeInAppDialog">상주 알림 표시</string>
     <string name="PushServiceTypeUnifiedGateway">UnifiedPush 게이트웨이</string>
+    <string name="PushServiceTypeUnifiedFcmVapidKey">게이트웨이 VAPID 키</string>
     <string name="SendMp4DocumentAsVideo">MP4 문서를 동영상으로 보내기</string>
     <string name="StickersChooseShortNameForStickerPack">팩의 짧은 이름을 선택하세요.</string>
     <string name="StickersCopyStickerSet">스티커 세트 복사</string>

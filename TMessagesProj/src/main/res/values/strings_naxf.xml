@@ -410,4 +410,6 @@
     <string name="SendPremiumEmojisSticker">Send as Sticker</string>
     <string name="SendPremiumEmojisLocal">Send as Local Emoji</string>
     <string name="LocalPremiumEmojiHint">You do not have a **Telegram Premium** subscription, so only users on **compatible clients** will be able to see this emoji.</string>
+    <string name="ForceSnowfall">Force Snowfall</string>
+    <string name="ForceSnowfallInfo">Always show the snowfall effect on the title bar, side drawer and chat background, regardless of the date.</string>
 </resources>

@@ -548,7 +548,6 @@
     <string name="LoadingUpdate">正在下载更新…</string>
     <string name="UpdateAvailable">发现新版本</string>
     <string name="PluginsRestartEngine">重启插件引擎</string>
-    <string name="AppIconNagram">Nagram</string>
     <string name="AppIconTelegram">Telegram</string>
     <string name="AyuMoments">Moments</string>
     <string name="BackAnimationSpring">弹性</string>

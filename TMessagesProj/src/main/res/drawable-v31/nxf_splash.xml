@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector android:width="320dp" android:height="320dp"
+            android:viewportWidth="384" android:viewportHeight="384">
+            <group android:translateX="72" android:translateY="72">
+                <path android:fillColor="@color/nxf_loop_bg"
+                    android:pathData="M0 120 A120 120 0 1 0 240 120 A120 120 0 1 0 0 120 Z" />
+                <group android:pivotX="120" android:pivotY="120" android:scaleX="0.91" android:scaleY="0.91">
+                    <path android:name="loop" android:pathData="@string/nxf_loop_path"
+                        android:strokeColor="@color/nxf_paper" android:strokeWidth="18.5"
+                        android:strokeLineCap="round" />
+                </group>
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="loop">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="trimPathEnd" android:valueType="floatType"
+                android:valueFrom="0.001" android:valueTo="1"
+                android:duration="@integer/splash_screen_duration"
+                android:interpolator="@interpolator/nxf_loop_draw" />
+        </aapt:attr>
+    </target>
+</animated-vector>

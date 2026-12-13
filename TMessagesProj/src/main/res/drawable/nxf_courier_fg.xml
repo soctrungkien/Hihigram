@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="240" android:viewportHeight="240">
+    <group android:pivotX="120" android:pivotY="120" android:scaleX="0.6" android:scaleY="0.6"
+        android:translateX="0.6" android:translateY="-3.6">
+        <path android:fillColor="@color/nxf_ink" android:pathData="M46 166 Q41 154 48 132 L54 68 Q55 58 63 64 L94 85 Q114 78 140 84 L170 59 Q176 54 178 62 L189 123 Q198 146 188 168 Q171 194 115 193 Q65 193 46 166 Z" />
+        <path android:fillColor="@color/nxf_paper" android:pathData="M76 121 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 Z M128 118 a16 16 0 1 0 32 0 a16 16 0 1 0 -32 0 Z" />
+        <path android:fillColor="@color/nxf_ink" android:pathData="M89 120 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z M141 117 a8 8 0 1 0 16 0 a8 8 0 1 0 -16 0 Z" />
+        <group android:pivotX="119" android:pivotY="171" android:rotation="-4">
+            <path android:fillColor="@color/nxf_paper" android:pathData="M74 141 H164 Q169 141 169 146 V196 Q169 201 164 201 H74 Q69 201 69 196 V146 Q69 141 74 141 Z" />
+            <path android:strokeColor="@color/nxf_ink" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M70 146 L119 174 L168 146" />
+        </group>
+        <path android:strokeColor="@color/nxf_ink" android:strokeWidth="21" android:strokeLineCap="round" android:pathData="M64 178 h13 M161 171 h13" />
+    </group>
+</vector>

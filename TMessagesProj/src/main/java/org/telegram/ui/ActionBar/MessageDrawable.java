@@ -25,6 +25,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import org.telegram.ui.Components.blur3.utils.NinePatchBuilder;
+import tw.nekomimi.nekogram.helpers.BubbleOutlineHelper;
 import xyz.nextalone.nagram.NaConfig;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
@@ -612,7 +613,8 @@ public class MessageDrawable extends Drawable {
             return;
         }
         Rect bounds = getBounds();
-        if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0) {
+        if (paintToUse == null && paint.getStyle() == Paint.Style.FILL && gradientShader == null && overrideRoundRadius == 0 && overrideRounding <= 0
+                && (pathDrawCacheParams == null || currentType == TYPE_PREVIEW || !BubbleOutlineHelper.isEnabled())) {
             Drawable background = getBackgroundDrawable();
             if (background != null) {
                 background.setBounds(bounds);
@@ -671,6 +673,9 @@ public class MessageDrawable extends Drawable {
         }
 
         canvas.drawPath(path, p);
+        if (pathDrawCacheParams != null && !renderingBackgroundCache && currentType != TYPE_PREVIEW) {
+            BubbleOutlineHelper.drawOutline(canvas, path, isOut);
+        }
         if (gradientShader != null && isSelected && paintToUse == null) {
             int color = getColor(Theme.key_chat_outBubbleGradientSelectedOverlay);
             selectedPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * alpha / 255f)));

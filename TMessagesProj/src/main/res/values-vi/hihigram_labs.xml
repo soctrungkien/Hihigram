@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramLabsTitle">Labs</string>
+    <string name="HihigramLabsInfo">Trình sửa cờ cấu hình thô của ứng dụng. Thay đổi được ghi ngay và thường có hiệu lực sau khi khởi động lại. Giá trị sai có thể làm hỏng tính năng hoặc ứng dụng.</string>
+    <string name="HihigramLabsRestart">Đã lưu. Khởi động lại Hihigram để áp dụng.</string>
+    <string name="HihigramLabsReadOnly">Không thể sửa giá trị này ở đây.</string>
+</resources>

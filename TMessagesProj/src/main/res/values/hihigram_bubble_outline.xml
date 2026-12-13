@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramBubbleOutlineTitle">Bubble outline</string>
+    <string name="HihigramBubbleOutlineEnabled">Enable bubble outline</string>
+    <string name="HihigramBubbleOutlineForce">Always show outline</string>
+    <string name="HihigramBubbleOutlineForceInfo">Also draw the outline when the bubble background is not transparent.</string>
+    <string name="HihigramBubbleOutlineInColor">Incoming outline color</string>
+    <string name="HihigramBubbleOutlineOutColor">Outgoing outline color</string>
+    <string name="HihigramBubbleOutlineSize">Outline width</string>
+    <string name="HihigramBubbleOutlineAlpha">Outline opacity</string>
+</resources>

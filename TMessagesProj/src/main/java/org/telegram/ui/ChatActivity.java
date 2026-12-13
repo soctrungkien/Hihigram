@@ -14646,6 +14646,7 @@ public class ChatActivity extends BaseFragment implements
         args.putInt("hasPoll", hasPoll);
         args.putBoolean("hasInvoice", hasInvoice);
         args.putBoolean("canSelectTopics", true);
+        args.putInt("forwardSourceAccount", currentAccount);
         DialogsActivity fragment = new DialogsActivity(args);
         fragment.setDelegate(ChatActivity.this);
         presentFragment(fragment);
@@ -16163,6 +16164,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void openAttachMenu() {
+        if (app.exteraless.privacy.BotAccountRouter.guardComposer(this, currentAccount, dialog_id)) return;
         if (getParentActivity() == null || chatActivityEnterView != null && !TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer())) {
             return;
         }
@@ -38384,6 +38386,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 args.putBoolean("hasInvoice", forwardingMessage.isInvoice());
                 args.putBoolean("canSelectTopics", true);
+                args.putInt("forwardSourceAccount", currentAccount);
                 DialogsActivity fragment = new DialogsActivity(args);
                 fragment.setDelegate(this);
                 presentFragment(fragment);
@@ -39757,8 +39760,9 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
         }
+        final boolean crossAccount = fragment.getCurrentAccount() != currentAccount;
         for (int j = 0; j < dids.size(); j++) {
-            TLRPC.Chat chat = getMessagesController().getChat(-dids.get(j).dialogId);
+            TLRPC.Chat chat = MessagesController.getInstance(fragment.getCurrentAccount()).getChat(-dids.get(j).dialogId);
             if (chat != null) {
                 for (int i = 0; i < fmessages.size(); i++) {
                     int sendError = SendMessagesHelper.canSendMessageToChat(chat, fmessages.get(i));
@@ -39770,8 +39774,8 @@ public class ChatActivity extends BaseFragment implements
             }
         }
 
-        if (!fragment.isQuote && (dids.size() > 1 || dids.get(0).dialogId == getUserConfig().getClientUserId() || message != null || scheduleDate != 0 || !notify)) {
-            return !AlertsCreator.ensurePaidMessagesMultiConfirmationTopicKeys(currentAccount, dids, fmessages.size() + (TextUtils.isEmpty(message) ? 0 : 1), prices -> {
+        if (!fragment.isQuote && (crossAccount || dids.size() > 1 || dids.get(0).dialogId == getUserConfig().getClientUserId() || message != null || scheduleDate != 0 || !notify)) {
+            return !AlertsCreator.ensurePaidMessagesMultiConfirmationTopicKeys(fragment.getCurrentAccount(), dids, fmessages.size() + (TextUtils.isEmpty(message) ? 0 : 1), prices -> {
                 if (fragment.resetDelegate) {
                     fragment.setDelegate(null);
                 }
@@ -39792,7 +39796,9 @@ public class ChatActivity extends BaseFragment implements
 
                 messagePreviewParams = null;
                 hideFieldPanel(false);
-                for (int a = 0; a < dids.size(); a++) {
+                if (crossAccount) {
+                    app.exteraless.chats.CrossAccountForwardHelper.forward(currentAccount, fragment.getCurrentAccount(), fmessages, dids, prices, message, noForwardQuote, noForwardCaption, notify, scheduleDate, scheduleRepeatPeriod);
+                } else for (int a = 0; a < dids.size(); a++) {
                     final long did = dids.get(a).dialogId;
                     final Long price = prices == null ? (Long) 0L : prices.get(did);
                     if (message != null && !NekoConfig.sendCommentAfterForward.Bool()) {
@@ -39815,7 +39821,7 @@ public class ChatActivity extends BaseFragment implements
                 }
                 fragment.finishFragment();
                 createUndoView();
-                if (undoView != null) {
+                if (undoView != null && !crossAccount) {
                     if (dids.size() == 1) {
                         if (!BulletinFactory.of(ChatActivity.this).showForwardedBulletinWithTag(dids.get(0).dialogId, fmessages.size())) {
                             undoView.showWithAction(dids.get(0).dialogId, UndoView.ACTION_FWD_MESSAGES, fmessages.size());

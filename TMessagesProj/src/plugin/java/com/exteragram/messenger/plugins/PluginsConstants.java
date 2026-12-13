@@ -13,16 +13,34 @@ public final class PluginsConstants {
     public static final String PARAMS = "params";
     public static final String PLUGINS = "plugins";
     public static final String PLUGINS_EXT = ".plugin";
+    public static final String PLUGINS_EXT_ELYX = ".elyx";
+    public static final String PLUGINS_EXT_EAF = ".eaf";
+    public static final String PLUGINS_EXT_DEX = ".dex";
     public static final String TRUSTED_PLUGINS_URL = "https://t.me/NagramXF_T_Plugins";
     public static final String PLUGINS_SDK = "plugins-sdk";
     public static final String PYSDK_IMY = "pyPluginsSdk.imy";
     public static final String PYTHON = "python";
+    public static final String DEX = "dex";
     public static final String REQUEST = "request";
     public static final String RESPONSE = "response";
     public static final String SEND_MESSAGE_HOOK = "send_message_hook";
     public static final String STRATEGY = "strategy";
     public static final String UPDATE = "update";
     public static final String UPDATES = "updates";
+
+    /** Plugin permission grant: {@code plugin_perms_<id>}, value is a comma-separated key list. */
+    public static final String KEY_PLUGIN_PERMS_PREFIX = "plugin_perms_";
+    /** Plugin access level: {@code plugin_level_<id>}, value is an int. */
+    public static final String KEY_PLUGIN_LEVEL_PREFIX = "plugin_level_";
+    /** Legacy plugin preferences store, migrated into the signed grant store. */
+    public static final String PREFS_NAME = "exteraless_plugins";
+    /** Per-plugin settings SharedPreferences file used by old exteraGram plugins. */
+    public static final String SETTINGS_PREFS_PREFIX = "plugin_settings_";
+    /** Unsafe mode: permissions are not asked for and not enforced. */
+    public static final String KEY_UNSAFE_MODE = "pluginsUnsafeMode";
+    /** Plugin list sort mode and direction. */
+    public static final String KEY_PLUGINS_SORT_MODE = "plugins_sort_mode";
+    public static final String KEY_PLUGINS_SORT_REVERSED = "plugins_sort_reversed";
 
     private PluginsConstants() {
     }

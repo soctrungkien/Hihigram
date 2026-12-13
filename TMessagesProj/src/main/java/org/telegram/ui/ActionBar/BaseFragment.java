@@ -658,6 +658,7 @@ public abstract class BaseFragment {
 
     @CallSuper
     public void onFragmentDestroy() {
+        com.exteragram.messenger.plugins.PluginsController.releasePluginViewProxies(getFragmentView());
         getConnectionsManager().cancelRequestsForGuid(classGuid);
         getMessagesStorage().cancelTasksForGuid(classGuid);
         isFinished = true;

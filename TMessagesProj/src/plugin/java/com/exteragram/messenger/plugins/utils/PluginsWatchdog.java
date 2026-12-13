@@ -168,7 +168,11 @@ public class PluginsWatchdog {
         } catch (Throwable t) {
             FileLog.e("Failed to uninstall dependencies for plugin: " + pluginId, t);
         }
+        PluginArchiveHelper.deleteRecursive(new File(controller.pluginsDir, pluginId));
         new File(controller.pluginsDir, pluginId + ".py").delete();
+        new File(controller.pluginsDir, pluginId + ".dex").delete();
+        app.exteraless.plugins.PluginPermissions.clear(pluginId);
+        app.exteraless.plugins.PluginTrustLevel.clear(pluginId);
         controller.plugins.remove(pluginId);
         NotificationCenter.getGlobalInstance().postNotificationNameOnUIThread(NotificationCenter.pluginsUpdated);
         NotificationCenter.getGlobalInstance().postNotificationNameOnUIThread(NotificationCenter.pluginMenuItemsUpdated);

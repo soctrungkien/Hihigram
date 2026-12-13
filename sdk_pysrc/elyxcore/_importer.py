@@ -25,6 +25,7 @@ import importlib.abc
 import importlib.util
 import json
 import marshal
+import os
 import pathlib
 import sys
 import types
@@ -138,7 +139,8 @@ class ElyxImporter(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         if filename in _filename_roots:
             return _filename_roots[filename]
         for root in _plugin_roots:
-            if str(root) in filename:
+            candidate = str(root)
+            if filename == candidate or filename.startswith(candidate + os.sep):
                 return root
         return None
 
@@ -243,6 +245,10 @@ class ElyxImporter(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     def find_spec(self, fullname, path=None, target=None):
         if not isenabled():
             return None
+        # Namespaced plugin modules are regular packages on disk: resolve them with
+        # the standard machinery, which honours each plugin package's __path__.
+        if fullname.startswith(PLUGIN_NAMESPACE + "."):
+            return None
         if fullname.split(".")[0] in _RESERVED_TOP_LEVEL:
             return None
         root = self.get_caller_root()
@@ -344,6 +350,15 @@ class ElyxImporter(importlib.abc.MetaPathFinder, importlib.abc.Loader):
             module_name = package + "." + name.lstrip(".")
         if root is not None:
             qualified = self._qualified(module_name)
+            plugin = _plugin_roots.get(root)
+            plugin_id = None
+            if plugin is not None:
+                try:
+                    plugin_id = plugin.getId()
+                except Exception:
+                    plugin_id = getattr(plugin, "_plugin_id", None)
+            if plugin_id and qualified.startswith(str(plugin_id) + "."):
+                qualified = qualified[len(str(plugin_id)) + 1:]
             resolved = self._resolve_path(qualified, root)
             if resolved is not None:
                 if module_name in sys.modules:

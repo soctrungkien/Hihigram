@@ -156,4 +156,20 @@
     <string name="HihigramPluginInstallSafeModeInfo">Safe mode is active. This new plugin will be installed disabled and will not be enabled when safe mode ends.</string>
     <string name="HihigramPluginUpdateStateInfo">Updating preserves the current enabled or disabled choice unless you explicitly choose to enable it. Safe mode still prevents execution.</string>
     <string name="HihigramPluginTranslateLive">Live translate</string>
+    <string name="HihigramPluginObfuscatedTitle">Obfuscated plugin code</string>
+    <string name="HihigramPluginObfuscatedInfo">The code is hard to read, so the analyzer cannot reliably tell what this plugin does. Review it before granting permissions.</string>
+    <string name="HihigramPluginObfuscatedEvidence">Signs: %1$s</string>
+    <string name="HihigramPluginsSortTitle">Sort plugins</string>
+    <string name="HihigramPluginsSortByName">Name</string>
+    <string name="HihigramPluginsSortByDate">Install date</string>
+    <string name="HihigramPluginsSortBySize">Size</string>
+    <string name="HihigramPluginsSortByAuthor">Author</string>
+    <string name="HihigramPluginsSortByStatus">Status</string>
+    <string name="HihigramPluginsSortReverse">Reverse order</string>
+    <string name="HihigramPluginsSortCompact">Compact view</string>
+    <string name="HihigramPluginMenuCopyId">Copy ID</string>
+    <string name="HihigramPluginMenuReload">Reload</string>
+    <string name="HihigramPluginsExportAll">Export plugins</string>
+    <string name="HihigramPluginsImportAll">Import plugins</string>
+    <string name="HihigramPluginsImportResult">Imported %1$d of %2$d plugins</string>
 </resources>

@@ -293,7 +293,12 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
         pluginNameView.setText(plugin.getName());
         CharSequence authorText = LocaleUtils.formatWithUsernames(plugin.getAuthor());
         CharSequence versionPrefix = compact ? "v" : LocaleController.getString(R.string.PluginVersion) + " ";
-        subtitleView.setText(new SpannableStringBuilder(versionPrefix).append(plugin.getVersion()).append(" • ").append(authorText));
+        SpannableStringBuilder subtitleBuilder = new SpannableStringBuilder();
+        if (PluginsController.isPluginNew(plugin.getId())) {
+            subtitleBuilder.append("NEW • ");
+        }
+        subtitleBuilder.append(versionPrefix).append(plugin.getVersion()).append(" • ").append(authorText);
+        subtitleView.setText(subtitleBuilder);
 
         if (plugin.isNotResponding()) {
             bindNotRespondingState();

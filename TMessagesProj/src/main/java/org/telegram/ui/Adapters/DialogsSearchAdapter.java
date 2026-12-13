@@ -368,6 +368,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             }
         });
         searchAdapterHelper.setAllowGlobalResults(allowGlobalSearch);
+        searchAdapterHelper.currentAccount = currentAccount;
         mContext = context;
         needMessagesSearch = messagesSearch;
         dialogsType = type;

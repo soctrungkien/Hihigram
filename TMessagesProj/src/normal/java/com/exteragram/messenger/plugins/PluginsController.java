@@ -55,6 +55,15 @@ public class PluginsController {
         return false;
     }
 
+    /** Releases Python listener proxies held by a view tree (plugin flavor only). */
+    public static void releasePluginViewProxies(android.view.View view) {
+    }
+
+    /** Handles a plugin settings deep link (plugin flavor only). */
+    public static boolean handleSettingsLink(android.net.Uri data) {
+        return false;
+    }
+
     public static Drawable getPluginFileIconDrawable(int icon) {
         return null;
     }

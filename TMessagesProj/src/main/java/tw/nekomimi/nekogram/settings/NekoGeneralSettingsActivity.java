@@ -154,6 +154,8 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell disableSystemAccountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableSystemAccount));
     private final AbstractConfigCell disableCrashlyticsCollectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCrashlyticsCollection()));
     private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramSecurityCheck", getString(R.string.HihigramSecurityCheck), getString(R.string.HihigramExtrasSecurityAbout), 0, true, () -> presentFragment(new HihigramSecurityActivity(currentAccount))));
+    private final AbstractConfigCell botPrivacyRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("BotPrivacy", getString(R.string.OEBotPrivacyAccount), getString(R.string.OEBotPrivacyInfo), 0, true, this::showBotPrivacyDialog));
+    private final AbstractConfigCell labsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("Labs", getString(R.string.HihigramLabsTitle), getString(R.string.HihigramLabsInfo), R.drawable.msg_settings, true, () -> presentFragment(new HihigramLabsActivity())));
     private final AbstractConfigCell scamWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScamWarning()));
     private final AbstractConfigCell dividerPrivacy = cellGroup.appendCell(new ConfigCellDivider());
 
@@ -475,5 +477,55 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
             return normalized;
         }
         return (String) NekoConfig.customSavePath.defaultValue;
+    }
+
+    private void showBotPrivacyDialog() {
+        if (getParentActivity() == null) return;
+        app.exteraless.privacy.BotPrivacyConfig.init();
+        java.util.ArrayList<String> labels = new java.util.ArrayList<>();
+        java.util.ArrayList<Long> userIds = new java.util.ArrayList<>();
+        labels.add(getString(R.string.OEBotPrivacyOff));
+        userIds.add(0L);
+        labels.add(getString(R.string.OEBotPrivacyAlwaysAsk));
+        userIds.add(-1L);
+
+        int checked = 0;
+        if (app.exteraless.privacy.BotPrivacyConfig.botPrivacyAlwaysAsk.Bool()) {
+            checked = 1;
+        }
+        long configuredId = app.exteraless.privacy.BotPrivacyConfig.botPrivacyUserId.Long();
+        boolean enabled = app.exteraless.privacy.BotPrivacyConfig.botPrivacyEnabled.Bool();
+        for (int acc : app.exteraless.privacy.BotAccountRouter.accounts()) {
+            if (tw.nekomimi.nekogram.helpers.PasscodeHelper.isAccountHidden(acc)) continue;
+            long uid = org.telegram.messenger.UserConfig.getInstance(acc).getClientUserId();
+            labels.add(app.exteraless.privacy.BotAccountRouter.accountName(acc));
+            userIds.add(uid);
+            if (enabled && !app.exteraless.privacy.BotPrivacyConfig.botPrivacyAlwaysAsk.Bool() && uid == configuredId) {
+                checked = labels.size() - 1;
+            }
+        }
+        CharSequence[] items = labels.toArray(new CharSequence[0]);
+        if (checked >= 0 && checked < items.length) {
+            items[checked] = "✓ " + items[checked];
+        }
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(getString(R.string.OEBotPrivacyAccount))
+                .setItems(items, (dialog, which) -> {
+                    long chosen = userIds.get(which);
+                    if (chosen == 0L) {
+                        app.exteraless.privacy.BotPrivacyConfig.botPrivacyEnabled.setConfigBool(false);
+                        app.exteraless.privacy.BotPrivacyConfig.botPrivacyAlwaysAsk.setConfigBool(false);
+                    } else if (chosen == -1L) {
+                        app.exteraless.privacy.BotPrivacyConfig.botPrivacyEnabled.setConfigBool(true);
+                        app.exteraless.privacy.BotPrivacyConfig.botPrivacyAlwaysAsk.setConfigBool(true);
+                    } else {
+                        app.exteraless.privacy.BotPrivacyConfig.botPrivacyEnabled.setConfigBool(true);
+                        app.exteraless.privacy.BotPrivacyConfig.botPrivacyAlwaysAsk.setConfigBool(false);
+                        app.exteraless.privacy.BotPrivacyConfig.botPrivacyUserId.setConfigLong(chosen);
+                    }
+                    dialog.dismiss();
+                })
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .show();
     }
 }

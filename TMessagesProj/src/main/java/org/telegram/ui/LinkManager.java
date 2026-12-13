@@ -357,6 +357,11 @@ public class LinkManager {
         if ("sendgrams".equalsIgnoreCase(domain))
             return handleSendGrams(uri);
 
+        if (("exterasettings".equalsIgnoreCase(domain) || "hihigramsettings".equalsIgnoreCase(domain))
+                && !TextUtils.isEmpty(uri.getQueryParameter("p"))) {
+            return com.exteragram.messenger.plugins.PluginsController.handleSettingsLink(uri);
+        }
+
         if ("oauth".equalsIgnoreCase(domain) && !isEmpty(startapp))
             return handleOAuth(uri, startapp);
 

@@ -19,6 +19,8 @@ public class PyMethodHook extends XC_MethodHook implements AutoCloseable {
     private final PyObject pythonCallback;
     private final PyObject beforeHook;
     private final PyObject afterHook;
+    private final HookStats beforeStats;
+    private final HookStats afterStats;
 
     private volatile boolean disabled;
     private volatile boolean closed;
@@ -42,6 +44,8 @@ public class PyMethodHook extends XC_MethodHook implements AutoCloseable {
         }
         this.pluginId = pluginId;
         this.pythonCallback = pythonCallback;
+        this.beforeStats = new HookStats(pluginId, "before");
+        this.afterStats = new HookStats(pluginId, "after");
         this.beforeHook = getCallbackIfPresent(pythonCallback, PluginsConstants.Xposed.BEFORE_HOOKED_METHOD, hasBeforeHook);
         this.afterHook = getCallbackIfPresent(pythonCallback, PluginsConstants.Xposed.AFTER_HOOKED_METHOD, hasAfterHook);
     }
@@ -67,6 +71,11 @@ public class PyMethodHook extends XC_MethodHook implements AutoCloseable {
         if (disabled || beforeHook == null || !PluginsController.getInstance().isPluginActive(pluginId)) {
             return;
         }
+        if (!HookGate.allows(pluginId, param.method)) {
+            return;
+        }
+        beforeStats.setTarget(param.method);
+        long startNs = beforeStats.begin();
         try {
             for (HookFilter filter : beforeHookedFilters) {
                 if (!filter.execute(param, true)) {
@@ -79,6 +88,8 @@ public class PyMethodHook extends XC_MethodHook implements AutoCloseable {
             }
         } catch (Throwable t) {
             handleHookError("beforeHookedMethod", t);
+        } finally {
+            beforeStats.end(startNs);
         }
     }
 
@@ -87,6 +98,11 @@ public class PyMethodHook extends XC_MethodHook implements AutoCloseable {
         if (disabled || afterHook == null || !PluginsController.getInstance().isPluginActive(pluginId)) {
             return;
         }
+        if (!HookGate.allows(pluginId, param.method)) {
+            return;
+        }
+        afterStats.setTarget(param.method);
+        long startNs = afterStats.begin();
         try {
             for (HookFilter filter : afterHookedFilters) {
                 if (!filter.execute(param, false)) {
@@ -99,6 +115,8 @@ public class PyMethodHook extends XC_MethodHook implements AutoCloseable {
             }
         } catch (Throwable t) {
             handleHookError("afterHookedMethod", t);
+        } finally {
+            afterStats.end(startNs);
         }
     }
 
@@ -128,5 +146,9 @@ public class PyMethodHook extends XC_MethodHook implements AutoCloseable {
             return;
         }
         FileLog.e("Plugin '" + pluginId + "' crashed in " + where + ": " + t.getMessage(), t);
+        try {
+            app.exteraless.plugins.PluginLog.append(pluginId, "E", "crashed in " + where + ": " + t.getMessage());
+        } catch (Throwable ignored) {
+        }
     }
 }

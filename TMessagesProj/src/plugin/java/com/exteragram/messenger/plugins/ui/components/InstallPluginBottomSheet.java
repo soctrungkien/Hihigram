@@ -58,6 +58,7 @@ import org.telegram.ui.Stories.recorder.HintView2;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import tw.nekomimi.nekogram.TextViewEffects;
@@ -68,6 +69,7 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
     private static final int TRANSLATE = 2;
 
     private final List<View> rows = new ArrayList<>();
+    private final java.util.LinkedHashMap<String, CheckBox2> permissionChecks = new java.util.LinkedHashMap<>();
     private final PluginSettingsTranslation translation = PluginSettingsTranslation.createSession();
     private final List<String> translatableTexts = new ArrayList<>(2);
     private final String originalTitle;
@@ -260,6 +262,56 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             rows.add(requirementsRow);
         }
 
+        final List<String> offeredPermissions = offeredPermissions(validationResult.plugin);
+        if (!offeredPermissions.isEmpty()) {
+            LinearLayout permissionsContainer = new LinearLayout(activity);
+            permissionsContainer.setOrientation(LinearLayout.VERTICAL);
+            permissionsContainer.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(10), AndroidUtilities.dp(16), AndroidUtilities.dp(2));
+
+            TextView header = new TextView(activity);
+            header.setText(LocaleController.getString(R.string.PluginPermissionsTitle));
+            header.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+            header.setTypeface(AndroidUtilities.bold());
+            header.setTextSize(1, 15);
+            permissionsContainer.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
+
+            List<String> preselected = app.exteraless.plugins.PluginPermissions.getStored(validationResult.plugin.getId());
+            for (String perm : offeredPermissions) {
+                LinearLayout permissionRow = new LinearLayout(activity);
+                permissionRow.setOrientation(LinearLayout.HORIZONTAL);
+                permissionRow.setPadding(0, AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6));
+
+                CheckBox2 checkBox = new CheckBox2(activity, 21, resourcesProvider);
+                checkBox.setColor(Theme.key_radioBackgroundChecked, Theme.key_checkboxDisabled, Theme.key_checkboxCheck);
+                checkBox.setDrawUnchecked(true);
+                checkBox.setChecked(preselected != null && preselected.contains(perm), false);
+                permissionChecks.put(perm, checkBox);
+                permissionRow.addView(checkBox, LayoutHelper.createLinear(24, 24, Gravity.TOP, 0, 1, 8, 0));
+
+                TextView permissionText = new TextView(activity);
+                permissionText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                permissionText.setTextSize(1, 14);
+                CharSequence permTitle = app.exteraless.plugins.ui.PluginPermissionsActivity.titleOf(perm);
+                CharSequence permInfo = app.exteraless.plugins.ui.PluginPermissionsActivity.infoOf(perm);
+                permissionText.setText(TextUtils.isEmpty(permInfo) ? permTitle : permTitle + "\n" + permInfo);
+                permissionRow.addView(permissionText, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+                permissionRow.setOnClickListener(v -> checkBox.setChecked(!checkBox.isChecked(), true));
+                permissionsContainer.addView(permissionRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            }
+            rows.add(permissionsContainer);
+        }
+
+        Map<String, List<String>> storedScan = app.exteraless.plugins.PluginCapabilityScan.load(validationResult.plugin.getId());
+        if (app.exteraless.plugins.PluginCapabilityScan.isObfuscated(storedScan) || !validationResult.plugin.permissionsDeclared) {
+            TextView warning = new TextView(activity);
+            warning.setTextColor(Theme.getColor(Theme.key_text_RedRegular, resourcesProvider));
+            warning.setTypeface(AndroidUtilities.regular());
+            warning.setTextSize(1, 13);
+            warning.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+            warning.setText(PluginStrings.get(R.string.HihigramPluginConfirmInfo));
+            rows.add(warning);
+        }
+
         analysisSection = new PluginAnalysisSection(activity, resourcesProvider);
         FrameLayout analysisRow = new FrameLayout(activity);
         analysisRow.addView(analysisSection, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 8, 16, 8, 4));
@@ -352,9 +404,37 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
                         });
                     }
                 };
+                final String consentedPluginId = validationResult.plugin.getId();
+                final boolean hadGrantRecord = app.exteraless.plugins.PluginPermissions.hasRecord(consentedPluginId);
+                final List<String> oldGrants = app.exteraless.plugins.PluginPermissions.getStored(consentedPluginId);
+                final int oldLevel = app.exteraless.plugins.PluginTrustLevel.getLevel(consentedPluginId);
+                final List<String> grantedPermissions = new ArrayList<>();
+                for (Map.Entry<String, CheckBox2> entry : permissionChecks.entrySet()) {
+                    if (entry.getValue().isChecked()) {
+                        grantedPermissions.add(entry.getKey());
+                    }
+                }
+                // Pressing Install is the consent: record it before the plugin runs.
+                app.exteraless.plugins.PluginPermissions.setGranted(consentedPluginId, grantedPermissions);
+                int newLevel = grantedPermissions.isEmpty()
+                        ? app.exteraless.plugins.PluginTrustLevel.ISOLATED
+                        : grantedPermissions.contains(app.exteraless.plugins.PluginPermissions.HOOKS)
+                        || grantedPermissions.contains(app.exteraless.plugins.PluginPermissions.NATIVE)
+                        ? app.exteraless.plugins.PluginTrustLevel.TRUSTED
+                        : app.exteraless.plugins.PluginTrustLevel.GATED;
+                app.exteraless.plugins.PluginTrustLevel.setLevel(consentedPluginId, newLevel);
                 final Utilities.Callback<String> completed = new Utilities.Callback<String>() {
                     @Override
                     public void run(final String error) {
+                        if (error != null) {
+                            // Failed/cancelled install: put the previous consent back.
+                            app.exteraless.plugins.PluginTrustLevel.setLevel(consentedPluginId, oldLevel);
+                            if (hadGrantRecord && oldGrants != null) {
+                                app.exteraless.plugins.PluginPermissions.setGranted(consentedPluginId, oldGrants);
+                            } else if (!hadGrantRecord) {
+                                app.exteraless.plugins.PluginPermissions.clear(consentedPluginId);
+                            }
+                        }
                         AndroidUtilities.runOnUIThread(new Runnable() {
                             @Override
                             public void run() {
@@ -373,6 +453,11 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
                                 setAllowNestedScroll(true);
                                 setCanDismissWithTouchOutside(true);
                                 if (error == null) {
+                                    if (params.archiveDir != null) {
+                                        PluginsController.runOnPluginsQueue(() ->
+                                                com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(
+                                                        new File(params.archiveDir)));
+                                    }
                                     dismiss();
                                     // Explicit activation is part of the hash-checked engine transaction.
                                     // Do not re-enable later on a separate queue turn using unchecked bytes.
@@ -418,13 +503,23 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
                                 : PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
                         return;
                     }
-                    ((PythonPluginsEngine) engine).loadPluginFromFile(copy.getAbsolutePath(), validationResult.plugin,
-                            dependencyDelegate, enableOnSuccess, analyzed.getSha256(), error -> {
-                                if (!copy.equals(analyzed.getSnapshot())) {
-                                    PluginsController.runOnPluginsQueue(copy::delete);
-                                }
-                                completed.run(error);
-                            });
+                    if (params.archiveDir != null) {
+                        ((PythonPluginsEngine) engine).loadPluginFromArchive(params.archiveDir, params.archiveSha256,
+                                validationResult.plugin, dependencyDelegate, enableOnSuccess, error -> {
+                                    if (!copy.equals(analyzed.getSnapshot())) {
+                                        PluginsController.runOnPluginsQueue(copy::delete);
+                                    }
+                                    completed.run(error);
+                                });
+                    } else {
+                        ((PythonPluginsEngine) engine).loadPluginFromFile(copy.getAbsolutePath(), validationResult.plugin,
+                                dependencyDelegate, enableOnSuccess, analyzed.getSha256(), error -> {
+                                    if (!copy.equals(analyzed.getSnapshot())) {
+                                        PluginsController.runOnPluginsQueue(copy::delete);
+                                    }
+                                    completed.run(error);
+                                });
+                    }
                 });
             }
         });
@@ -572,8 +667,15 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
                 boolean metadataMatches = false;
                 PluginsController.PluginsEngine engine = PluginsController.engines.get(PluginsConstants.PYTHON);
                 if (engine instanceof PythonPluginsEngine && result.getSnapshot() != null) {
-                    PluginsController.PluginValidationResult parsed = ((PythonPluginsEngine) engine)
-                            .validatePluginFromFile(result.getSnapshot().getAbsolutePath());
+                    PythonPluginsEngine pythonEngine = (PythonPluginsEngine) engine;
+                    PluginsController.PluginValidationResult parsed;
+                    if (params.archiveDir != null) {
+                        File archiveDir = new File(params.archiveDir);
+                        parsed = pythonEngine.validatePluginFromDirectory(archiveDir,
+                                com.exteragram.messenger.plugins.utils.PluginArchiveHelper.findMain(archiveDir));
+                    } else {
+                        parsed = pythonEngine.validatePluginFromFile(result.getSnapshot().getAbsolutePath());
+                    }
                     metadataMatches = parsed != null && parsed.error == null
                             && PythonPluginsEngine.matchesInstallMetadata(plugin, parsed.plugin)
                             && (params.expectedPluginId == null || TextUtils.equals(params.expectedPluginId, parsed.plugin.getId()))
@@ -600,6 +702,26 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             });
             return kotlin.Unit.INSTANCE;
         });
+    }
+
+    private List<String> offeredPermissions(Plugin plugin) {
+        java.util.LinkedHashSet<String> result = new java.util.LinkedHashSet<>();
+        if (plugin != null && plugin.permissionsDeclared) {
+            result.addAll(plugin.permissions);
+        }
+        if (plugin != null) {
+            List<String> stored = app.exteraless.plugins.PluginPermissions.getStored(plugin.getId());
+            if (stored != null) {
+                result.addAll(stored);
+            }
+        }
+        if (result.isEmpty()) {
+            // Nothing declared: show everything the model can grant rather than pretending
+            // the plugin needs nothing.
+            result.addAll(app.exteraless.plugins.PluginPermissions.REQUESTABLE);
+        }
+        result.remove(app.exteraless.plugins.PluginPermissions.UI);
+        return app.exteraless.plugins.PluginPermissions.sanitize(result);
     }
 
     private void releaseSnapshot() {
@@ -857,6 +979,10 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
 
     public static class PluginInstallParams {
         public final String filePath;
+        /** Unpacked archive directory for .elyx/.eaf installs; null for single-file plugins. */
+        public final String archiveDir;
+        /** SHA-256 of the unpacked archive tree, verified again before installing. */
+        public final String archiveSha256;
         /** Compatibility name: recognized channel provenance, NOT a safety assertion. */
         public final boolean trusted;
         public final long sourceId;
@@ -871,8 +997,18 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             this(filePath, 0, null, null, null, null);
         }
 
+        public PluginInstallParams(String filePath, boolean trusted, String archiveDir, String archiveSha256) {
+            this(filePath, 0, null, null, null, null, archiveDir, archiveSha256);
+        }
+
         public PluginInstallParams(String filePath, long sourceId, String sourceRecognizedBy,
                                    String expectedSha256, String expectedPluginId, String expectedVersion) {
+            this(filePath, sourceId, sourceRecognizedBy, expectedSha256, expectedPluginId, expectedVersion, null, null);
+        }
+
+        public PluginInstallParams(String filePath, long sourceId, String sourceRecognizedBy,
+                                   String expectedSha256, String expectedPluginId, String expectedVersion,
+                                   String archiveDir, String archiveSha256) {
             this.filePath = filePath;
             this.sourceId = sourceId;
             this.sourceRecognizedBy = sourceRecognizedBy;
@@ -880,10 +1016,17 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             this.expectedSha256 = expectedSha256;
             this.expectedPluginId = expectedPluginId;
             this.expectedVersion = expectedVersion;
+            this.archiveDir = archiveDir;
+            this.archiveSha256 = archiveSha256;
+        }
+
+        public boolean isArchive() {
+            return archiveDir != null;
         }
 
         public PluginInstallParams withFilePath(String path) {
-            return new PluginInstallParams(path, sourceId, sourceRecognizedBy, expectedSha256, expectedPluginId, expectedVersion);
+            return new PluginInstallParams(path, sourceId, sourceRecognizedBy, expectedSha256, expectedPluginId,
+                    expectedVersion, archiveDir, archiveSha256);
         }
 
         public static PluginInstallParams of(MessageObject messageObject) {

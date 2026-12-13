@@ -2359,6 +2359,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
     }
 
     public int sendMessage(ArrayList<MessageObject> messages, final long peer, boolean forwardFromMyName, boolean hideCaption, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MessageObject replyToTopMsg, int video_timestamp, long payStars, long monoForumPeerId, MessageSuggestionParams suggestionParams, Utilities.Callback2<Integer, String> onAsyncFailure) {
+        if (app.exteraless.privacy.BotAccountRouter.guardSend(currentAccount, peer,
+                () -> sendMessage(messages, peer, forwardFromMyName, hideCaption, notify, scheduleDate, scheduleRepeatPeriod,
+                        replyToTopMsg, video_timestamp, payStars, monoForumPeerId, suggestionParams, onAsyncFailure))) return 0;
         // Ghost Mode: Schedule Messages — automatically convert non-scheduled forwards to scheduled (~12s) so we don't appear online.
         int effectiveScheduleDate = scheduleDate;
         if (NekoConfig.useScheduledMessages.Bool() && !DialogObject.isEncryptedDialog(peer) && effectiveScheduleDate == 0) {
@@ -4590,6 +4593,8 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (sendMessageParams == null) {
             return;
         }
+        final SendMessageParams routedParams = sendMessageParams;
+        if (app.exteraless.privacy.BotAccountRouter.guardSend(currentAccount, routedParams.peer, () -> sendMessage(routedParams))) return;
         // A plugin may replace the parameter object, but not this operation's UI lifetime or draft policy.
         sendMessageParams.keepDraft |= keepDraft;
         if (sendContextIsValid != null) {
@@ -8031,6 +8036,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         getConnectionsManager().sendRequest(request, (response, error) -> {
+            if (scheduled) app.exteraless.chats.ScheduledGuard.sent(currentAccount, response);
             if (error != null && FileRefController.isFileRefError(error.text)) {
                 final int fileRefIndex = FileRefController.getFileRefErrorIndex(error.text);
                 if (parentObjects != null) {
@@ -8422,6 +8428,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
 
         newMsgObj.reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+            if (scheduled) app.exteraless.chats.ScheduledGuard.sent(currentAccount, response);
             if (error != null && (req instanceof TLRPC.TL_messages_sendMedia || req instanceof TL_ephemeral.TL_sendMessage || req instanceof TLRPC.TL_messages_editMessage || req instanceof TLRPC.TL_messages_addPollAnswer) && FileRefController.isFileRefError(error.text)) {
                 if (FileRefController.isFileRefErrorCover(error.text)) {
                     if (removeCoverFromRequest(req)) {

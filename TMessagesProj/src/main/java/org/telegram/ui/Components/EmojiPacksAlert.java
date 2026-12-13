@@ -1543,12 +1543,21 @@ public class EmojiPacksAlert extends BottomSheet implements NotificationCenter.N
             if ((stickerSet.set.id >> 24 & 0xff) != 0) {
                 userId += 0x100000000L;
             }
+            final long lookupUserId = userId;
             if (fragment != null) {
-                TLRPC.User user = fragment.getMessagesController().getUser(userId);
-                if (user != null) {
-                    MessagesController.getInstance(currentAccount).openChatOrProfileWith(user, null, fragment, 0, false);
-                    return;
-                }
+                app.exteraless.chats.UserLookup.show(getContext(), currentAccount, resourcesProvider, lookupUserId, user -> {
+                    if (user != null) {
+                        MessagesController.getInstance(currentAccount).openChatOrProfileWith(user, null, fragment, 0, false);
+                    } else {
+                        try {
+                            AndroidUtilities.addToClipboard("" + lookupUserId);
+                            BulletinFactory.of((FrameLayout) containerView, resourcesProvider).createCopyLinkBulletin().show();
+                        } catch (Exception e) {
+                            FileLog.e(e);
+                        }
+                    }
+                });
+                return;
             }
             try {
                 AndroidUtilities.addToClipboard("" + userId);

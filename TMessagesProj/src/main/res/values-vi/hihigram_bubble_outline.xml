@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramBubbleOutlineTitle">Viền bong bóng chat</string>
+    <string name="HihigramBubbleOutlineEnabled">Bật viền bong bóng</string>
+    <string name="HihigramBubbleOutlineForce">Luôn hiện viền</string>
+    <string name="HihigramBubbleOutlineForceInfo">Vẽ cả viền khi nền bong bóng không trong suốt.</string>
+    <string name="HihigramBubbleOutlineInColor">Màu viền tin nhận</string>
+    <string name="HihigramBubbleOutlineOutColor">Màu viền tin gửi</string>
+    <string name="HihigramBubbleOutlineSize">Độ dày viền</string>
+    <string name="HihigramBubbleOutlineAlpha">Độ mờ viền</string>
+</resources>

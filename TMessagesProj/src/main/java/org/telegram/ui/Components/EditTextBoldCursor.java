@@ -75,6 +75,8 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.exteraless.math.InlineMathController;
+import xyz.nextalone.nagram.NaConfig;
 import xyz.nextalone.nagram.helper.SystemAiServiceHelper;
 
 public class EditTextBoldCursor extends EditTextEffects {
@@ -128,6 +130,8 @@ public class EditTextBoldCursor extends EditTextEffects {
     private boolean forceCursorEnd = false;
     private float cursorWidth = 2.0f;
     private boolean supportRtlHint;
+    private boolean showDisableMarkdown;
+    private InlineMathController inlineMath;
 
     public boolean ignoreClipTop;
     private boolean cursorDrawn;
@@ -191,11 +195,15 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
 
         public boolean onCreateActionMode(ActionMode mode, Menu menu) {
-            return mWrapped.onCreateActionMode(mode, menu);
+            boolean result = mWrapped.onCreateActionMode(mode, menu);
+            addMarkdownToggle(menu);
+            return result;
         }
 
         public boolean onPrepareActionMode(ActionMode mode, Menu menu) {
-            return mWrapped.onPrepareActionMode(mode, menu);
+            boolean result = mWrapped.onPrepareActionMode(mode, menu);
+            addMarkdownToggle(menu);
+            return result;
         }
 
         public boolean onActionItemClicked(ActionMode mode, MenuItem item) {
@@ -628,6 +636,91 @@ public class EditTextBoldCursor extends EditTextEffects {
         supportRtlHint = value;
     }
 
+    public void setShowDisableMarkdown(boolean value) {
+        showDisableMarkdown = value;
+    }
+
+    public void setInlineMath(InlineMathController controller) {
+        inlineMath = controller;
+        requestLayout();
+    }
+
+    public InlineMathController getInlineMath() {
+        return inlineMath;
+    }
+
+    @Override
+    public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo editorInfo) {
+        final android.view.inputmethod.InputConnection ic = super.onCreateInputConnection(editorInfo);
+        return ic == null || inlineMath == null ? ic : inlineMath.wrap(ic);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (inlineMath != null && inlineMath.onKeyEvent(event)) {
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    public int getCompoundPaddingBottom() {
+        return super.getCompoundPaddingBottom() + (inlineMath != null ? inlineMath.getExtraBottom() : 0);
+    }
+
+    @Override
+    protected void onSelectionChanged(int selStart, int selEnd) {
+        super.onSelectionChanged(selStart, selEnd);
+        if (inlineMath != null) {
+            inlineMath.invalidateState();
+        }
+    }
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent event) {
+        if (event.getAction() == android.view.MotionEvent.ACTION_DOWN) {
+            if (inlineMath != null) {
+                inlineMath.onTouchDown();
+            }
+            lastTouchX = (int) event.getX();
+        }
+        return super.onTouchEvent(event);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (inlineMath != null) {
+            inlineMath.cancel();
+        }
+        attachedToWindow = null;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateCallback);
+        }
+    }
+
+    private void addMarkdownToggle(Menu menu) {
+        if (showDisableMarkdown && menu != null && menu.findItem(R.id.menu_markdown) == null) {
+            menu.add(R.id.menu_groupbolditalic, R.id.menu_markdown, 20, LocaleController.getString(NaConfig.INSTANCE.getDisableMarkdown().Bool() ? R.string.EnableMarkdown : R.string.DisableMarkdown));
+        }
+    }
+
+    @Override
+    public boolean onTextContextMenuItem(int id) {
+        if (id == R.id.menu_markdown) {
+            NaConfig.INSTANCE.getDisableMarkdown().toggleConfigBool();
+            if (floatingActionMode != null) {
+                floatingActionMode.finish();
+            }
+            return true;
+        }
+        if (id == SYSTEM_AI) {
+            SystemAiServiceHelper.INSTANCE.startSystemAiService(this);
+            return true;
+        }
+        return super.onTextContextMenuItem(id);
+    }
+
     @Override
     protected void onScrollChanged(int horiz, int vert, int oldHoriz, int oldVert) {
         super.onScrollChanged(horiz, vert, oldHoriz, oldVert);
@@ -639,6 +732,9 @@ public class EditTextBoldCursor extends EditTextEffects {
     @Override
     public void setText(CharSequence text, BufferType type) {
         super.setText(text, type);
+        if (inlineMath != null) {
+            inlineMath.cancel();
+        }
         checkHeaderVisibility(nextSetTextAnimated);
         nextSetTextAnimated = false;
     }
@@ -646,6 +742,9 @@ public class EditTextBoldCursor extends EditTextEffects {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        if (inlineMath != null && inlineMath.updateOnMeasure()) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        }
         int currentSize = getMeasuredHeight() + (getMeasuredWidth() << 16);
         if (hintAnimatedDrawable != null) {
             hintAnimatedDrawable.setBounds(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getMeasuredHeight() - getPaddingBottom());
@@ -719,6 +818,9 @@ public class EditTextBoldCursor extends EditTextEffects {
         } catch (Exception e) {
             FileLog.e(e);
         }
+        if (inlineMath != null) {
+            inlineMath.onFocusChanged(focused);
+        }
         checkHeaderVisibility(true);
     }
 
@@ -747,6 +849,9 @@ public class EditTextBoldCursor extends EditTextEffects {
     @Override
     protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {
         super.onTextChanged(text, start, lengthBefore, lengthAfter);
+        if (inlineMath != null) {
+            inlineMath.onTextChanged();
+        }
         if (transformHintToHeader && !transformHintToHeaderOnFocus) {
             checkHeaderVisibility(true);
         }
@@ -788,13 +893,6 @@ public class EditTextBoldCursor extends EditTextEffects {
     }
 
     private int lastTouchX = -1;
-    @Override
-    public boolean onTouchEvent(MotionEvent event) {
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
-            lastTouchX = (int) event.getX();
-        }
-        return super.onTouchEvent(event);
-    }
 
     public void invalidateForce() {
         invalidate();
@@ -956,6 +1054,8 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
 
         int topPadding = getExtendedPaddingTop();
+        int mathLeft = inlineMath == null ? 0 : getTotalPaddingLeft();
+        int mathTop = inlineMath == null ? 0 : getTotalPaddingTop();
         scrollY = Integer.MAX_VALUE;
         try {
             if (mScrollYField != null) {
@@ -972,6 +1072,9 @@ public class EditTextBoldCursor extends EditTextEffects {
         ignoreTopCount = 1;
         ignoreBottomCount = 1;
         canvas.save();
+        if (inlineMath != null) {
+            inlineMath.clipReplacedParagraph(canvas, mathTop);
+        }
         canvas.translate(0, topPadding);
         try {
             drawInMaim = true;
@@ -1079,6 +1182,9 @@ public class EditTextBoldCursor extends EditTextEffects {
                     }
                 }
             }
+        }
+        if (inlineMath != null) {
+            inlineMath.draw(canvas, mathLeft, mathTop, getScrollY(), getScrollY() + getMeasuredHeight());
         }
         if (lineVisible && lineColor != 0) {
             int lineWidth = dp(1);
@@ -1265,15 +1371,6 @@ public class EditTextBoldCursor extends EditTextEffects {
         }
     }
 
-    @Override
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
-        attachedToWindow = null;
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateCallback);
-        }
-    }
-
     private static final String BLINK_CLASS = "android.widget.Editor$Blink";
 
     @Override
@@ -1365,15 +1462,6 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     protected void extendActionMode(ActionMode actionMode, Menu menu) {
 
-    }
-
-    @Override
-    public boolean onTextContextMenuItem(int id) {
-        if (id == SYSTEM_AI) {
-            SystemAiServiceHelper.INSTANCE.startSystemAiService(this);
-            return true;
-        }
-        return super.onTextContextMenuItem(id);
     }
 
     protected int getActionModeStyle() {

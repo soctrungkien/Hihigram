@@ -2864,6 +2864,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             selectAlertStringGroup = arguments.getString("selectAlertStringGroup");
             addToGroupAlertString = arguments.getString("addToGroupAlertString");
             allowSwitchAccount = arguments.getBoolean("allowSwitchAccount");
+            if (arguments.containsKey("forwardSourceAccount")) {
+                allowSwitchAccount = true;
+                currentAccount = arguments.getInt("forwardTargetAccount", currentAccount);
+                if (currentAccount != arguments.getInt("forwardSourceAccount")) {
+                    forwardOriginalChannel = 0;
+                }
+            }
             checkCanWrite = arguments.getBoolean("checkCanWrite", true);
             afterSignup = arguments.getBoolean("afterSignup", false);
             folderId = arguments.getInt("folderId", 0);
@@ -15217,6 +15224,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     o.dismiss();
 
                     if (getParentActivity() == null) return;
+                    if (arguments != null && arguments.containsKey("forwardSourceAccount")) {
+                        final Bundle args = new Bundle(arguments);
+                        args.putInt("forwardTargetAccount", account);
+                        final DialogsActivity dialogsActivity = new DialogsActivity(args);
+                        dialogsActivity.setDelegate(delegate);
+                        presentFragment(dialogsActivity, true);
+                        return;
+                    }
                     final DialogsActivityDelegate oldDelegate = delegate;
                     final LaunchActivity launchActivity = (LaunchActivity) getParentActivity();
                     final ArrayList<MediaController.PhotoEntry> carryEntries = sharedMediaEntries;

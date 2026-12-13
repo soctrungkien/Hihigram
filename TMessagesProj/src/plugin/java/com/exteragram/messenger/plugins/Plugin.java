@@ -4,14 +4,16 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Plugin {
     public transient PluginsController.PluginsEngine cachedEngine;
 
     private String engine;
     private final String id;
-    private final String name;
+    private String name;
     private String pack;
     private int index = -1;
     private volatile Throwable error;
@@ -24,6 +26,10 @@ public class Plugin {
     private String description = LocaleController.getString(R.string.PluginNoDescription);
     private String author = LocaleController.getString(R.string.PluginNoAuthor);
     private volatile boolean enabled;
+    public List<String> permissions = new ArrayList<>();
+    public boolean permissionsDeclared;
+    /** Elyx {@code requires}: plugin id -> {minimum version, download url}. */
+    private Map<String, String[]> requires = new LinkedHashMap<>();
 
     public Plugin(String id, String name) {
         this.id = id;
@@ -72,6 +78,14 @@ public class Plugin {
 
     public String getName() {
         return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getDisplayName() {
+        return name != null && !name.isEmpty() ? name : id;
     }
 
     public boolean isEnabled() {
@@ -155,6 +169,14 @@ public class Plugin {
 
     public void setRequirements(List<String> requirements) {
         this.requirements = requirements != null ? new ArrayList<>(requirements) : new ArrayList<>();
+    }
+
+    public Map<String, String[]> getRequires() {
+        return requires;
+    }
+
+    public void setRequires(Map<String, String[]> requires) {
+        this.requires = requires != null ? new LinkedHashMap<>(requires) : new LinkedHashMap<>();
     }
 
     public String getIcon() {

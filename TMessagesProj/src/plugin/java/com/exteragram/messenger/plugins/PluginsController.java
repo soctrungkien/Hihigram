@@ -81,6 +81,7 @@ public class PluginsController implements PluginsHooks {
 
     static {
         engines.put(PluginsConstants.PYTHON, PythonPluginsEngine.INSTANCE);
+        engines.put(PluginsConstants.DEX, com.exteragram.messenger.plugins.dex.DexPluginsEngine.INSTANCE);
     }
 
     private volatile Map<String, List<EventHookRecord>> exactMatchEventHooksCache = Collections.emptyMap();
@@ -131,6 +132,28 @@ public class PluginsController implements PluginsHooks {
 
     public PluginsWatchdog getWatchdog() {
         return watchdog;
+    }
+
+    public Plugin getPlugin(String pluginId) {
+        return pluginId != null ? plugins.get(pluginId) : null;
+    }
+
+    public boolean isUnsafeMode() {
+        return app.exteraless.plugins.PluginPermissions.isUnsafeMode();
+    }
+
+    public void reloadPlugin(String pluginId, Runnable onDone) {
+        if (TextUtils.isEmpty(pluginId)) {
+            if (onDone != null) {
+                AndroidUtilities.runOnUIThread(onDone);
+            }
+            return;
+        }
+        setPluginEnabled(pluginId, false, err1 -> setPluginEnabled(pluginId, true, err2 -> {
+            if (onDone != null) {
+                AndroidUtilities.runOnUIThread(onDone);
+            }
+        }));
     }
 
     public boolean getInitialized() {
@@ -424,6 +447,11 @@ public class PluginsController implements PluginsHooks {
         if (!hasAvailablePluginsEngine()) {
             return "python_runtime_unavailable";
         }
+        PluginsEngine pythonEngine = engines.get(PluginsConstants.PYTHON);
+        if (pythonEngine == null || !pythonEngine.isEngineAvailable()) {
+            // DEX plugins can still run, but the Python runtime backs most of the UI.
+            return "python_runtime_unavailable";
+        }
         if (!isPluginNativeRuntimeAvailable()) {
             return "native_runtime_unavailable";
         }
@@ -466,6 +494,13 @@ public class PluginsController implements PluginsHooks {
         if (file == null) {
             return null;
         }
+        // A .dex payload may be imported under a temporary .plugin name, so content wins.
+        if (com.exteragram.messenger.plugins.dex.DexPluginsEngine.isDexPayload(file)) {
+            PluginsEngine dexEngine = engines.get(PluginsConstants.DEX);
+            if (dexEngine != null) {
+                return dexEngine;
+            }
+        }
         for (PluginsEngine engine : engines.values()) {
             if (engine != null && engine.isPlugin(file)) {
                 return engine;
@@ -492,6 +527,35 @@ public class PluginsController implements PluginsHooks {
 
     public static boolean isPluginFileIcon(int icon) {
         return getInstance().fileIconDrawablesById.containsKey(icon);
+    }
+
+    /** Releases Python listener proxies held by a view tree when its fragment goes away. */
+    public static void releasePluginViewProxies(android.view.View view) {
+        try {
+            app.exteraless.plugins.PluginViewProxies.release(view);
+        } catch (Throwable t) {
+            FileLog.e("Failed to release plugin view proxies", t);
+        }
+    }
+
+    /** Link plugins can share to open their own settings: t.me/exteraSettings?p=&lt;id&gt;&amp;s=&lt;alias&gt;. */
+    public static String settingsLink(String pluginId, String linkAlias) {
+        String link = "https://t.me/exteraSettings?p=" + android.net.Uri.encode(pluginId);
+        return TextUtils.isEmpty(linkAlias) ? link : link + "&s=" + android.net.Uri.encode(linkAlias);
+    }
+
+    /** Handles a plugin settings deep link. */
+    public static boolean handleSettingsLink(android.net.Uri data) {
+        if (data == null) {
+            return false;
+        }
+        String pluginId = data.getQueryParameter("p");
+        if (TextUtils.isEmpty(pluginId)) {
+            return false;
+        }
+        String linkAlias = data.getQueryParameter("s");
+        AndroidUtilities.runOnUIThread(() -> openPluginSettings(pluginId, linkAlias));
+        return true;
     }
 
     public static Drawable getPluginFileIconDrawable(int icon) {
@@ -646,6 +710,28 @@ public class PluginsController implements PluginsHooks {
 
     public static boolean isPluginPinned(String pluginId) {
         return !TextUtils.isEmpty(pluginId) && ExteraConfig.pinnedPlugins.contains(pluginId);
+    }
+    public static final String PREF_PLUGIN_NEW_KEY_PREFIX = "plugin_new_";
+
+    /** Newly installed plugin: shown with a badge until the user opens it. */
+    public static boolean isPluginNew(String pluginId) {
+        SharedPreferences preferences = getPluginSettingsPreferences();
+        return !TextUtils.isEmpty(pluginId) && preferences != null
+                && preferences.getBoolean(PREF_PLUGIN_NEW_KEY_PREFIX + pluginId, false);
+    }
+
+    public static void setPluginNew(String pluginId, boolean isNew) {
+        SharedPreferences preferences = getPluginSettingsPreferences();
+        if (TextUtils.isEmpty(pluginId) || preferences == null) {
+            return;
+        }
+        SharedPreferences.Editor editor = preferences.edit();
+        if (isNew) {
+            editor.putBoolean(PREF_PLUGIN_NEW_KEY_PREFIX + pluginId, true);
+        } else {
+            editor.remove(PREF_PLUGIN_NEW_KEY_PREFIX + pluginId);
+        }
+        editor.apply();
     }
 
     public static void setPluginPinned(String pluginId, boolean pinned) {
@@ -923,6 +1009,47 @@ public class PluginsController implements PluginsHooks {
                     .show();
             return;
         }
+        // A plugin archive coming from a message or a catalog has not been unpacked yet:
+        // stage the whole tree so assets/requirements survive the install.
+        if (params.archiveDir == null && com.exteragram.messenger.plugins.utils.PluginArchiveHelper.isZip(file)) {
+            runOnPluginsQueue(() -> {
+                File cacheDir = new File(ApplicationLoader.applicationContext.getCacheDir(), "plugin_imports");
+                if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+                    showArchiveError(baseFragment, file, "Cannot create the plugin import cache dir");
+                    return;
+                }
+                File unpackDir = new File(cacheDir, "install_" + System.currentTimeMillis());
+                if (params.expectedSha256 != null) {
+                    // The caller's checksum covers the archive itself, not its main module.
+                    String actual = com.exteragram.messenger.plugins.utils.PluginArchiveHelper.fileSha256(file);
+                    if (actual == null || !params.expectedSha256.equalsIgnoreCase(actual)) {
+                        showArchiveError(baseFragment, file, PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+                        return;
+                    }
+                }
+                com.exteragram.messenger.plugins.utils.PluginArchiveHelper.Unpacked unpacked =
+                        com.exteragram.messenger.plugins.utils.PluginArchiveHelper.unpackArchive(file, unpackDir);
+                if (unpacked == null || !unpacked.isValid()) {
+                    com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(unpackDir);
+                    showArchiveError(baseFragment, file, "Cannot unpack plugin archive");
+                    return;
+                }
+                File main = unpacked.mainFile;
+                if (main == null) {
+                    main = com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(unpacked.dir);
+                }
+                if (main == null) {
+                    com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(unpackDir);
+                    showArchiveError(baseFragment, file, "Plugin archive has no Python module or DEX payload");
+                    return;
+                }
+                InstallPluginBottomSheet.PluginInstallParams staged = new InstallPluginBottomSheet.PluginInstallParams(
+                        main.getAbsolutePath(), params.sourceId, params.sourceRecognizedBy, null,
+                        params.expectedPluginId, params.expectedVersion, unpacked.dir.getAbsolutePath(), unpacked.sha256);
+                AndroidUtilities.runOnUIThread(() -> showInstallDialog(baseFragment, staged));
+            });
+            return;
+        }
         PluginsEngine engine = getPluginEngine(file);
         if (engine != null) {
             try {
@@ -931,6 +1058,19 @@ public class PluginsController implements PluginsHooks {
                 showInstallDialogError(baseFragment, file.getName(), t);
             }
         }
+    }
+
+    private void showArchiveError(BaseFragment baseFragment, File file, String message) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (baseFragment == null || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
+                return;
+            }
+            BulletinFactory.of(baseFragment)
+                    .createSimpleBulletin(R.raw.error,
+                            LocaleController.formatString(R.string.PluginInstallError,
+                                    file != null ? file.getName() : "plugin") + "\n" + message)
+                    .show();
+        });
     }
 
     private void showInstallDialogError(BaseFragment baseFragment, String pluginName, Throwable t) {
@@ -1413,6 +1553,9 @@ public class PluginsController implements PluginsHooks {
         }
         TLObject result = request;
         for (String pluginId : pluginIds) {
+            if (!app.exteraless.plugins.PluginPermissions.check(pluginId, app.exteraless.plugins.PluginPermissions.MESSAGES_SEND, "sendMessageHook")) {
+                continue;
+            }
             PluginsEngine engine = getPluginEngine(pluginId);
             if (engine == null) {
                 continue;
@@ -1446,6 +1589,9 @@ public class PluginsController implements PluginsHooks {
         TLObject currentResponse = response;
         TLRPC.TL_error currentError = error;
         for (String pluginId : pluginIds) {
+            if (!app.exteraless.plugins.PluginPermissions.check(pluginId, app.exteraless.plugins.PluginPermissions.MESSAGES_SEND, "sendMessageHook")) {
+                continue;
+            }
             PluginsEngine engine = getPluginEngine(pluginId);
             if (engine == null) {
                 continue;
@@ -1480,6 +1626,9 @@ public class PluginsController implements PluginsHooks {
         }
         TLRPC.Update result = update;
         for (String pluginId : pluginIds) {
+            if (!app.exteraless.plugins.PluginPermissions.check(pluginId, app.exteraless.plugins.PluginPermissions.MESSAGES_SEND, "sendMessageHook")) {
+                continue;
+            }
             PluginsEngine engine = getPluginEngine(pluginId);
             if (engine == null) {
                 continue;
@@ -1512,6 +1661,9 @@ public class PluginsController implements PluginsHooks {
         }
         TLRPC.Updates result = updates;
         for (String pluginId : pluginIds) {
+            if (!app.exteraless.plugins.PluginPermissions.check(pluginId, app.exteraless.plugins.PluginPermissions.MESSAGES_SEND, "sendMessageHook")) {
+                continue;
+            }
             PluginsEngine engine = getPluginEngine(pluginId);
             if (engine == null) {
                 continue;
@@ -1544,6 +1696,9 @@ public class PluginsController implements PluginsHooks {
         }
         SendMessagesHelper.SendMessageParams result = params;
         for (String pluginId : pluginIds) {
+            if (!app.exteraless.plugins.PluginPermissions.check(pluginId, app.exteraless.plugins.PluginPermissions.MESSAGES_SEND, "sendMessageHook")) {
+                continue;
+            }
             PluginsEngine engine = getPluginEngine(pluginId);
             if (engine == null) {
                 continue;

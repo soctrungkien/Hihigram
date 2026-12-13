@@ -33,6 +33,7 @@ import com.exteragram.messenger.plugins.pip.PipController;
 import com.exteragram.messenger.plugins.ui.PluginSettingsActivity;
 import com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet;
 import com.exteragram.messenger.plugins.ui.components.PluginFileViewer;
+import com.exteragram.messenger.plugins.utils.PluginArchiveHelper;
 import com.exteragram.messenger.plugins.utils.PyObjectUtils;
 import com.exteragram.messenger.plugins.utils.SdkSignature;
 
@@ -204,7 +205,59 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     @Override
     public boolean isPlugin(File file) {
-        return file != null && file.getName().toLowerCase().endsWith(PluginsConstants.PLUGINS_EXT);
+        if (file == null) {
+            return false;
+        }
+        if (file.isDirectory()) {
+            return isPluginDirectory(file);
+        }
+        String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(PluginsConstants.PLUGINS_EXT)
+                || lower.endsWith(PluginsConstants.PLUGINS_EXT_ELYX)
+                || lower.endsWith(PluginsConstants.PLUGINS_EXT_EAF);
+    }
+
+    /** A plugin directory keeps the whole plugin: main module, assets, strings, libs. */
+    public static boolean isPluginDirectory(File dir) {
+        if (dir == null || !dir.isDirectory()) {
+            return false;
+        }
+        File main = PluginArchiveHelper.findMain(dir);
+        if (main == null) {
+            return false;
+        }
+        if (PluginArchiveHelper.containsDex(dir)) {
+            // Both payloads present: only an explicit Python entry point at the root
+            // wins, otherwise the compiled plugin is the real entry point.
+            File parent = main.getParentFile();
+            String name = main.getName();
+            return parent != null && parent.equals(dir)
+                    && (name.equals("main.py") || name.equals("plugin.py") || name.equals("__init__.py"));
+        }
+        return true;
+    }
+
+    /** Directory that stores an installed plugin's files (new format). */
+    public File getPluginDir(String pluginId) {
+        return TextUtils.isEmpty(pluginId) ? null : new File(getPluginsController().pluginsDir, pluginId);
+    }
+
+    /** Main Python module of an installed plugin, file- or directory-based. */
+    public File getPluginMainFile(String pluginId) {
+        if (TextUtils.isEmpty(pluginId)) {
+            return null;
+        }
+        File dir = getPluginDir(pluginId);
+        if (dir != null && dir.isDirectory()) {
+            return PluginArchiveHelper.findMain(dir);
+        }
+        File file = new File(getPluginsController().pluginsDir, pluginId + ".py");
+        return file.isFile() ? file : null;
+    }
+
+    public boolean isDirectoryPlugin(String pluginId) {
+        File dir = getPluginDir(pluginId);
+        return dir != null && dir.isDirectory();
     }
 
     @Override
@@ -234,6 +287,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 return;
             }
             FileLog.d("init: getPython+initSdk took " + (System.currentTimeMillis() - pythonMs) + "ms");
+            app.exteraless.plugins.PythonThreadState.pinCurrentThread();
             if (!ExteraConfig.pluginsSafeMode) {
                 AndroidUtilities.runOnUIThread(Updater::checkUpdates, 5000L);
             }
@@ -253,6 +307,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             } catch (PyException e) {
                 FileLog.e("Failed to initialize plugin_settings module", e);
             }
+            migrateLegacyPluginSettings();
             checkDevServer();
             FileLog.d("init: total took " + (System.currentTimeMillis() - initStart) + "ms");
             loadPlugins(runnable);
@@ -541,7 +596,15 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 "UniversalView = jclass('com.exteragram.messenger.plugins.ui.components.templates.UniversalView')\n");
         shims.put("com/exteragram/messenger/plugins/utils/__init__.py",
                 "from java import jclass\n" +
-                "ClassProxy = jclass('com.exteragram.messenger.plugins.utils.ClassProxy')\n");
+                "ClassProxy = jclass('com.exteragram.messenger.plugins.utils.ClassProxy')\n" +
+                "ClassAliases = jclass('app.exteraless.plugins.ClassAliases')\n");
+        shims.put("app/__init__.py", "");
+        shims.put("app/exteraless/__init__.py", "");
+        shims.put("app/exteraless/plugins/__init__.py",
+                "from java import jclass\n" +
+                "PythonBridge = jclass('app.exteraless.plugins.PythonBridge')\n" +
+                "PluginLog = jclass('app.exteraless.plugins.PluginLog')\n" +
+                "PluginPermissions = jclass('app.exteraless.plugins.PluginPermissions')\n");
 
         try {
             for (Map.Entry<String, String> entry : shims.entrySet()) {
@@ -573,7 +636,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             throw new PipController.InstallationCancelledException();
         }
         // Resolving/downloading can take time. Recheck before attaching dependency paths.
-        verifyPluginHash(new File(getPluginsController().pluginsDir, pluginId + ".py"), expectedSha256);
+        verifyPluginHash(getInstalledPluginPath(pluginId), expectedSha256);
         activatePluginDependencies(pluginId, paths);
         return paths;
     }
@@ -677,7 +740,8 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             if (TextUtils.equals(moduleName, pluginId)) {
                 continue;
             }
-            if (new File(getPluginsController().pluginsDir, moduleName + ".py").exists()) {
+            if (new File(getPluginsController().pluginsDir, moduleName + ".py").exists()
+                    || getPluginDir(moduleName) != null && getPluginDir(moduleName).isDirectory()) {
                 FileLog.w("Disabling plugin '" + moduleName + "' because " + dependencyName
                         + " of " + pluginId + " provides a module with the same name.");
                 unloadPlugin(moduleName);
@@ -1037,6 +1101,11 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             }
             pluginInstances.clear();
             settingsCache.clear();
+            try {
+                python.getModule("elyxcore._importer").callAttr("reset");
+            } catch (Throwable t) {
+                FileLog.e("Failed to reset the Elyx importer", t);
+            }
             synchronized (this) {
                 removePluginPathsFromSysPath();
                 python = null;
@@ -1071,27 +1140,68 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     path.callAttr("append", getPluginsController().pluginsDir.getAbsolutePath());
                 }
 
-                File[] files = getPluginsController().pluginsDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".py"));
-                if (files == null) {
+                java.util.ArrayList<File> files = new java.util.ArrayList<>();
+                File[] entries = getPluginsController().pluginsDir.listFiles();
+                if (entries == null) {
                     return;
+                }
+                for (File entry : entries) {
+                    if (entry.getName().startsWith(".") || entry.getName().equals("__pycache__")) {
+                        continue;
+                    }
+                    if (entry.isDirectory()) {
+                        if (isPluginDirectory(entry)) {
+                            files.add(entry);
+                        }
+                    } else if (entry.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".py")) {
+                        files.add(entry);
+                    } else if (PluginArchiveHelper.isZip(entry)) {
+                        // An archive left by an older install: unpack it in place so its
+                        // assets/requirements survive the upgrade to the directory format.
+                        File dir = new File(getPluginsController().pluginsDir, pluginIdFor(entry));
+                        if (!dir.exists()) {
+                            PluginArchiveHelper.Unpacked unpacked = PluginArchiveHelper.unpackArchive(entry, dir);
+                            if (unpacked != null && unpacked.isValid()) {
+                                // Dex-only archives are handled by the DEX engine.
+                                if (unpacked.mainFile != null) {
+                                    files.add(unpacked.dir);
+                                }
+                                deleteFileIfExists(entry);
+                            } else {
+                                PluginArchiveHelper.deleteRecursive(dir);
+                            }
+                        }
+                    }
                 }
 
                 // Phase 1: validate + register every plugin (fast, no import) so the
                 // list appears immediately; the slow import/on_plugin_load happens in
                 // phase 2 on this same background queue.
-                java.util.ArrayList<File> validFiles = new java.util.ArrayList<>();
+                java.util.LinkedHashMap<String, File> validFiles = new java.util.LinkedHashMap<>();
                 for (File file : files) {
-                    String pluginId = file.getName().substring(0, file.getName().length() - 3);
+                    String pluginId = pluginIdFor(file);
                     PluginsController.PluginValidationResult validationResult = null;
                     try {
-                        validationResult = validatePluginFromFile(file.getAbsolutePath());
+                        validationResult = validatePlugin(file);
                         if (validationResult.error != null) {
                             throw new Exception(validationResult.error);
                         }
                         Plugin plugin = validationResult.plugin;
                         plugin.setEnabled(false);
+                        pluginId = plugin.getId();
+                        if (file.isDirectory() && !file.getName().equals(pluginId)) {
+                            File canonical = new File(getPluginsController().pluginsDir, pluginId);
+                            if (!canonical.exists() && file.renameTo(canonical)) {
+                                file = canonical;
+                            }
+                        } else if (file.isFile() && !file.getName().equals(pluginId + ".py")) {
+                            File canonical = new File(getPluginsController().pluginsDir, pluginId + ".py");
+                            if (!canonical.exists() && file.renameTo(canonical)) {
+                                file = canonical;
+                            }
+                        }
                         getPluginsController().plugins.put(pluginId, plugin);
-                        validFiles.add(file);
+                        validFiles.put(pluginId, file);
                     } catch (Throwable t) {
                         FileLog.e("Failed to validate plugin " + file.getName() + ". Reason: " + t.getMessage(), t);
                         Plugin plugin = validationResult != null ? validationResult.plugin : null;
@@ -1107,7 +1217,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     }
                 }
                 getPluginsController().notifyPluginsChanged();
-                FileLog.d("loadPlugins: registered " + files.length + " plugins in " + (System.currentTimeMillis() - loadStart) + "ms (loading in background)");
+                FileLog.d("loadPlugins: registered " + files.size() + " plugins in " + (System.currentTimeMillis() - loadStart) + "ms (loading in background)");
 
                 // Release the toggle immediately: the list is already populated
                 // with every plugin (enabled=false). Import + on_plugin_load
@@ -1119,8 +1229,9 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
                 // Phase 2: import + on_plugin_load (slow) for each plugin, notifying
                 // per-plugin so the list state updates as each one finishes.
-                for (File file : validFiles) {
-                    String pluginId = file.getName().substring(0, file.getName().length() - 3);
+                for (Map.Entry<String, File> valid : validFiles.entrySet()) {
+                    String pluginId = valid.getKey();
+                    File file = valid.getValue();
                     long pluginStart = System.currentTimeMillis();
                     try {
                         loadPlugin(pluginId, file.getAbsolutePath(), getPluginsController().plugins.get(pluginId), null, true);
@@ -1135,7 +1246,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     }
                 }
                 getPluginsController().notifyPluginsChanged();
-                FileLog.d("loadPlugins: loaded " + files.length + " plugins in " + (System.currentTimeMillis() - loadStart) + "ms");
+                FileLog.d("loadPlugins: loaded " + files.size() + " plugins in " + (System.currentTimeMillis() - loadStart) + "ms");
 
                 int enabledCount = 0;
                 for (Plugin plugin : getPluginsController().plugins.values()) {
@@ -1189,11 +1300,11 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                             boolean shouldEnable, boolean prepareDependencies, List<String> dependencyPaths,
                             String expectedSha256) throws Exception {
         File file = new File(filePath);
-        if (!file.exists() || !file.isFile()) {
+        if (!file.exists() || (!file.isFile() && !file.isDirectory())) {
             throw new Exception("Plugin file not found: " + filePath);
         }
         if (plugin == null) {
-            PluginsController.PluginValidationResult validationResult = validatePluginFromFile(filePath);
+            PluginsController.PluginValidationResult validationResult = validatePlugin(file);
             if (validationResult == null || validationResult.error != null || validationResult.plugin == null) {
                 throw new IOException(validationResult != null && validationResult.error != null
                         ? validationResult.error : "Cannot validate plugin metadata");
@@ -1229,6 +1340,16 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     private void createPluginInstance(String pluginId, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
                                       List<String> dependencyPaths, String expectedSha256) throws Exception {
+        File directory = getPluginDir(pluginId);
+        if (directory != null && directory.isDirectory()) {
+            createDirectoryPluginInstance(pluginId, plugin, dependencyDelegate, dependencyPaths, expectedSha256);
+        } else {
+            createFilePluginInstance(pluginId, plugin, dependencyDelegate, dependencyPaths, expectedSha256);
+        }
+    }
+
+    private void createFilePluginInstance(String pluginId, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
+                                          List<String> dependencyPaths, String expectedSha256) throws Exception {
         try {
             File target = new File(getPluginsController().pluginsDir, pluginId + ".py");
             verifyPluginHash(target, expectedSha256);
@@ -1280,24 +1401,208 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     FileLog.e("Legacy plugin adapter failed for " + pluginId, t);
                 }
             }
-            instance.put("id", plugin.getId());
-            instance.put("name", plugin.getName());
-            instance.put("description", plugin.getDescription());
-            instance.put("author", plugin.getAuthor());
-            instance.put("version", plugin.getVersion());
-            instance.put("icon", plugin.getIcon());
-            instance.put("min_version", plugin.getMinVersion());
-            instance.put("app_version", plugin.getAppVersion());
-            instance.put("sdk_version", plugin.getSdkVersion());
-            instance.put("requirements", plugin.getRequirements());
-            instance.put("enabled", false);
-            instance.put("initialized", false);
-            instance.put("error_message", (Object) null);
-
+            applyPluginMetadata(instance, plugin);
             pluginInstances.put(pluginId, instance);
         } catch (PyException e) {
             throw new Exception("Failed to import plugin module: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Loads a directory plugin. The whole plugin tree stays on disk (main module, assets,
+     * strings, bundled libraries), and structured Elyx plugins are initialized through
+     * elyxcore so {@code from elyx import assets, settings, strings} keeps working.
+     */
+    private void createDirectoryPluginInstance(String pluginId, Plugin plugin, PipController.InstallerDelegate dependencyDelegate,
+                                               List<String> dependencyPaths, String expectedSha256) throws Exception {
+        File dir = getPluginDir(pluginId);
+        File mainFile = PluginArchiveHelper.findMain(dir);
+        if (mainFile == null) {
+            throw new Exception("No Python module found in plugin directory: " + pluginId);
+        }
+        try {
+            verifyPluginHash(dir, expectedSha256);
+            if (dependencyPaths != null) {
+                activatePluginDependencies(pluginId, dependencyPaths);
+            } else {
+                installPluginDependencies(pluginId, plugin, dependencyDelegate, expectedSha256);
+            }
+            if (dependencyDelegate != null && dependencyDelegate.isCancelled()) {
+                throw new PipController.InstallationCancelledException();
+            }
+            verifyPluginHash(dir, expectedSha256);
+            Python python = getPython();
+            if (python == null) {
+                throw new Exception("Failed to import plugin module: " + pluginId);
+            }
+            unloadElyxPluginModules(pluginId);
+            PyObject module = importDirectoryPluginModule(pluginId, dir, mainFile);
+            PyObject pluginClass = findPluginClass(module);
+            boolean legacy = false;
+            if (pluginClass == null) {
+                try {
+                    pluginClass = python.getModule("legacy_plugin_adapter").callAttr("find_legacy_class", module);
+                    legacy = pluginClass != null;
+                } catch (Throwable t) {
+                    FileLog.e("Legacy plugin class discovery failed for " + pluginId, t);
+                }
+            }
+            if (pluginClass == null) {
+                throw new Exception("Could not find a plugin class in " + mainFile.getName() + ".");
+            }
+            PyObject instance;
+            boolean elyx = isElyxPluginClass(pluginClass, python);
+            if (elyx) {
+                PyObject elyxEngine = python.getModule("elyxcore._plugin_engine")
+                        .callAttr("ElyxEngine").callAttr("getInstance");
+                instance = pluginClass.call(pluginId, dir.getAbsolutePath());
+                instance.callAttr("init", elyxEngine, dir.getAbsolutePath());
+            } else {
+                instance = pluginClass.call();
+                if (legacy) {
+                    try {
+                        instance = python.getModule("legacy_plugin_adapter").callAttr("wrap", instance, pluginId);
+                    } catch (Throwable t) {
+                        FileLog.e("Legacy plugin adapter failed for " + pluginId, t);
+                    }
+                }
+            }
+            registerElyxPluginRoot(pluginId, dir, elyx ? instance : createElyxEnvironmentPlaceholder(pluginId, dir));
+            applyPluginMetadata(instance, plugin);
+            pluginInstances.put(pluginId, instance);
+        } catch (PyException e) {
+            throw new Exception("Failed to import plugin module: " + e.getMessage(), e);
+        }
+    }
+
+    private void applyPluginMetadata(PyObject instance, Plugin plugin) {
+        instance.put("id", plugin.getId());
+        instance.put("name", plugin.getName());
+        instance.put("description", plugin.getDescription());
+        instance.put("author", plugin.getAuthor());
+        instance.put("version", plugin.getVersion());
+        instance.put("icon", plugin.getIcon());
+        instance.put("min_version", plugin.getMinVersion());
+        instance.put("app_version", plugin.getAppVersion());
+        instance.put("sdk_version", plugin.getSdkVersion());
+        instance.put("requirements", plugin.getRequirements());
+        instance.put("enabled", false);
+        instance.put("initialized", false);
+        instance.put("error_message", (Object) null);
+    }
+
+    private static boolean isElyxPluginClass(PyObject pluginClass, Python python) {
+        if (pluginClass == null || python == null) {
+            return false;
+        }
+        try {
+            PyObject elyxClass = python.getModule("elyxcore._plugin").get("ElyxPlugin");
+            return elyxClass != null && python.getBuiltins()
+                    .callAttr("issubclass", pluginClass, elyxClass).toBoolean();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /**
+     * Imports {@code main.py} of a directory plugin under a per-plugin namespace
+     * ({@code elyx_plugins.<id>}) so equally named modules of different plugins cannot
+     * collide. Relative imports resolve against the plugin root.
+     */
+    private PyObject importDirectoryPluginModule(String pluginId, File dir, File mainFile) throws Exception {
+        Python python = getPython();
+        if (python == null) {
+            throw new Exception("Python interpreter is not initialized");
+        }
+        registerElyxPluginRoot(pluginId, dir, createElyxEnvironmentPlaceholder(pluginId, dir));
+        PyObject modules = python.getModule("sys").get("modules");
+        String moduleName = "elyx_plugins." + pluginId;
+        ensureNamespacePackage(modules, "elyx_plugins", getPluginsController().pluginsDir.getAbsolutePath());
+        PyObject importlibUtil = python.getModule("importlib.util");
+        PyObject submoduleLocations = python.getBuiltins().callAttr("list");
+        submoduleLocations.callAttr("append", dir.getAbsolutePath());
+        PyObject spec = importlibUtil.callAttr("spec_from_file_location", moduleName, mainFile.getAbsolutePath(),
+                new com.chaquo.python.Kwarg("submodule_search_locations", submoduleLocations));
+        if (spec == null) {
+            throw new Exception("Cannot create module spec for " + mainFile);
+        }
+        PyObject module = importlibUtil.callAttr("module_from_spec", spec);
+        module.put("__plugin_id__", pluginId);
+        modules.callAttr("__setitem__", moduleName, module);
+        PyObject loader = spec.callAttr("loader");
+        loader.callAttr("exec_module", module);
+        return module;
+    }
+
+    /**
+     * ElyxPlugin instance used while the plugin module is still importing: {@code from elyx import
+     * assets} at module level resolves its environment from the plugin path before the real class
+     * exists. It is replaced by the real instance once the plugin is instantiated.
+     */
+    private PyObject createElyxEnvironmentPlaceholder(String pluginId, File dir) {
+        try {
+            Python python = getPython();
+            if (python == null) {
+                return null;
+            }
+            return python.getModule("elyxcore._plugin").callAttr("ElyxPlugin", pluginId, dir.getAbsolutePath());
+        } catch (Throwable t) {
+            FileLog.e("Failed to create Elyx environment placeholder for " + pluginId, t);
+            return null;
+        }
+    }
+
+    private void ensureNamespacePackage(PyObject modules, String name, String path) {        if (modules.callAttr("__contains__", name).toBoolean()) {
+            return;
+        }
+        Python python = getPython();
+        PyObject module = python.getModule("types").callAttr("ModuleType", name);
+        PyObject pathList = python.getBuiltins().callAttr("list");
+        pathList.callAttr("append", path);
+        module.put("__path__", pathList);
+        module.put("__package__", name);
+        modules.callAttr("__setitem__", name, module);
+    }
+
+    private void registerElyxPluginRoot(String pluginId, File dir, PyObject instance) {
+        Python python = getPython();
+        if (python == null) {
+            return;
+        }
+        try {
+            PyObject importerModule = python.getModule("elyxcore._importer");
+            importerModule.callAttr("setup");
+            PyObject importer = importerModule.get("importer");
+            if (importer != null) {
+                importer.callAttr("register_plugin", pluginId, dir.getAbsolutePath(), instance);
+            }
+        } catch (Throwable t) {
+            FileLog.e("Failed to register Elyx plugin root for " + pluginId, t);
+        }
+    }
+
+    private void unloadElyxPluginModules(String pluginId) {
+        Python python = getPython();
+        if (python == null) {
+            return;
+        }
+        try {
+            PyObject importerModule = python.getModule("elyxcore._importer");
+            if (importerModule != null) {
+                importerModule.callAttr("unload_plugin", pluginId);
+            }
+        } catch (Throwable t) {
+            FileLog.e("Failed to unload Elyx plugin modules for " + pluginId, t);
+        }
+    }
+
+    private static String pluginIdFor(File file) {
+        String name = file.getName();
+        if (file.isDirectory()) {
+            return name;
+        }
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
     }
 
     private PyObject findPluginClass(PyObject module) {
@@ -1363,6 +1668,9 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 }
             }
             deleteStaleBytecode(pluginId);
+            if (isDirectoryPlugin(pluginId)) {
+                unloadElyxPluginModules(pluginId);
+            }
             refreshImportCaches(pluginId, getPluginsController().pluginsDir);
         } catch (PyException e) {
             FileLog.e("Failed to unload plugin " + pluginId, e);
@@ -1488,6 +1796,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     private void cleanUpFailedLoad(String pluginId, Throwable failure) {
         try {
+            app.exteraless.plugins.PluginLog.append(pluginId, "E", "load failed: " + failure.getMessage());
+        } catch (Throwable ignored) {
+        }
+        try {
             unloadPlugin(pluginId);
         } catch (Throwable cleanupError) {
             failure.addSuppressed(cleanupError);
@@ -1597,6 +1909,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 // Persist false for new installs too, including safe mode and any stale
                 // preference from a previously deleted plugin with the same ID.
                 controller.preferences.edit().putBoolean(enabledKey, shouldEnable).apply();
+                PluginsController.setPluginNew(pluginId, !updating);
                 PipController.INSTANCE.finishPluginUpdate(pluginId, true);
                 dependencyUpdateStarted = false;
             } catch (Throwable t) {
@@ -1693,6 +2006,312 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         });
     }
 
+    /**
+     * Installs an unpacked .elyx/.eaf plugin directory. The whole tree (main module, assets,
+     * strings, bundled libraries) replaces any previous version of the same plugin, while the
+     * user's settings ({@code plugins/<id>/settings.json} and the legacy
+     * {@code plugin_settings_<id>} preferences) and the granted permissions survive.
+     */
+    public void loadPluginFromArchive(String archiveDir, String archiveSha256, Plugin plugin,
+                                      PipController.InstallerDelegate dependencyDelegate,
+                                      boolean enableAfterInstallation, Utilities.Callback<String> callback) {
+        PluginsController.runOnPluginsQueue(() -> {
+            PluginsController controller = getPluginsController();
+            File sourceDir = new File(archiveDir);
+            String pluginId = null;
+            String enabledKey = null;
+            File targetDir = null;
+            File backupDir = null;
+            File legacyFile = null;
+            File legacyBackup = null;
+            File legacyDex = null;
+            File legacyDexBackup = null;
+            Map<String, Object> previousSettings = null;
+            boolean hadEnabledPreference = false;
+            boolean wasEnabled = false;
+            boolean wasActive = false;
+            boolean targetReplaced = false;
+            boolean dependencyUpdateStarted = false;
+            boolean previousUnloaded = false;
+            Throwable previousError = null;
+            Plugin previousPlugin = null;
+            String error = null;
+            try {
+                if (!sourceDir.isDirectory()) {
+                    throw new IOException("Plugin archive is missing");
+                }
+                if (archiveSha256 != null) {
+                    String current = PluginArchiveHelper.treeSha256(sourceDir);
+                    if (!archiveSha256.equalsIgnoreCase(current)) {
+                        throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+                    }
+                }
+                // Runtime settings of the author must never replace the user's own.
+                deleteFileIfExists(new File(sourceDir, "settings.json"));
+                File mainFile = PluginArchiveHelper.findMain(sourceDir);
+                PluginsController.PluginValidationResult validation = validatePluginFromDirectory(sourceDir, mainFile);
+                if (validation == null || validation.error != null || validation.plugin == null) {
+                    throw new IOException(validation != null && validation.error != null
+                            ? validation.error : "Cannot validate plugin metadata");
+                }
+                Plugin resolvedPlugin = validation.plugin;
+                pluginId = resolvedPlugin.getId();
+                if (plugin != null && !matchesInstallMetadata(plugin, resolvedPlugin)) {
+                    throw new IOException(PluginStrings.get(R.string.HihigramPluginMetadataMismatch));
+                }
+                enabledKey = PluginsController.PREF_PLUGIN_ENABLED_KEY_PREFIX + pluginId;
+                hadEnabledPreference = controller.preferences.contains(enabledKey);
+                wasEnabled = controller.preferences.getBoolean(enabledKey, false);
+                targetDir = getPluginDir(pluginId);
+                legacyFile = new File(controller.pluginsDir, pluginId + ".py");
+                legacyDex = new File(controller.pluginsDir, pluginId + PluginsConstants.PLUGINS_EXT_DEX);
+                boolean updating = targetDir.exists() || legacyFile.isFile() || legacyDex.isFile();
+                boolean shouldEnable = (updating && wasEnabled)
+                        || (enableAfterInstallation && !ExteraConfig.pluginsSafeMode);
+                previousPlugin = controller.plugins.get(pluginId);
+                wasActive = previousPlugin != null && previousPlugin.isEnabled();
+                previousError = previousPlugin != null ? previousPlugin.getError() : null;
+                if (dependencyDelegate != null && dependencyDelegate.isCancelled()) {
+                    throw new PipController.InstallationCancelledException();
+                }
+                if (updating) {
+                    previousSettings = new java.util.LinkedHashMap<>();
+                    Map<String, ?> stored = getAllPluginSettings(pluginId);
+                    if (stored != null) {
+                        previousSettings.putAll(stored);
+                    }
+                    Map<String, Object> legacy = readLegacySettings(pluginId);
+                    for (Map.Entry<String, Object> entry : legacy.entrySet()) {
+                        previousSettings.putIfAbsent(entry.getKey(), entry.getValue());
+                    }
+                    backupDir = new File(controller.pluginsDir, "." + pluginId + ".backup");
+                    PluginArchiveHelper.deleteRecursive(backupDir);
+                    if (targetDir.exists() && !PluginArchiveHelper.copyTree(targetDir, backupDir)) {
+                        throw new IOException("Cannot back up the installed plugin");
+                    }
+                    if (legacyFile.isFile()) {
+                        legacyBackup = new File(controller.pluginsDir, "." + pluginId + ".py.backup");
+                        copyPluginFile(legacyFile, legacyBackup);
+                    }
+                    if (legacyDex.isFile()) {
+                        legacyDexBackup = new File(controller.pluginsDir, "." + pluginId + ".dex.backup");
+                        copyPluginFile(legacyDex, legacyDexBackup);
+                    }
+                }
+
+                PipController.INSTANCE.beginPluginUpdate(pluginId);
+                dependencyUpdateStarted = true;
+                if (updating) {
+                    previousUnloaded = true;
+                    PluginsController.PluginsEngine previousEngine = controller.getPluginEngine(pluginId);
+                    if (previousEngine != null && previousEngine != this) {
+                        previousEngine.setPluginEnabled(pluginId, false, null);
+                    } else {
+                        unloadPlugin(pluginId);
+                    }
+                }
+                PluginArchiveHelper.deleteRecursive(targetDir);
+                targetReplaced = true;
+                if (!PluginArchiveHelper.copyTree(sourceDir, targetDir)) {
+                    throw new IOException("Failed to install plugin files");
+                }
+                if (legacyFile.exists()) {
+                    deleteFileIfExists(legacyFile);
+                }
+                if (legacyDex.exists()) {
+                    deleteFileIfExists(legacyDex);
+                }
+                loadPlugin(pluginId, targetDir.getAbsolutePath(), resolvedPlugin, dependencyDelegate,
+                        shouldEnable, true, null, archiveSha256);
+                if (dependencyDelegate != null && dependencyDelegate.isCancelled()) {
+                    throw new PipController.InstallationCancelledException();
+                }
+                restorePluginSettings(pluginId, previousSettings);
+                controller.preferences.edit().putBoolean(enabledKey, shouldEnable).apply();
+                PluginsController.setPluginNew(pluginId, !updating);
+                PipController.INSTANCE.finishPluginUpdate(pluginId, true);
+                dependencyUpdateStarted = false;
+            } catch (Throwable t) {
+                boolean cancelled = t instanceof PipController.InstallationCancelledException;
+                if (targetReplaced && pluginId != null) {
+                    cleanUpFailedLoad(pluginId, t);
+                }
+                if (dependencyUpdateStarted) {
+                    try {
+                        PipController.INSTANCE.finishPluginUpdate(pluginId, false);
+                    } catch (Throwable rollbackError) {
+                        t.addSuppressed(rollbackError);
+                    }
+                }
+                if (pluginId != null && (targetReplaced || previousUnloaded)) {
+                    restoreEnabledPreference(controller.preferences, enabledKey, hadEnabledPreference, wasEnabled);
+                    PluginArchiveHelper.deleteRecursive(targetDir);
+                    if (backupDir != null && backupDir.exists()
+                            && PluginArchiveHelper.copyTree(backupDir, targetDir)) {
+                        restorePluginSettings(pluginId, previousSettings);
+                        try {
+                            boolean restoreActive = previousPlugin == null ? wasEnabled : wasActive;
+                            boolean restoredDex = previousPlugin != null
+                                    && com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(targetDir) != null
+                                    && PluginArchiveHelper.findMain(targetDir) == null;
+                            if (restoredDex) {
+                                controller.plugins.put(pluginId, previousPlugin);
+                                com.exteragram.messenger.plugins.dex.DexPluginsEngine.INSTANCE
+                                        .setPluginEnabled(pluginId, restoreActive, null);
+                            } else {
+                                loadPlugin(pluginId, targetDir.getAbsolutePath(), previousPlugin, null, restoreActive, false, null);
+                            }
+                            if (!restoreActive && previousPlugin != null) {
+                                previousPlugin.setError(previousError);
+                            }
+                        } catch (Throwable reloadError) {
+                            cleanUpFailedLoad(pluginId, reloadError);
+                            if (previousPlugin != null) {
+                                previousPlugin.setEnabled(false);
+                                previousPlugin.setError(reloadError);
+                                controller.plugins.put(pluginId, previousPlugin);
+                            }
+                            t.addSuppressed(reloadError);
+                        }
+                    } else if (legacyBackup != null && legacyBackup.isFile()) {
+                        try {
+                            copyPluginFile(legacyBackup, legacyFile);
+                            restorePluginSettings(pluginId, previousSettings);
+                            boolean restoreActive = previousPlugin == null ? wasEnabled : wasActive;
+                            loadPlugin(pluginId, legacyFile.getAbsolutePath(), previousPlugin, null, restoreActive, false, null);
+                        } catch (Throwable reloadError) {
+                            t.addSuppressed(reloadError);
+                        }
+                    } else if (cancelled) {
+                        controller.plugins.remove(pluginId);
+                    } else {
+                        controller.preferences.edit().putBoolean(enabledKey, false).apply();
+                    }
+                    if (legacyDexBackup != null && legacyDexBackup.isFile() && legacyDex != null) {
+                        try {
+                            copyPluginFile(legacyDexBackup, legacyDex);
+                            if (previousPlugin != null && wasActive) {
+                                controller.plugins.put(pluginId, previousPlugin);
+                                com.exteragram.messenger.plugins.dex.DexPluginsEngine.INSTANCE
+                                        .setPluginEnabled(pluginId, true, null);
+                            }
+                        } catch (Throwable restoreError) {
+                            t.addSuppressed(restoreError);
+                        }
+                    }
+                }
+                FileLog.e("Failed to install plugin archive " + archiveDir, t);
+                error = cancelled ? INSTALL_CANCELLED : stackTraceToString(t);
+            } finally {
+                PluginArchiveHelper.deleteRecursive(backupDir);
+                deleteFileIfExists(legacyBackup);
+                deleteFileIfExists(legacyDexBackup);
+                controller.notifyPluginsChanged();
+                if (callback != null) {
+                    String result = error;
+                    AndroidUtilities.runOnUIThread(() -> callback.run(result));
+                }
+            }
+        });
+    }
+
+    /** Values of the legacy {@code plugin_settings_<id>} SharedPreferences file. */
+    public Map<String, Object> readLegacySettings(String pluginId) {
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        if (TextUtils.isEmpty(pluginId) || ApplicationLoader.applicationContext == null) {
+            return result;
+        }
+        try {
+            SharedPreferences legacy = ApplicationLoader.applicationContext.getSharedPreferences(
+                    PluginsConstants.SETTINGS_PREFS_PREFIX + pluginId, android.content.Context.MODE_PRIVATE);
+            for (Map.Entry<String, ?> entry : legacy.getAll().entrySet()) {
+                Object value = entry.getValue();
+                if (value instanceof java.util.Set) {
+                    // JSON has no set type; keep the values as a list.
+                    value = new ArrayList<>((java.util.Set<?>) value);
+                }
+                result.put(entry.getKey(), value);
+            }
+        } catch (Throwable t) {
+            FileLog.e("Failed to read legacy settings of " + pluginId, t);
+        }
+        return result;
+    }
+
+    private void restorePluginSettings(String pluginId, Map<String, Object> settings) {
+        if (settings == null || settings.isEmpty()) {
+            return;
+        }
+        try {
+            Python python = getPython();
+            if (python == null) {
+                return;
+            }
+            python.getModule("plugin_settings").callAttr("set_all_settings", pluginId, settings);
+            settingsCache.remove(pluginId);
+            getPluginsController().loadPluginSettings(pluginId);
+        } catch (Throwable t) {
+            FileLog.e("Failed to restore settings of " + pluginId, t);
+        }
+    }
+
+    /**
+     * Merges the legacy {@code plugin_settings_<id>} preferences into the JSON settings store
+     * without dropping the legacy file, so an upgraded plugin keeps every old setting.
+     */
+    private void migrateLegacyPluginSettings() {
+        File pluginsDir = getPluginsController().pluginsDir;
+        if (pluginsDir == null) {
+            return;
+        }
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        File[] entries = pluginsDir.listFiles();
+        if (entries != null) {
+            for (File entry : entries) {
+                if (entry.isDirectory() && isPluginDirectory(entry)) {
+                    ids.add(entry.getName());
+                } else if (entry.isFile() && entry.getName().endsWith(".py")) {
+                    ids.add(entry.getName().substring(0, entry.getName().length() - 3));
+                }
+            }
+        }
+        for (String id : ids) {
+            Map<String, Object> legacy = readLegacySettings(id);
+            if (legacy.isEmpty()) {
+                continue;
+            }
+            try {
+                Python python = getPython();
+                if (python == null) {
+                    return;
+                }
+                PyObject store = python.getModule("plugin_settings");
+                PyObject existingObject = store.callAttr("get_all_settings", id);
+                Map<String, Object> merged = new java.util.LinkedHashMap<>();
+                if (existingObject != null) {
+                    for (Map.Entry<PyObject, PyObject> entry : existingObject.asMap().entrySet()) {
+                        if (entry.getKey() != null && entry.getValue() != null) {
+                            merged.put(entry.getKey().toString(), entry.getValue().toJava(Object.class));
+                        }
+                    }
+                }
+                boolean changed = false;
+                for (Map.Entry<String, Object> entry : legacy.entrySet()) {
+                    if (!merged.containsKey(entry.getKey())) {
+                        merged.put(entry.getKey(), entry.getValue());
+                        changed = true;
+                    }
+                }
+                if (changed) {
+                    store.callAttr("set_all_settings", id, merged);
+                    FileLog.d("Migrated legacy settings of plugin " + id);
+                }
+            } catch (Throwable t) {
+                FileLog.e("Failed to migrate legacy settings of plugin " + id, t);
+            }
+        }
+    }
+
     /** Compare the confirmation sheet's metadata with a non-executing parse of the snapshot/stage. */
     public static boolean matchesInstallMetadata(Plugin displayed, Plugin parsed) {
         return displayed != null && parsed != null
@@ -1709,6 +2328,12 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 && displayed.getRequirements().equals(parsed.getRequirements());
     }
 
+    /** Installed plugin payload: a directory for the new format, a .py file for legacy ones. */
+    private File getInstalledPluginPath(String pluginId) {
+        File dir = getPluginDir(pluginId);
+        return dir != null && dir.isDirectory() ? dir : new File(getPluginsController().pluginsDir, pluginId + ".py");
+    }
+
     private static void verifyPluginHash(File file, String expectedSha256) throws Exception {
         if (expectedSha256 != null && !expectedSha256.equalsIgnoreCase(pluginSha256(file))) {
             throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
@@ -1716,6 +2341,13 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     }
 
     private static String pluginSha256(File file) throws Exception {
+        if (file != null && file.isDirectory()) {
+            String hash = PluginArchiveHelper.treeSha256(file);
+            if (hash == null) {
+                throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+            }
+            return hash;
+        }
         if (!file.isFile() || file.length() > MAX_PLUGIN_FILE_BYTES) {
             throw new IOException(PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
         }
@@ -1773,6 +2405,181 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         edit.apply();
     }
 
+    /** Validates a plugin source: a single file, a directory plugin or an .elyx/.eaf archive. */
+    public PluginsController.PluginValidationResult validatePlugin(File source) {
+        if (source == null || !source.exists()) {
+            return new PluginsController.PluginValidationResult(null, "Plugin file not found.");
+        }
+        if (source.isDirectory()) {
+            return validatePluginFromDirectory(source, PluginArchiveHelper.findMain(source));
+        }
+        if (PluginArchiveHelper.isZip(source)) {
+            File temp = new File(ApplicationLoader.applicationContext.getCacheDir(),
+                    "validate_" + System.currentTimeMillis());
+            try {
+                PluginArchiveHelper.Unpacked unpacked = PluginArchiveHelper.unpackArchive(source, temp);
+                if (unpacked == null || !unpacked.isValid()) {
+                    return new PluginsController.PluginValidationResult(null, "Cannot unpack plugin archive.");
+                }
+                return validatePluginFromDirectory(unpacked.dir, unpacked.mainFile);
+            } finally {
+                PluginArchiveHelper.deleteRecursive(temp);
+            }
+        }
+        return validatePluginFromFile(source.getAbsolutePath());
+    }
+
+    public PluginsController.PluginValidationResult validatePluginFromDirectory(File dir, File mainFile) {
+        if (dir == null || !dir.isDirectory()) {
+            return new PluginsController.PluginValidationResult(null, "Plugin directory not found.");
+        }
+        if (mainFile == null || !mainFile.isFile()) {
+            return new PluginsController.PluginValidationResult(null, "Plugin archive has no Python module.");
+        }
+        if (getPython() == null) {
+            String err = lastPythonError;
+            return new PluginsController.PluginValidationResult(null, err == null
+                    ? "Python engine is initializing or was not started; try again in a moment."
+                    : "Python engine failed to start: " + err);
+        }
+        try {
+            Map<String, String> metadata = readDirectoryMetadata(dir, mainFile);
+            return buildValidatedPlugin(metadata, dir.getAbsolutePath());
+        } catch (PyException e) {
+            FileLog.e("Failed to parse metadata from " + dir + ". Error: " + e.getMessage(), e);
+            return new PluginsController.PluginValidationResult(null, e.getMessage());
+        } catch (Throwable t) {
+            FileLog.e("Unexpected error validating plugin " + dir, t);
+            return new PluginsController.PluginValidationResult(null, t.getMessage());
+        }
+    }
+
+    /**
+     * Metadata of a directory plugin. {@code metainfo.json} (the Elyx format) wins over the
+     * docstring metadata of the main module, which is still parsed for legacy plugins.
+     */
+    private Map<String, String> readDirectoryMetadata(File dir, File mainFile) {
+        Map<String, String> result = readDeclaredMetadata(dir);
+        if (mainFile != null) {
+            try {
+                Map<String, String> parsed = parsePluginMetadata(mainFile.getAbsolutePath());
+                for (Map.Entry<String, String> entry : parsed.entrySet()) {
+                    result.putIfAbsent(entry.getKey(), entry.getValue());
+                }
+            } catch (Throwable t) {
+                if (result.isEmpty()) {
+                    throw t;
+                }
+                FileLog.e("Failed to parse main module metadata of " + dir, t);
+            }
+        }
+        return result;
+    }
+
+    /** Metadata files carried by an archive (Elyx metainfo, DEX plugin.json, legacy plugin.ini). */
+    private Map<String, String> readDeclaredMetadata(File dir) {
+        Map<String, String> result = new java.util.LinkedHashMap<>();
+        if (dir == null) {
+            return result;
+        }
+        for (String name : new String[]{"metainfo.json", "meta.json", "plugin.json", "manifest.json"}) {
+            File metainfo = new File(dir, name);
+            if (!metainfo.isFile()) {
+                continue;
+            }
+            try {
+                org.json.JSONObject json = new org.json.JSONObject(
+                        new String(java.nio.file.Files.readAllBytes(metainfo.toPath()), StandardCharsets.UTF_8));
+                java.util.Iterator<String> keys = json.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    Object value = json.opt(key);
+                    if (value == null || value == org.json.JSONObject.NULL) {
+                        continue;
+                    }
+                    result.put(metadataKey(key), metadataValue(key, value));
+                }
+            } catch (Throwable t) {
+                FileLog.e("Failed to parse " + name + " of " + dir, t);
+            }
+            if (!result.isEmpty()) {
+                break;
+            }
+        }
+        File ini = new File(dir, "plugin.ini");
+        if (result.isEmpty() && ini.isFile()) {
+            try {
+                for (String line : java.nio.file.Files.readAllLines(ini.toPath(), StandardCharsets.UTF_8)) {
+                    int eq = line.indexOf('=');
+                    if (eq > 0) {
+                        result.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+                    }
+                }
+            } catch (Throwable t) {
+                FileLog.e("Failed to parse plugin.ini of " + dir, t);
+            }
+        }
+        if (!result.containsKey("requirements")) {
+            File requirements = new File(dir, "requirements.txt");
+            if (requirements.isFile()) {
+                try {
+                    StringBuilder joined = new StringBuilder();
+                    for (String line : java.nio.file.Files.readAllLines(requirements.toPath(), StandardCharsets.UTF_8)) {
+                        String value = line.trim();
+                        if (value.isEmpty() || value.startsWith("#")) {
+                            continue;
+                        }
+                        if (joined.length() > 0) {
+                            joined.append(',');
+                        }
+                        joined.append(value);
+                    }
+                    if (joined.length() > 0) {
+                        result.put("requirements", joined.toString());
+                    }
+                } catch (Throwable t) {
+                    FileLog.e("Failed to parse requirements.txt of " + dir, t);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static String metadataKey(String key) {
+        if (key == null) {
+            return "";
+        }
+        String normalized = key.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("appversion".equals(normalized)) {
+            return "app_version";
+        }
+        if ("minversion".equals(normalized)) {
+            return "min_version";
+        }
+        if ("sdkversion".equals(normalized)) {
+            return "sdk_version";
+        }
+        return normalized;
+    }
+
+    private static String metadataValue(String key, Object value) {
+        if (value instanceof org.json.JSONArray) {
+            org.json.JSONArray array = (org.json.JSONArray) value;
+            // Requirements may contain commas (version ranges), so array items are
+            // separated by newlines and split accordingly.
+            String separator = "requirements".equals(metadataKey(key)) ? "\n" : ",";
+            StringBuilder builder = new StringBuilder();
+            for (int i = 0; i < array.length(); i++) {
+                if (builder.length() > 0) {
+                    builder.append(separator);
+                }
+                builder.append(array.optString(i));
+            }
+            return builder.toString();
+        }
+        return String.valueOf(value);
+    }
+
     public PluginsController.PluginValidationResult validatePluginFromFile(String filePath) {
         File file = new File(filePath);
         if (!file.isFile()) {
@@ -1788,45 +2595,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     : "Python engine failed to start: " + err);
         }
         try {
-            Map<String, String> pluginMetadata = parsePluginMetadata(filePath);
-            String pluginId = pluginMetadata.get("id");
-            String pluginName = pluginMetadata.get("name");
-            if (TextUtils.isEmpty(pluginId) || TextUtils.isEmpty(pluginName)) {
-                return new PluginsController.PluginValidationResult(null, "Plugin metadata must contain non-empty '__id__' and '__name__'.");
-            }
-            if (!pluginId.matches("^[a-zA-Z][a-zA-Z0-9_-]{1,31}$")) {
-                return new PluginsController.PluginValidationResult(null, "Plugin '__id__' must be 2-32 characters long, start with a letter, and contain only latin letters, numbers, dashes and underscores.");
-            }
-            String appVersion = pluginMetadata.get("app_version");
-            String minVersion = pluginMetadata.get("min_version");
-            if (!TextUtils.isEmpty(appVersion) && !matchesVersionRequirement(BuildVars.BUILD_VERSION_STRING, appVersion)) {
-                return new PluginsController.PluginValidationResult(null, "Plugin requires app version " + appVersion + ". Current is " + BuildVars.BUILD_VERSION_STRING);
-            }
-            if (minVersion != null) {
-                String minimum = parseMinimumVersion(minVersion);
-                if (minimum == null) {
-                    return new PluginsController.PluginValidationResult(null, LocaleController.getString(R.string.InvalidFormatError) + ": __min_version__");
-                }
-                if (!SharedConfig.versionBiggerOrEqual(BuildConfig.OFFICIAL_VERSION, minimum)) {
-                    return new PluginsController.PluginValidationResult(null, "Plugin requires app version " + minimum + " or higher. Current is " + BuildVars.BUILD_VERSION_STRING);
-                }
-            }
-            String sdkVersion = pluginMetadata.get("sdk_version");
-            if (!TextUtils.isEmpty(sdkVersion) && !matchesVersionRequirement(SDK_VERSION, sdkVersion)) {
-                return new PluginsController.PluginValidationResult(null, "Plugin requires SDK version " + sdkVersion + ". Current is " + SDK_VERSION);
-            }
-            Plugin plugin = new Plugin(pluginId, pluginName);
-            plugin.setEngine(PluginsConstants.PYTHON);
-            plugin.setAuthor(pluginMetadata.getOrDefault("author", LocaleController.getString(R.string.PluginNoAuthor)));
-            plugin.setDescription(pluginMetadata.getOrDefault("description", LocaleController.getString(R.string.PluginNoDescription)));
-            plugin.setIcon(pluginMetadata.get("icon"));
-            plugin.setVersion(pluginMetadata.getOrDefault("version", "1.0"));
-            plugin.setAppVersion(appVersion);
-            plugin.setSdkVersion(!TextUtils.isEmpty(sdkVersion) ? sdkVersion : "v" + SDK_VERSION);
-            plugin.setRequirements(splitRequirements(pluginMetadata.get("requirements")));
-            plugin.setMinVersion(minVersion);
-            plugin.setEnabled(getPluginsController().preferences.getBoolean(PluginsController.PREF_PLUGIN_ENABLED_KEY_PREFIX + pluginId, false));
-            return new PluginsController.PluginValidationResult(plugin, null);
+            return buildValidatedPlugin(parsePluginMetadata(filePath), filePath);
         } catch (PyException e) {
             FileLog.e("Failed to parse metadata from " + filePath + ". Error: " + e.getMessage(), e);
             return new PluginsController.PluginValidationResult(null, e.getMessage());
@@ -1834,6 +2603,80 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             FileLog.e("Unexpected error validating plugin " + filePath, t);
             return new PluginsController.PluginValidationResult(null, t.getMessage());
         }
+    }
+
+    private PluginsController.PluginValidationResult buildValidatedPlugin(Map<String, String> pluginMetadata, String source) {
+        String pluginId = pluginMetadata.get("id");
+        String pluginName = pluginMetadata.get("name");
+        if (TextUtils.isEmpty(pluginId) || TextUtils.isEmpty(pluginName)) {
+            return new PluginsController.PluginValidationResult(null, "Plugin metadata must contain non-empty '__id__' and '__name__'.");
+        }
+        if (!pluginId.matches("^[a-zA-Z][a-zA-Z0-9_-]{1,31}$")) {
+            return new PluginsController.PluginValidationResult(null, "Plugin '__id__' must be 2-32 characters long, start with a letter, and contain only latin letters, numbers, dashes and underscores.");
+        }
+        String appVersion = pluginMetadata.get("app_version");
+        String minVersion = pluginMetadata.get("min_version");
+        if (!TextUtils.isEmpty(appVersion) && !matchesVersionRequirement(BuildVars.BUILD_VERSION_STRING, appVersion)) {
+            return new PluginsController.PluginValidationResult(null, "Plugin requires app version " + appVersion + ". Current is " + BuildVars.BUILD_VERSION_STRING);
+        }
+        if (minVersion != null) {
+            String minimum = parseMinimumVersion(minVersion);
+            if (minimum == null) {
+                return new PluginsController.PluginValidationResult(null, LocaleController.getString(R.string.InvalidFormatError) + ": __min_version__");
+            }
+            if (!SharedConfig.versionBiggerOrEqual(BuildConfig.OFFICIAL_VERSION, minimum)) {
+                return new PluginsController.PluginValidationResult(null, "Plugin requires app version " + minimum + " or higher. Current is " + BuildVars.BUILD_VERSION_STRING);
+            }
+        }
+        String sdkVersion = pluginMetadata.get("sdk_version");
+        if (!TextUtils.isEmpty(sdkVersion) && !matchesVersionRequirement(SDK_VERSION, sdkVersion)) {
+            return new PluginsController.PluginValidationResult(null, "Plugin requires SDK version " + sdkVersion + ". Current is " + SDK_VERSION);
+        }
+        Plugin plugin = new Plugin(pluginId, pluginName);
+        plugin.setEngine(PluginsConstants.PYTHON);
+        plugin.setAuthor(pluginMetadata.getOrDefault("author", LocaleController.getString(R.string.PluginNoAuthor)));
+        plugin.setDescription(pluginMetadata.getOrDefault("description", LocaleController.getString(R.string.PluginNoDescription)));
+        plugin.setIcon(pluginMetadata.get("icon"));
+        plugin.setVersion(pluginMetadata.getOrDefault("version", "1.0"));
+        plugin.setAppVersion(appVersion);
+        plugin.setSdkVersion(!TextUtils.isEmpty(sdkVersion) ? sdkVersion : "v" + SDK_VERSION);
+        plugin.setRequirements(splitRequirements(pluginMetadata.get("requirements")));
+        plugin.setMinVersion(minVersion);
+        List<String> permissions = splitRequirements(pluginMetadata.get("permissions"));
+        plugin.permissions = app.exteraless.plugins.PluginPermissions.sanitize(permissions);
+        plugin.permissionsDeclared = pluginMetadata.containsKey("permissions");
+        String requiresRaw = pluginMetadata.get("requires");
+        if (!TextUtils.isEmpty(requiresRaw)) {
+            try {
+                org.json.JSONObject json = new org.json.JSONObject(requiresRaw);
+                Map<String, String[]> requires = new java.util.LinkedHashMap<>();
+                java.util.Iterator<String> keys = json.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    Object value = json.opt(key);
+                    String version = null;
+                    String url = null;
+                    if (value instanceof org.json.JSONObject) {
+                        org.json.JSONObject dependency = (org.json.JSONObject) value;
+                        version = dependency.optString("min_version", dependency.optString("version", null));
+                        url = dependency.optString("url", null);
+                    } else if (value instanceof org.json.JSONArray) {
+                        org.json.JSONArray array = (org.json.JSONArray) value;
+                        version = array.length() > 0 ? array.optString(0, null) : null;
+                        url = array.length() > 1 ? array.optString(1, null) : null;
+                    } else if (value != null && value != org.json.JSONObject.NULL) {
+                        version = String.valueOf(value);
+                    }
+                    requires.put(key, new String[]{version, url});
+                }
+                plugin.setRequires(requires);
+            } catch (Throwable t) {
+                FileLog.e("Failed to parse plugin requires of " + pluginId, t);
+            }
+        }
+        plugin.setEnabled(getPluginsController().preferences.getBoolean(PluginsController.PREF_PLUGIN_ENABLED_KEY_PREFIX + pluginId, false));
+        FileLog.d("Validated plugin " + pluginId + " from " + source + " (permissions=" + plugin.permissions + ")");
+        return new PluginsController.PluginValidationResult(plugin, null);
     }
 
     @Override
@@ -2047,6 +2890,21 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         }
     }
 
+    /** Static capability scan of a plugin source/archive, as JSON (see extera_utils.capability_scan). */
+    public String scanCapabilitiesJson(String path) {
+        if (TextUtils.isEmpty(path) || getPython() == null) {
+            return null;
+        }
+        try {
+            PyObject result = getPython().getModule("extera_utils.capability_scan")
+                    .callAttr("scan_json", path);
+            return result != null ? result.toString() : null;
+        } catch (Throwable t) {
+            FileLog.e("Failed to scan capabilities of " + path, t);
+            return null;
+        }
+    }
+
     public boolean dispatchIntentHook(Intent intent, boolean before) {
         if (!sdkInitialized || ExteraConfig.pluginsSafeMode || intent == null) {
             return false;
@@ -2106,6 +2964,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     }
 
     private PyObject callAccountHook(int account, PyObject plugin, String method, Object... args) {
+        app.exteraless.plugins.PythonThreadState.onCall();
         PyObject dispatcher = accountHookDispatcher;
         if (dispatcher == null) {
             return plugin.callAttr(method, args);
@@ -2204,6 +3063,26 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             FileLog.e("Python engine not initialized, cannot parse metadata for " + filePath);
             return result;
         }
+        if (PluginArchiveHelper.isZip(file)) {
+            File temp = new File(ApplicationLoader.applicationContext.getCacheDir(),
+                    "meta_" + System.currentTimeMillis());
+            try {
+                PluginArchiveHelper.Unpacked unpacked = PluginArchiveHelper.unpackArchive(file, temp);
+                if (unpacked == null) {
+                    throw new IllegalArgumentException("Cannot unpack plugin archive");
+                }
+                result.putAll(readDeclaredMetadata(unpacked.dir));
+                if (unpacked.mainFile != null) {
+                    Map<String, String> fromMain = parsePluginMetadata(unpacked.mainFile.getAbsolutePath());
+                    for (Map.Entry<String, String> entry : fromMain.entrySet()) {
+                        result.putIfAbsent(entry.getKey(), entry.getValue());
+                    }
+                }
+                return result;
+            } finally {
+                PluginArchiveHelper.deleteRecursive(temp);
+            }
+        }
         try {
             PyObject metadata = getPython().getModule("extera_utils.metadata_parser").callAttr("get_metadata", filePath);
             if (metadata != null) {
@@ -2227,7 +3106,8 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         if (TextUtils.isEmpty(requirementsValue)) {
             return requirements;
         }
-        for (String part : requirementsValue.split(",")) {
+        for (String part : requirementsValue.contains("\n")
+                ? requirementsValue.split("\n") : requirementsValue.split(",")) {
             String value = part != null ? part.trim() : null;
             if (!TextUtils.isEmpty(value)) {
                 requirements.add(value);
@@ -2252,7 +3132,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         return version;
     }
 
-    private static boolean matchesVersionRequirement(String currentVersion, String requirement) {
+    public static boolean matchesVersionRequirement(String currentVersion, String requirement) {
         if (TextUtils.isEmpty(currentVersion) || TextUtils.isEmpty(requirement)) {
             return true;
         }
@@ -2295,7 +3175,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         return true;
     }
 
-    private static int compareVersions(String left, String right) {
+    public static int compareVersions(String left, String right) {
         String[] leftParts = left.replaceFirst("^v", "").split("\\.");
         String[] rightParts = right.replaceFirst("^v", "").split("\\.");
         int length = Math.max(leftParts.length, rightParts.length);
@@ -2450,6 +3330,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     @Override
     public String getPluginPath(String pluginId) {
+        File dir = getPluginDir(pluginId);
+        if (dir != null && dir.isDirectory()) {
+            return dir.getAbsolutePath();
+        }
         return getPluginsController().pluginsDir.getAbsolutePath() + File.separator + pluginId + ".py";
     }
 
@@ -2459,15 +3343,37 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         PipController.INSTANCE.uninstallDependencies(pluginId);
         pruneDependencyPaths();
         getPluginsController().plugins.remove(pluginId);
+        // Clear stored settings first: the settings writer recreates the plugin directory.
+        getPluginsController().clearPluginSettingsPreferences(pluginId);
+        File dir = getPluginDir(pluginId);
+        if (dir != null) {
+            PluginArchiveHelper.deleteRecursive(dir);
+        }
         File file = new File(getPluginsController().pluginsDir, pluginId + ".py");
         if (file.exists()) {
             //noinspection ResultOfMethodCallIgnored
             file.delete();
         }
+        for (String extension : new String[]{PluginsConstants.PLUGINS_EXT_ELYX, PluginsConstants.PLUGINS_EXT_EAF, PluginsConstants.PLUGINS_EXT_DEX}) {
+            File archive = new File(getPluginsController().pluginsDir, pluginId + extension);
+            if (archive.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                archive.delete();
+            }
+        }
         if (PluginsController.isPluginPinned(pluginId)) {
             PluginsController.setPluginPinned(pluginId, false);
         }
-        getPluginsController().clearPluginSettingsPreferences(pluginId);
+        SharedPreferences legacy = ApplicationLoader.applicationContext != null
+                ? ApplicationLoader.applicationContext.getSharedPreferences(
+                PluginsConstants.SETTINGS_PREFS_PREFIX + pluginId, android.content.Context.MODE_PRIVATE)
+                : null;
+        if (legacy != null) {
+            legacy.edit().clear().apply();
+        }
+        app.exteraless.plugins.PluginPermissions.clear(pluginId);
+        app.exteraless.plugins.PluginTrustLevel.clear(pluginId);
+        app.exteraless.plugins.PluginCapabilityScan.clear(pluginId);
         getPluginsController().notifyPluginsChanged();
         if (callback != null) {
             AndroidUtilities.runOnUIThread(() -> callback.run(null));
@@ -2482,7 +3388,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             if (TextUtils.isEmpty(pluginName) && file.exists()) {
                 pluginName = file.getName();
             }
-            PluginsController.PluginValidationResult validationResult = validatePluginFromFile(pluginInstallParams.filePath);
+            PluginsController.PluginValidationResult validationResult = pluginInstallParams.archiveDir != null
+                    ? validatePluginFromDirectory(new File(pluginInstallParams.archiveDir),
+                            PluginArchiveHelper.findMain(new File(pluginInstallParams.archiveDir)))
+                    : validatePlugin(file);
             String finalPluginName = pluginName;
             AndroidUtilities.runOnUIThread(() -> {
                 if (baseFragment == null || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
@@ -2617,9 +3526,17 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             //noinspection ResultOfMethodCallIgnored
             tempDir.mkdirs();
         }
-        File outputFile = new File(tempDir, pluginId + PluginsConstants.PLUGINS_EXT);
+        File pluginDir = getPluginDir(pluginId);
+        boolean directoryPlugin = pluginDir != null && pluginDir.isDirectory();
+        File outputFile = new File(tempDir, pluginId + (directoryPlugin ? PluginsConstants.PLUGINS_EXT_ELYX : PluginsConstants.PLUGINS_EXT));
         try {
-            copyFile(pluginPath, outputFile);
+            if (directoryPlugin) {
+                if (!PluginArchiveHelper.zipTree(pluginDir, outputFile)) {
+                    throw new IOException("Cannot pack plugin directory");
+                }
+            } else {
+                copyFile(pluginPath, outputFile);
+            }
             Uri uri = FileProvider.getUriForFile(lastFragment.getContext(), ApplicationLoader.getApplicationId() + ".provider", outputFile);
             Intent intent = new Intent(Intent.ACTION_SEND);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -2643,9 +3560,17 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
         }
-        File outputFile = new File(dir, pluginId + PluginsConstants.PLUGINS_EXT);
+        File pluginDir = getPluginDir(pluginId);
+        boolean directoryPlugin = pluginDir != null && pluginDir.isDirectory();
+        File outputFile = new File(dir, pluginId + (directoryPlugin ? PluginsConstants.PLUGINS_EXT_ELYX : PluginsConstants.PLUGINS_EXT));
         try {
-            copyFile(getPluginPath(pluginId), outputFile);
+            if (directoryPlugin) {
+                if (!PluginArchiveHelper.zipTree(pluginDir, outputFile)) {
+                    throw new IOException("Cannot pack plugin directory");
+                }
+            } else {
+                copyFile(getPluginPath(pluginId), outputFile);
+            }
             Uri uri = FileProvider.getUriForFile(lastFragment.getContext(), ApplicationLoader.getApplicationId() + ".provider", outputFile);
             Intent intent = new Intent(Intent.ACTION_SEND);
             intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
@@ -2664,8 +3589,8 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         if (lastFragment == null) {
             return;
         }
-        File file = new File(getPluginPath(pluginId));
-        if (file.exists()) {
+        File file = getPluginMainFile(pluginId);
+        if (file != null && file.exists()) {
             PluginFileViewer.getInstance().open(lastFragment, file, pluginId + ".plugin");
         }
     }

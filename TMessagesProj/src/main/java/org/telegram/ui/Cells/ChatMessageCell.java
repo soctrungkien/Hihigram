@@ -15136,7 +15136,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (lowerCase.endsWith(".icons")) {
             return MediaActionDrawable.ICON_STICKERS;
         }
-        if (lowerCase.endsWith(".plugin")) {
+        if (lowerCase.endsWith(".plugin") || lowerCase.endsWith(".elyx") || lowerCase.endsWith(".eaf") || lowerCase.endsWith(".dex")) {
             return MediaActionDrawable.ICON_PLUGIN;
         }
         int fileIconId = PluginsController.getFileIconId(documentName);

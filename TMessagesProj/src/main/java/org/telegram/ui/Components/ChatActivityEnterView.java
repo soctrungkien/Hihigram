@@ -9200,6 +9200,28 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             flags |= EditorInfoCompat.IME_FLAG_NO_PERSONALIZED_LEARNING;
         }
         messageEditText.setIncludeFontPadding(false);
+        messageEditText.setShowDisableMarkdown(true);
+        messageEditText.setInlineMath(new app.exteraless.math.InlineMathController(messageEditText, new app.exteraless.math.InlineMathController.Delegate() {
+            @Override
+            public int accentColor() {
+                return getThemedColor(Theme.key_chat_messagePanelCursor);
+            }
+
+            @Override
+            public int account() {
+                return currentAccount;
+            }
+
+            @Override
+            public void runProgrammatic(Runnable action) {
+                innerTextChange = 2;
+                try {
+                    action.run();
+                } finally {
+                    innerTextChange = 0;
+                }
+            }
+        }));
         messageEditText.setImeOptions(flags);
         messageEditText.setInputType(commonInputType = (messageEditText.getInputType() | EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES | EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE));
         updateFieldHint(false);
@@ -9280,7 +9302,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             @Override
             public boolean onEditorAction(TextView textView, int i, KeyEvent keyEvent) {
                 if (i == EditorInfo.IME_ACTION_SEND) {
-                    sendMessage();
+                    if (editingMessageObject != null) {
+                        doneEditingMessage();
+                    } else {
+                        sendMessage();
+                    }
                     return true;
                 } else if (keyEvent != null && i == EditorInfo.IME_NULL) {
                     if (!keyEvent.isShiftPressed() && (sendByEnter ? !keyEvent.isCtrlPressed() : keyEvent.isCtrlPressed()) && keyEvent.getAction() == KeyEvent.ACTION_DOWN && editingMessageObject == null) {
@@ -12032,7 +12058,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             dictVoiceForbidden = chat != null ? !ChatObject.canSendVoice(chat) : userFull.voice_messages_forbidden; // a user's forbids both
             dictVideoAllowed = chat != null && ChatObject.canSendRoundVideo(chat) && hasRecordVideo;
         }
-        dictHoldMode = dictVoiceForbidden && sendPlainEnabled && !isLiveComment && org.telegram.ui.Dictation.Dictation.canReplaceVoice(getContext());
+        dictHoldMode = dictVoiceForbidden && sendPlainEnabled && !isLiveComment && !(NekoConfig.useChatAttachMediaMenu.Bool() && !isStories) && org.telegram.ui.Dictation.Dictation.canReplaceVoice(getContext());
         audioVideoButtonContainerForbidden = dictAvForbidden && !dictHoldMode;
         dictPinRecordPanel();
         if (dictVoiceForbidden && !dictModelsListening) { // the server's model list may come later: asked again then
@@ -13472,6 +13498,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
     }
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm, SendMessageInternalParams internalParams) {
+        if (app.exteraless.privacy.BotAccountRouter.guardComposer(parentFragment, currentAccount, dialog_id)) return true;
         if (internalParams.hihigramSnapshot != null && !internalParams.hihigramSnapshot.isValid()) {
             return true;
         }

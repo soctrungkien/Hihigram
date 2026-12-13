@@ -15,6 +15,7 @@ public class PyMethodReplacement extends XC_MethodReplacement implements AutoClo
     private final String pluginId;
     private final PyObject pythonCallback;
     private final PyObject replaceHook;
+    private final HookStats stats;
 
     private volatile boolean disabled;
     private volatile boolean closed;
@@ -33,6 +34,7 @@ public class PyMethodReplacement extends XC_MethodReplacement implements AutoClo
         }
         this.pluginId = pluginId;
         this.pythonCallback = pythonCallback;
+        this.stats = new HookStats(pluginId, "replace");
         this.replaceHook = pythonCallback.get(PluginsConstants.Xposed.REPLACE_HOOKED_METHOD);
         if (this.replaceHook == null) {
             throw new IllegalArgumentException("Python callback object must contain a method named 'replaceHookedMethod'");
@@ -41,11 +43,14 @@ public class PyMethodReplacement extends XC_MethodReplacement implements AutoClo
 
     @Override
     public Object replaceHookedMethod(XC_MethodHook.MethodHookParam param) {
-        if (disabled || !PluginsController.getInstance().isPluginActive(pluginId)) {
+        if (disabled || !PluginsController.getInstance().isPluginActive(pluginId)
+                || !HookGate.allows(pluginId, param.method)) {
             // Fall back to the original implementation, otherwise a primitive return type would be
             // unboxed from null and blow up inside the host method instead of here.
             return XposedBridge.invokeOriginalMethod(param.method, param.thisObject, param.args);
         }
+        stats.setTarget(param.method);
+        long startNs = stats.begin();
         PyObject result = null;
         try {
             result = replaceHook.call(param);
@@ -54,6 +59,7 @@ public class PyMethodReplacement extends XC_MethodReplacement implements AutoClo
             handleHookError(t);
             return null;
         } finally {
+            stats.end(startNs);
             if (result != null) {
                 result.close();
             }
@@ -77,5 +83,9 @@ public class PyMethodReplacement extends XC_MethodReplacement implements AutoClo
             return;
         }
         FileLog.e("Plugin '" + pluginId + "' crashed in replaceHookedMethod: " + t.getMessage(), t);
+        try {
+            app.exteraless.plugins.PluginLog.append(pluginId, "E", "crashed in replaceHookedMethod: " + t.getMessage());
+        } catch (Throwable ignored) {
+        }
     }
 }

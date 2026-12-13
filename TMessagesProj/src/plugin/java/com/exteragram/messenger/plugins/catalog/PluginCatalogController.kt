@@ -965,10 +965,16 @@ class PluginCatalogController private constructor(private val account: Int) :
 
         private fun isSupported(fileName: String): Boolean = getEngine(fileName) != null
 
-        private fun getMetadataSizeLimit(fileName: String): Long? = when (getEngine(fileName)) {
-            null -> null
-            is PythonPluginsEngine -> MAX_METADATA_FILE_SIZE
-            else -> MAX_ARCHIVE_METADATA_FILE_SIZE
+        private fun getMetadataSizeLimit(fileName: String): Long? {
+            if (getEngine(fileName) == null) {
+                return null
+            }
+            val lower = fileName.lowercase()
+            return if (lower.endsWith(".elyx") || lower.endsWith(".eaf") || lower.endsWith(".dex")) {
+                MAX_ARCHIVE_METADATA_FILE_SIZE
+            } else {
+                MAX_METADATA_FILE_SIZE
+            }
         }
 
         private fun probeFile(fileName: String) = File("plugin." + fileName.substringAfterLast('.', "").lowercase())

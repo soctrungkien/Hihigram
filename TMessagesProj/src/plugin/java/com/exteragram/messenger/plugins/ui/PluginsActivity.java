@@ -19,6 +19,7 @@ import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.plugins.Plugin;
 import com.exteragram.messenger.plugins.PluginsConstants;
 import com.exteragram.messenger.plugins.PluginsController;
+import com.exteragram.messenger.plugins.PythonPluginsEngine;
 import com.exteragram.messenger.plugins.catalog.PluginCatalogController;
 import com.exteragram.messenger.plugins.catalog.ui.PluginCatalogActivity;
 import com.exteragram.messenger.preferences.BasePreferencesActivity;
@@ -28,6 +29,7 @@ import com.exteragram.messenger.plugins.ui.components.PluginCellDelegate;
 import com.exteragram.messenger.plugins.utils.PluginsWatchdog;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
@@ -36,6 +38,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
@@ -61,7 +64,12 @@ import java.util.Set;
 
 public class PluginsActivity extends BasePreferencesActivity implements NotificationCenter.NotificationCenterDelegate {
     private static final int REQUEST_PICK_PLUGIN = 9001;
+    private static final int REQUEST_PICK_BACKUP = 9002;
+    private static final int REQUEST_SHARE_BACKUP = 9003;
+    private static final int MENU_EXPORT_PLUGINS = 10;
+    private static final int MENU_IMPORT_PLUGINS = 11;
     private static final int BUTTON_TOGGLE_ENGINE = 1;
+    private static final int BUTTON_SAFE_MODE = 2;
 
     private ActionBarMenuItem searchItem;
     private ActionBarMenuItem installItem;
@@ -153,7 +161,59 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
                 presentFragment(new PluginCatalogActivity(PluginCatalogController.DEFAULT_REPOSITORY_ID));
             }
         });
+        ActionBarMenuItem otherItem = menu.addItem(4, R.drawable.ic_ab_other);
+        otherItem.addSubItem(MENU_EXPORT_PLUGINS, R.drawable.msg_shareout, LocaleController.getString(R.string.HihigramPluginsExportAll));
+        otherItem.addSubItem(MENU_IMPORT_PLUGINS, R.drawable.msg_download, LocaleController.getString(R.string.HihigramPluginsImportAll));
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == MENU_EXPORT_PLUGINS) {
+                    exportPlugins();
+                } else if (id == MENU_IMPORT_PLUGINS) {
+                    importPlugins();
+                } else if (id == -1) {
+                    finishFragment();
+                }
+            }
+        });
         return view;
+    }
+
+    private void exportPlugins() {
+        PluginsController.runOnPluginsQueue(() -> {
+            final File archive = app.exteraless.plugins.PluginsBackup.export();
+            AndroidUtilities.runOnUIThread(() -> {
+                if (archive == null) {
+                    BulletinFactory.of(this)
+                            .createSimpleBulletin(R.raw.info, LocaleController.getString(R.string.PluginsNotFound))
+                            .show();
+                    return;
+                }
+                try {
+                    Uri uri = androidx.core.content.FileProvider.getUriForFile(getParentActivity(),
+                            ApplicationLoader.getApplicationId() + ".provider", archive);
+                    Intent intent = new Intent(Intent.ACTION_SEND);
+                    intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    intent.putExtra(Intent.EXTRA_STREAM, uri);
+                    intent.setType("application/zip");
+                    startActivityForResult(Intent.createChooser(intent,
+                            LocaleController.getString(R.string.HihigramPluginsExportAll)), REQUEST_SHARE_BACKUP);
+                } catch (Throwable t) {
+                    FileLog.e("Failed to share plugin backup", t);
+                }
+            });
+        });
+    }
+
+    private void importPlugins() {
+        Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+        intent.setType("*/*");
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        try {
+            startActivityForResult(intent, REQUEST_PICK_BACKUP);
+        } catch (Exception e) {
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.ErrorOccurred)).show();
+        }
     }
 
     private void openPluginPicker() {
@@ -191,45 +251,135 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQUEST_PICK_BACKUP && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            Uri uri = data.getData();
+            Activity activity = getParentActivity();
+            if (activity != null) {
+                PluginsController.runOnPluginsQueue(() -> {
+                    File file = null;
+                    try {
+                        File cacheDir = new File(activity.getCacheDir(), "plugin_imports");
+                        if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+                            throw new IllegalStateException("Failed to create plugin import cache dir");
+                        }
+                        file = File.createTempFile("plugins_backup_", ".zip", cacheDir);
+                        try (InputStream inputStream = activity.getContentResolver().openInputStream(uri);
+                             OutputStream outputStream = new FileOutputStream(file)) {
+                            if (inputStream == null) {
+                                throw new IllegalStateException("inputStream == null");
+                            }
+                            byte[] buffer = new byte[8192];
+                            int read;
+                            while ((read = inputStream.read(buffer)) != -1) {
+                                outputStream.write(buffer, 0, read);
+                            }
+                            outputStream.flush();
+                        }
+                        final File archive = file;
+                        app.exteraless.plugins.PluginsBackup.importAll(archive, (imported, total) -> {
+                            archive.delete();
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (fragmentView == null) {
+                                    return;
+                                }
+                                BulletinFactory.of(PluginsActivity.this)
+                                        .createSimpleBulletin(R.raw.contact_check,
+                                                LocaleController.formatString(R.string.HihigramPluginsImportResult, imported, total))
+                                        .show();
+                                listView.adapter.update(true);
+                            });
+                        });
+                    } catch (Throwable e) {
+                        FileLog.e("Failed to import plugin backup", e);
+                        if (file != null) {
+                            file.delete();
+                        }
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (fragmentView != null) {
+                                BulletinFactory.of(PluginsActivity.this)
+                                        .createSimpleBulletin(R.raw.error, LocaleController.getString(R.string.ErrorOccurred))
+                                        .show();
+                            }
+                        });
+                    }
+                });
+            }
+        }
         if (requestCode == REQUEST_PICK_PLUGIN && resultCode == Activity.RESULT_OK && data != null) {
             Uri uri = data.getData();
-            if (uri != null) {
-                try {
-                    if (getParentActivity() == null) {
-                        throw new IllegalStateException("parentActivity == null");
-                    }
-                    File cacheDir = new File(getParentActivity().getCacheDir(), "plugin_imports");
-                    if (!cacheDir.exists() && !cacheDir.mkdirs()) {
-                        throw new IllegalStateException("Failed to create plugin import cache dir");
-                    }
-                    File file = File.createTempFile("plugin_import_", PluginsConstants.PLUGINS_EXT, cacheDir);
-                    try (InputStream inputStream = getParentActivity().getContentResolver().openInputStream(uri);
-                         OutputStream outputStream = new FileOutputStream(file)) {
-                        if (inputStream == null) {
-                            throw new IllegalStateException("inputStream == null");
+            Activity activity = getParentActivity();
+            if (uri != null && activity != null) {
+                // Copying and unpacking can touch hundreds of files: keep the UI thread free.
+                PluginsController.runOnPluginsQueue(() -> {
+                    try {
+                        File cacheDir = new File(activity.getCacheDir(), "plugin_imports");
+                        if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+                            throw new IllegalStateException("Failed to create plugin import cache dir");
                         }
-                        byte[] buffer = new byte[4 * 1024];
-                        int read;
-                        while ((read = inputStream.read(buffer)) != -1) {
-                            outputStream.write(buffer, 0, read);
+                        File file = File.createTempFile("plugin_import_", PluginsConstants.PLUGINS_EXT, cacheDir);
+                        try (InputStream inputStream = activity.getContentResolver().openInputStream(uri);
+                             OutputStream outputStream = new FileOutputStream(file)) {
+                            if (inputStream == null) {
+                                throw new IllegalStateException("inputStream == null");
+                            }
+                            byte[] buffer = new byte[4 * 1024];
+                            int read;
+                            while ((read = inputStream.read(buffer)) != -1) {
+                                outputStream.write(buffer, 0, read);
+                            }
+                            outputStream.flush();
                         }
-                        outputStream.flush();
+                        String archiveDir = null;
+                        String archiveSha256 = null;
+                        if (com.exteragram.messenger.plugins.utils.PluginArchiveHelper.isZip(file)) {
+                            File unpackDir = new File(cacheDir, "unpacked_" + System.currentTimeMillis());
+                            com.exteragram.messenger.plugins.utils.PluginArchiveHelper.Unpacked unpacked =
+                                    com.exteragram.messenger.plugins.utils.PluginArchiveHelper.unpackArchive(file, unpackDir);
+                            if (unpacked == null || !unpacked.isValid()) {
+                                com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(unpackDir);
+                                throw new IllegalStateException("Cannot unpack plugin archive");
+                            }
+                            file = unpacked.mainFile;
+                            archiveDir = unpacked.dir.getAbsolutePath();
+                            archiveSha256 = unpacked.sha256;
+                            if (file == null) {
+                                file = com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(unpacked.dir);
+                                if (file == null) {
+                                    throw new IllegalStateException("Plugin archive has no Python module or DEX payload");
+                                }
+                            }
+                        }
+                        final File mainFile = file;
+                        final String finalArchiveDir = archiveDir;
+                        final String finalArchiveSha256 = archiveSha256;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (fragmentView == null) {
+                                return;
+                            }
+                            PluginsController.getInstance().showInstallDialog(PluginsActivity.this,
+                                    new com.exteragram.messenger.plugins.ui.components.InstallPluginBottomSheet.PluginInstallParams(
+                                            mainFile.getAbsolutePath(), false, finalArchiveDir, finalArchiveSha256));
+                        });
+                    } catch (Throwable e) {
+                        FileLog.e("Failed to import plugin from uri " + uri, e);
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (fragmentView == null) {
+                                return;
+                            }
+                            BulletinFactory.of(PluginsActivity.this)
+                                    .createSimpleBulletin(
+                                            R.raw.error,
+                                            LocaleController.getString(R.string.ErrorOccurred),
+                                            LocaleController.getString(R.string.Copy),
+                                            () -> {
+                                                if (AndroidUtilities.addToClipboard(Log.getStackTraceString(e))) {
+                                                    BulletinFactory.of(PluginsActivity.this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
+                                                }
+                                            })
+                                    .show();
+                        });
                     }
-                    PluginsController.getInstance().showInstallDialog(this, file.getAbsolutePath(), false);
-                } catch (Throwable e) {
-                    FileLog.e("Failed to import plugin from uri " + uri, e);
-                    BulletinFactory.of(this)
-                            .createSimpleBulletin(
-                                    R.raw.error,
-                                    LocaleController.getString(R.string.ErrorOccurred),
-                                    LocaleController.getString(R.string.Copy),
-                                    () -> {
-                                        if (AndroidUtilities.addToClipboard(Log.getStackTraceString(e))) {
-                                            BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
-                                        }
-                                    })
-                            .show();
-                }
+                });
             }
         }
         super.onActivityResultFragment(requestCode, resultCode, data);
@@ -308,12 +458,13 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
         }
 
         ArrayList<Plugin> sorted = new ArrayList<>(plugins.values());
-        Collections.sort(sorted, new Comparator<Plugin>() {
-            @Override
-            public int compare(Plugin o1, Plugin o2) {
-                return String.CASE_INSENSITIVE_ORDER.compare(o1.getName(), o2.getName());
-            }
-        });
+        SharedPreferences pluginPrefs = PluginsController.getInstance().getPreferences();
+        String sortMode = pluginPrefs != null ? pluginPrefs.getString(PluginsConstants.KEY_PLUGINS_SORT_MODE, "name") : "name";
+        boolean reversed = pluginPrefs != null && pluginPrefs.getBoolean(PluginsConstants.KEY_PLUGINS_SORT_REVERSED, false);
+        Collections.sort(sorted, pluginComparator(sortMode));
+        if (reversed) {
+            Collections.reverse(sorted);
+        }
         for (Plugin plugin : sorted) {
             if (!PluginsController.isPluginPinned(plugin.getId())) {
                 addPluginItem(items, plugin);
@@ -323,6 +474,170 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
         UItem bottomSpacer = UItem.asSpace(AndroidUtilities.dp(4));
         bottomSpacer.transparent = true;
         items.add(bottomSpacer);
+    }
+
+    private Comparator<Plugin> pluginComparator(String mode) {
+        Comparator<Plugin> byName = (a, b) -> String.CASE_INSENSITIVE_ORDER.compare(
+                a.getDisplayName() != null ? a.getDisplayName() : "",
+                b.getDisplayName() != null ? b.getDisplayName() : "");
+        if ("date".equals(mode) || "size".equals(mode)) {
+            final Map<String, Long> values = new HashMap<>();
+            for (Plugin plugin : PluginsController.getInstance().plugins.values()) {
+                String path = PluginsController.getInstance().getPluginPath(plugin.getId());
+                File file = path != null ? new File(path) : null;
+                values.put(plugin.getId(), file == null ? 0L : ("date".equals(mode) ? file.lastModified() : file.length()));
+            }
+            return (a, b) -> {
+                int compare = Long.compare(values.getOrDefault(b.getId(), 0L), values.getOrDefault(a.getId(), 0L));
+                return compare != 0 ? compare : byName.compare(a, b);
+            };
+        }
+        if ("author".equals(mode)) {
+            return (a, b) -> {
+                int compare = String.CASE_INSENSITIVE_ORDER.compare(
+                        a.getAuthor() != null ? a.getAuthor() : "", b.getAuthor() != null ? b.getAuthor() : "");
+                return compare != 0 ? compare : byName.compare(a, b);
+            };
+        }
+        if ("status".equals(mode)) {
+            return (a, b) -> {
+                int compare = Boolean.compare(b.isEnabled(), a.isEnabled());
+                return compare != 0 ? compare : byName.compare(a, b);
+            };
+        }
+        return byName;
+    }
+
+    private void showSortDialog() {
+        SharedPreferences preferences = PluginsController.getInstance().getPreferences();
+        if (preferences == null || getParentActivity() == null) {
+            return;
+        }
+        boolean reversed = preferences.getBoolean(PluginsConstants.KEY_PLUGINS_SORT_REVERSED, false);
+        CharSequence[] items = new CharSequence[]{
+                LocaleController.getString(R.string.HihigramPluginsSortByName),
+                LocaleController.getString(R.string.HihigramPluginsSortByDate),
+                LocaleController.getString(R.string.HihigramPluginsSortBySize),
+                LocaleController.getString(R.string.HihigramPluginsSortByAuthor),
+                LocaleController.getString(R.string.HihigramPluginsSortByStatus),
+                LocaleController.getString(R.string.HihigramPluginsSortReverse) + ": " + (reversed ? "ON" : "OFF"),
+                LocaleController.getString(R.string.HihigramPluginsSortCompact) + ": " + (ExteraConfig.pluginsCompactView ? "ON" : "OFF")
+        };
+        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(LocaleController.getString(R.string.HihigramPluginsSortTitle))
+                .setItems(items, (dialog, which) -> {
+                    SharedPreferences.Editor editor = preferences.edit();
+                    if (which <= 4) {
+                        editor.putString(PluginsConstants.KEY_PLUGINS_SORT_MODE,
+                                new String[]{"name", "date", "size", "author", "status"}[which]);
+                    } else if (which == 5) {
+                        editor.putBoolean(PluginsConstants.KEY_PLUGINS_SORT_REVERSED, !reversed);
+                    } else {
+                        ExteraConfig.pluginsCompactView = !ExteraConfig.pluginsCompactView;
+                        editor.putBoolean("pluginsCompactView", ExteraConfig.pluginsCompactView);
+                    }
+                    editor.apply();
+                    listView.adapter.update(true);
+                    if (which >= 5) {
+                        showSortDialog();
+                    }
+                })
+                .show();
+    }
+
+    private void showRequirementsDialog(Plugin plugin) {
+        if (getParentActivity() == null || plugin == null) {
+            return;
+        }
+        final List<String> ids = new ArrayList<>(plugin.getRequires().keySet());
+        CharSequence[] items = new CharSequence[ids.size()];
+        final List<Runnable> actions = new ArrayList<>();
+        for (int i = 0; i < ids.size(); i++) {
+            final String id = ids.get(i);
+            String[] spec = plugin.getRequires().get(id);
+            String minVersion = spec != null ? spec[0] : null;
+            final String url = spec != null ? spec[1] : null;
+            Plugin installed = PluginsController.getInstance().getPlugin(id);
+            String state;
+            Runnable action = null;
+            if (installed == null) {
+                state = "missing";
+                if (!TextUtils.isEmpty(url)) {
+                    action = () -> Browser.openUrl(getParentActivity(), url);
+                }
+            } else if (!installed.isEnabled()) {
+                state = "disabled";
+                action = () -> PluginsController.getInstance().setPluginEnabled(id, true, null);
+            } else if (!TextUtils.isEmpty(minVersion)
+                    && !PythonPluginsEngine.matchesVersionRequirement(installed.getVersion(), ">=" + minVersion)) {
+                state = "outdated: " + installed.getVersion() + " < " + minVersion;
+                if (!TextUtils.isEmpty(url)) {
+                    action = () -> Browser.openUrl(getParentActivity(), url);
+                }
+            } else {
+                state = "installed";
+            }
+            items[i] = id + "  •  " + state;
+            actions.add(action);
+        }
+        new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle("Requirements")
+                .setItems(items, (dialog, which) -> {
+                    Runnable action = actions.get(which);
+                    if (action != null) {
+                        action.run();
+                    }
+                })
+                .setNegativeButton(LocaleController.getString(R.string.Close), null)
+                .show();
+    }
+
+    private void reviewWithAi(Plugin plugin) {
+        if (plugin == null || getParentActivity() == null) {
+            return;
+        }
+        PluginsController.runOnPluginsQueue(() -> {
+            String source = readPluginSource(plugin);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (fragmentView == null || getParentActivity() == null) {
+                    return;
+                }
+                if (TextUtils.isEmpty(source)) {
+                    BulletinFactory.of(this)
+                            .createSimpleBulletin(R.raw.info, "No readable source to review")
+                            .show();
+                    return;
+                }
+                String prompt = "Review this Hihigram/Telegram Android plugin source for security, "
+                        + "privacy and correctness issues. Summarize the risks and point at the exact lines.\n\n"
+                        + source;
+                new com.exteragram.messenger.ai.ui.GenerateFromMessageBottomSheet(
+                        prompt, null, this, getParentActivity(), data -> {
+                }).show();
+            });
+        });
+    }
+
+    private String readPluginSource(Plugin plugin) {
+        try {
+            File file = PythonPluginsEngine.INSTANCE.getPluginMainFile(plugin.getId());
+            if (file == null || !file.isFile()) {
+                return null;
+            }
+            int limit = 48 * 1024;
+            try (InputStream input = new java.io.FileInputStream(file)) {
+                byte[] buffer = new byte[Math.min(limit, (int) Math.max(1, file.length()))];
+                int offset = 0;
+                int read;
+                while (offset < buffer.length && (read = input.read(buffer, offset, buffer.length - offset)) != -1) {
+                    offset += read;
+                }
+                return new String(buffer, 0, offset, java.nio.charset.StandardCharsets.UTF_8);
+            }
+        } catch (Throwable t) {
+            FileLog.e("Failed to read plugin source for AI review", t);
+            return null;
+        }
     }
 
     private void addPluginItem(ArrayList<UItem> items, Plugin plugin) {
@@ -344,7 +659,8 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
         }
         CharSequence text;
         if ("safe_mode".equals(issue)) {
-            text = PluginsController.getSafeModeStatusText();
+            return UItem.asButton(BUTTON_SAFE_MODE, R.drawable.msg_warning,
+                    PluginsController.getSafeModeStatusText());
         } else if ("native_runtime_unavailable".equals(issue)) {
             text = LocaleController.getString(R.string.PluginsNativeRuntimeUnavailable);
         } else if ("python_runtime_unavailable".equals(issue)) {
@@ -456,6 +772,7 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
                 if (!PluginsController.getInstance().hasPluginSettings(plugin.getId())) {
                     return;
                 }
+                PluginsController.setPluginNew(plugin.getId(), false);
                 PluginsController.PluginsEngine engine = PluginsController.getInstance().getPluginEngine(plugin.getId());
                 if (engine != null) {
                     engine.openPluginSettings(plugin, PluginsActivity.this);
@@ -485,6 +802,10 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item != null && item.id == BUTTON_TOGGLE_ENGINE) {
             togglePluginsEngine(view, item);
+        } else if (item != null && item.id == BUTTON_SAFE_MODE) {
+            PluginsController.disableSafeMode();
+            PluginsController.getInstance().restart();
+            listView.adapter.update(true);
         }
     }
 
@@ -537,6 +858,29 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
 
     @Override
     protected boolean onLongClick(UItem item, View view, int position, float x, float y) {
+        if (item != null && item.object instanceof Plugin plugin) {
+            org.telegram.ui.Components.ItemOptions options = org.telegram.ui.Components.ItemOptions.makeOptions(this, view)
+                    .add(R.drawable.menu_sort_value, LocaleController.getString(R.string.HihigramPluginsSortTitle), this::showSortDialog)
+                    .add(R.drawable.msg_copy, LocaleController.getString(R.string.HihigramPluginMenuCopyId), () -> {
+                        if (AndroidUtilities.addToClipboard(plugin.getId())) {
+                            BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
+                        }
+                    })
+                    .add(R.drawable.msg_retry, LocaleController.getString(R.string.HihigramPluginMenuReload), () ->
+                            PluginsController.getInstance().reloadPlugin(plugin.getId(), () -> {
+                                if (listView != null) {
+                                    listView.adapter.update(true);
+                                }
+                            }))
+                    .add(R.drawable.msg_permissions, LocaleController.getString(R.string.PluginPermissionsTitle), () -> presentFragment(new app.exteraless.plugins.ui.PluginPermissionsActivity(plugin.getId())))
+                    .add(R.drawable.msg_log, LocaleController.getString(R.string.PluginActivityLog), () -> presentFragment(new app.exteraless.plugins.ui.PluginActivityLogActivity(plugin.getId())));
+            if (!plugin.getRequires().isEmpty()) {
+                options.add(R.drawable.msg_info, "Requirements", () -> showRequirementsDialog(plugin));
+            }
+            options.add(R.drawable.magic_stick, "Review with AI", () -> reviewWithAi(plugin));
+            options.show();
+            return true;
+        }
         return false;
     }
 

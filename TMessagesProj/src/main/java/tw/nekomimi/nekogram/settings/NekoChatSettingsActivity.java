@@ -79,6 +79,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheck2;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextCheckIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
 import tw.nekomimi.nekogram.config.cell.ConfigCellTextInput;
+import tw.nekomimi.nekogram.helpers.BubbleOutlineHelper;
 import tw.nekomimi.nekogram.helpers.TranscribeHelper;
 import tw.nekomimi.nekogram.filters.AyuFilter;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
@@ -171,6 +172,14 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell showForwardCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowForwardCount()));
     private final AbstractConfigCell blurMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBlurMessages(), getString(R.string.HihigramBlurMessagesAbout)));
     private final AbstractConfigCell messageTransparencyRow = cellGroup.appendCell(new ConfigCellCustom("HihigramMessageTransparency", ConfigCellCustom.CUSTOM_ITEM_MessageTransparency, false));
+    private final AbstractConfigCell headerBubbleOutline = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramBubbleOutlineTitle)));
+    private final AbstractConfigCell bubbleOutlineEnabledRow = cellGroup.appendCell(new ConfigCellTextCheck(BubbleOutlineHelper.enabled));
+    private final AbstractConfigCell bubbleOutlineForceRow = cellGroup.appendCell(new ConfigCellTextCheck(BubbleOutlineHelper.force, getString(R.string.HihigramBubbleOutlineForceInfo)));
+    private final AbstractConfigCell bubbleOutlineInColorRow = cellGroup.appendCell(new ConfigCellTextInput(null, BubbleOutlineHelper.inColor, "#FFFFFF", null));
+    private final AbstractConfigCell bubbleOutlineOutColorRow = cellGroup.appendCell(new ConfigCellTextInput(null, BubbleOutlineHelper.outColor, "#FFFFFF", null));
+    private final AbstractConfigCell bubbleOutlineSizeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, BubbleOutlineHelper.size, new String[]{"0.5 dp", "1 dp", "1.5 dp", "2 dp", "3 dp"}, null));
+    private final AbstractConfigCell bubbleOutlineAlphaRow = cellGroup.appendCell(new ConfigCellSelectBox(null, BubbleOutlineHelper.alpha, new String[]{"25%", "50%", "75%", "100%"}, null));
+    private final AbstractConfigCell dividerBubbleOutline = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell sendLongMessagesAsFileRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSendLongMessagesAsFile(), getString(R.string.HihigramSendLongMessagesAsFileAbout)));
     private final AbstractConfigCell longMessageFileNameRow = cellGroup.appendCell(new ConfigCellTextInput(getString(R.string.HihigramLongMessageFileName), NaConfig.INSTANCE.getLongMessageFileName(), getString(R.string.HihigramLongMessageFileNameHint), null,
             (input) -> input.isEmpty() ? (String) NaConfig.INSTANCE.getLongMessageFileName().defaultValue : input));
@@ -542,6 +551,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell hideKeyboardOnChatScrollRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hideKeyboardOnChatScroll));
     private final AbstractConfigCell disableVibrationRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableVibration));
     private final AbstractConfigCell disableMarkdownRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableMarkdown()));
+    private final AbstractConfigCell inlineMathRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("InlineResults", getString(R.string.OEInlineTitle), getString(R.string.OEChatsInlineMathInfo), 0, true, () -> presentFragment(new app.exteraless.settings.InlineResultsActivity())));
     private final AbstractConfigCell disableProximityEventsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableProximityEvents));
     private final AbstractConfigCell rememberAllBackMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.rememberAllBackMessages));
     private final AbstractConfigCell showRecentChatsSidebarRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowRecentChatsSidebar()));

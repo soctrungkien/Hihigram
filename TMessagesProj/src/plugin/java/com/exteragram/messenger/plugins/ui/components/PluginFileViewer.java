@@ -128,7 +128,9 @@ public final class PluginFileViewer {
             fileName = file.getName();
         }
         String lowerCase = fileName.toLowerCase(java.util.Locale.ROOT);
-        if (lowerCase.endsWith(".plugin")) {
+        if (lowerCase.endsWith(".plugin") || lowerCase.endsWith(".py")
+                || lowerCase.endsWith(".elyx") || lowerCase.endsWith(".eaf")
+                || lowerCase.endsWith(".dex")) {
             return fileName;
         }
         return fileName + ".plugin";

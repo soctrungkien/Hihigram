@@ -43,6 +43,7 @@ public class ClassProxy {
     private static final String SUPER_METHOD_PREFIX = "SUPER_";
 
     private static volatile ClassLoader sharedGeneratedClassLoader;
+    private static final ThreadLocal<ClassLoader> explicitProxyParent = new ThreadLocal<>();
     private static final Object[] EMPTY_ARGS = new Object[0];
     private static final ConcurrentHashMap<String, Serializable> mvelExpressionCache = new ConcurrentHashMap<>();
     private static final Object generatedClassLoaderLock = new Object();
@@ -264,6 +265,28 @@ public class ClassProxy {
         return createProxyClassInternal(baseClass, callback, dexMakerHook, interfaces, methods, constructors, methodSpecs, fieldSpecs, nameSuffix, false);
     }
 
+    /**
+     * Like the full overload, but generated classes are parented by {@code parent} (the
+     * calling plugin's class loader) instead of the shared generated loader.
+     */
+    public static Class<?> createProxyClassWithParent(ClassLoader parent,
+                                                      Class<?> baseClass,
+                                                      Utilities.Callback3Return<Object, String, Object[], Object> callback,
+                                                      DexMakerHook dexMakerHook,
+                                                      List<Class<?>> interfaces,
+                                                      List<Method> methods,
+                                                      List<Constructor<?>> constructors,
+                                                      List<ProxyMethodSpec> methodSpecs,
+                                                      List<FieldSpec> fieldSpecs) throws Exception {
+        explicitProxyParent.set(parent);
+        try {
+            return createProxyClassInternal(baseClass, callback, dexMakerHook, interfaces, methods,
+                    constructors, methodSpecs, fieldSpecs, null, false);
+        } finally {
+            explicitProxyParent.remove();
+        }
+    }
+
     private static Class<?> createProxyClassInternal(Class<?> baseClass,
                                                      Utilities.Callback3Return<Object, String, Object[], Object> callback,
                                                      DexMakerHook dexMakerHook,
@@ -399,12 +422,17 @@ public class ClassProxy {
         byte[] dexBytes = dexMaker.generate();
         Class<?> generatedClass;
         synchronized (generatedClassLoaderLock) {
-            ClassLoader parent = sharedGeneratedClassLoader != null
+            ClassLoader explicitParent = explicitProxyParent.get();
+            ClassLoader parent = explicitParent != null
+                    ? explicitParent
+                    : sharedGeneratedClassLoader != null
                     ? sharedGeneratedClassLoader
                     : ApplicationLoader.applicationContext.getClassLoader();
             InMemoryDexClassLoader classLoader = new InMemoryDexClassLoader(ByteBuffer.wrap(dexBytes), parent);
             generatedClass = classLoader.loadClass(generatedClassName);
-            sharedGeneratedClassLoader = classLoader;
+            if (explicitParent == null) {
+                sharedGeneratedClassLoader = classLoader;
+            }
         }
         Field declaredField = generatedClass.getDeclaredField(CALLBACK_FIELD_NAME);
         declaredField.setAccessible(true);

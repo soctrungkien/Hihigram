@@ -51,7 +51,10 @@ def _save_settings_to_file():
     """Persist the in-memory cache to disk."""
     if _plugins_dir_path is None:
         return
-    for plugin_id, data in _cache.items():
+    for plugin_id, data in list(_cache.items()):
+        if not data:
+            # An empty entry would recreate the directory of a deleted plugin.
+            continue
         settings_file = Path(_plugins_dir_path) / str(plugin_id) / "settings.json"
         settings_file.parent.mkdir(parents=True, exist_ok=True)
         settings_file.write_text(
@@ -89,8 +92,11 @@ def set_all_settings(plugin_id, settings):
 
 def clear_settings(plugin_id):
     with _lock:
-        _cache[str(plugin_id)] = {}
-        _save_settings_to_file()
+        _cache.pop(str(plugin_id), None)
+        try:
+            _settings_file(plugin_id).unlink(missing_ok=True)
+        except (OSError, RuntimeError):
+            pass
 
 
 def _restore_plugin_settings(plugin_id, previous_settings):

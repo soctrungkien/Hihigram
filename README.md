@@ -53,6 +53,7 @@ For the functionality obtained through reverse engineering in this section, the 
 
 ## Acknowledgments
 
+- [exteraless](https://github.com/exteraless/exteraless)
 - [Nagram XF](https://github.com/Keeperorowner/NagramXF)
 - [Nagram](https://github.com/nextalone/nagram)
 - [NagramX](https://github.com/risin42/NagramX)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramLabsTitle">Labs</string>
+    <string name="HihigramLabsInfo">Raw editor for the app\'s configuration flags. Changes are written immediately and usually apply after a restart. Wrong values can break features or the app.</string>
+    <string name="HihigramLabsRestart">Saved. Restart Hihigram to apply.</string>
+    <string name="HihigramLabsReadOnly">This value cannot be edited here.</string>
+</resources>

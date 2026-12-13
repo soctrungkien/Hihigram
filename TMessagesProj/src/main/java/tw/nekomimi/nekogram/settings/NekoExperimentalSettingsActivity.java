@@ -94,9 +94,10 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             }, null));
     private final AbstractConfigCell springAnimationCrossfadeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSpringAnimationCrossfade()));
     private final AbstractConfigCell customEmojiSendModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getCustomEmojiSendMode(), new String[]{
+            getString(R.string.CustomEmojiSendModeOff),
             getString(R.string.CustomEmojiSendModeSticker),
             getString(R.string.CustomEmojiSendModeLink)
-    }, this::showCustomEmojiSendModeDialog));
+    }, null));
     private final AbstractConfigCell unlimitedPinnedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedPinnedDialogs, getString(R.string.UnlimitedPinnedDialogsAbout)));
     private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, getString(R.string.UnlimitedFavoredStickersAbout)));
     private final AbstractConfigCell dividerGeneral = cellGroup.appendCell(new ConfigCellDivider());
@@ -433,30 +434,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
             downloadValue.setText(text);
             downloadBar.setContentDescription(text);
         }
-    }
-
-    private void showCustomEmojiSendModeDialog() {
-        Context context = getParentActivity();
-        if (context == null) {
-            return;
-        }
-        int current = NaConfig.INSTANCE.getCustomEmojiSendMode().Int();
-        int selected = current == NaConfig.CUSTOM_EMOJI_SEND_LINK ? 1 : 0;
-        String[] items = new String[]{
-                getString(R.string.CustomEmojiSendModeSticker),
-                getString(R.string.CustomEmojiSendModeLink)
-        };
-        showSingleChoiceDialog(context, getString(R.string.CustomEmojiSendMode), items, selected, getResourceProvider(), index -> {
-            int value = index == 1 ? NaConfig.CUSTOM_EMOJI_SEND_LINK : NaConfig.CUSTOM_EMOJI_SEND_STICKER;
-            NaConfig.INSTANCE.getCustomEmojiSendMode().setConfigInt(value);
-            if (listAdapter != null) {
-                listAdapter.notifyItemChanged(cellGroup.rows.indexOf(customEmojiSendModeRow));
-            }
-            if (getParentLayout() != null) {
-                getParentLayout().rebuildAllFragmentViews(false, false);
-            }
-            cellGroup.runCallback(NaConfig.INSTANCE.getCustomEmojiSendMode().getKey(), value);
-        });
     }
 
     private void checkStoriesRows() {

@@ -115,8 +115,8 @@
     <string name="CustomEmojiSendMode">Locked Emoji Send Mode</string>
     <string name="CustomEmojiSendModeOff">Off</string>
     <string name="CustomEmojiSendModeSticker">Send as sticker</string>
-    <string name="CustomEmojiSendModeHihigramTag">Send with link</string>
-    <string name="CustomEmojiSendModeLink">Send with link</string>
+    <string name="CustomEmojiSendModeHihigramTag">Hihigram Emoji</string>
+    <string name="CustomEmojiSendModeLink">Hihigram Emoji</string>
     <string name="HihigramExtras">Hihigram Extras</string>
     <string name="HihigramAutoRead">Read all when opening a chat</string>
     <string name="HihigramConfirmSend">Confirm before sending text</string>

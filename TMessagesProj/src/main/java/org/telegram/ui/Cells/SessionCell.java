@@ -340,8 +340,8 @@ public class SessionCell extends FrameLayout {
             colorKey = Theme.key_avatar_backgroundBlue;
             colorKey2 = Theme.key_avatar_background2Blue;
         } else if (hihigram) {
-            // Use the actual launcher icon (from mipmap) instead of only the vector foreground.
-            iconId = R.mipmap.ic_launcher_hihigram;
+            // The middle layer of the launcher icon (from mipmap), on the icon's own background color.
+            iconId = R.drawable.ic_launcher_hihigram_foreground;
             colorKey = -1;
             colorKey2 = -1;
         } else if (nekogram) {
@@ -437,7 +437,7 @@ public class SessionCell extends FrameLayout {
         if (!hihigram && !exteragram) {
             iconDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_avatar_text), PorterDuff.Mode.SRC_IN));
         }
-        Drawable bgDrawable = new CircleGradientDrawable(dp(sz), hihigram ? 0xFF3A7A5B : exteragram ? 0xFFE53935 : colorKey == -1 ? 0xFF000000 : Theme.getColor(colorKey), hihigram ? 0xFF174E36 : exteragram ? 0xFFB71C1C : colorKey2 == -1 ? 0xFF000000 : Theme.getColor(colorKey2));
+        Drawable bgDrawable = new CircleGradientDrawable(dp(sz), hihigram ? 0xFFC8EED9 : exteragram ? 0xFFE53935 : colorKey == -1 ? 0xFF000000 : Theme.getColor(colorKey), hihigram ? 0xFFA9DCC4 : exteragram ? 0xFFB71C1C : colorKey2 == -1 ? 0xFF000000 : Theme.getColor(colorKey2));
         CombinedDrawable drawable = new CombinedDrawable(bgDrawable, iconDrawable);
         if (hihigram || exteragram) {
             drawable.setIconSize(dp(32), dp(32));

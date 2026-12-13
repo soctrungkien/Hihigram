@@ -110,8 +110,8 @@
     <string name="CustomEmojiSendMode">Chế độ gửi emoji bị khóa</string>
     <string name="CustomEmojiSendModeOff">Tắt</string>
     <string name="CustomEmojiSendModeSticker">Gửi dưới dạng sticker</string>
-    <string name="CustomEmojiSendModeHihigramTag">Gửi kèm link</string>
-    <string name="CustomEmojiSendModeLink">Gửi kèm link</string>
+    <string name="CustomEmojiSendModeHihigramTag">Emoji Hihigram</string>
+    <string name="CustomEmojiSendModeLink">Emoji Hihigram</string>
     <string name="HihigramExtras">Tiện ích Hihigram</string>
     <string name="HihigramAutoRead">Đọc hết khi mở cuộc trò chuyện</string>
     <string name="HihigramConfirmSend">Xác nhận trước khi gửi tin nhắn</string>

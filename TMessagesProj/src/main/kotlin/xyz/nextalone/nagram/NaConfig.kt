@@ -1806,7 +1806,7 @@ object NaConfig {
         addConfig(
             "CustomEmojiSendMode",
             ConfigItem.configTypeInt,
-            CUSTOM_EMOJI_SEND_STICKER
+            CUSTOM_EMOJI_SEND_OFF
         )
 
     // --- Hihigram Extras (inspired by Mango Client) ---
@@ -2184,11 +2184,9 @@ object NaConfig {
         ) {
             customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_STICKER)
         }
-        // Only the sticker and link modes remain. Migrate OFF (and any invalid value) to sticker.
-        if (customEmojiSendMode.Int() != CUSTOM_EMOJI_SEND_STICKER &&
-            customEmojiSendMode.Int() != CUSTOM_EMOJI_SEND_LINK
-        ) {
-            customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_STICKER)
+        // Only off, sticker and link modes exist. Migrate any invalid value to off.
+        if (customEmojiSendMode.Int() !in CUSTOM_EMOJI_SEND_OFF..CUSTOM_EMOJI_SEND_LINK) {
+            customEmojiSendMode.setConfigInt(CUSTOM_EMOJI_SEND_OFF)
         }
         if (!getPreferences().contains(disableTrendingFlags.key) && getPreferences().contains("DisableTrending")) {
             val legacy = getPreferences().getBoolean("DisableTrending", true)

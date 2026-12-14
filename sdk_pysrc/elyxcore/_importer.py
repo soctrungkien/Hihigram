@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextvars
 import importlib
 import importlib.abc
+import importlib.machinery
 import importlib.util
 import json
 import marshal
@@ -54,8 +55,12 @@ def isenabled() -> bool:
 
 
 PLUGIN_NAMESPACE = "elyx_plugins"
+PUBLIC_NAMESPACE = "ElyxPlugins"
 PUBLIC_MODULE = "elyx"
 _MISSING = object()
+
+# Plugin id -> extracted plugin root. Used by the two public namespace finders.
+_ID_ALIASES: Dict[str, pathlib.Path] = {}
 
 _DATA_SUFFIXES = (".json", ".yaml", ".yml", ".txt")
 _RESERVED_TOP_LEVEL = {
@@ -245,6 +250,25 @@ class ElyxImporter(importlib.abc.MetaPathFinder, importlib.abc.Loader):
     def find_spec(self, fullname, path=None, target=None):
         if not isenabled():
             return None
+        # Public Elyx namespace: ElyxPlugins.<id>.<module> maps to the extracted
+        # plugin root registered for <id>, never to the shared plugins directory.
+        if fullname.startswith(PUBLIC_NAMESPACE + "."):
+            parts = fullname[len(PUBLIC_NAMESPACE) + 1:].split(".")
+            plugin_id = parts[0]
+            root = _ID_ALIASES.get(plugin_id)
+            if root is None:
+                return None
+            if len(parts) == 1:
+                spec = importlib.util.spec_from_loader(fullname, self, origin=str(root), is_package=True)
+                spec.__plugin_root__ = str(root)
+                return spec
+            resolved = self._resolve_path(".".join(parts[1:]), root)
+            if resolved is None:
+                return None
+            is_package = resolved.is_dir() or resolved.name in ("__init__.py", "__init__.pyc")
+            spec = importlib.util.spec_from_loader(fullname, self, origin=str(resolved), is_package=is_package)
+            spec.__plugin_root__ = str(root)
+            return spec
         # Namespaced plugin modules are regular packages on disk: resolve them with
         # the standard machinery, which honours each plugin package's __path__.
         if fullname.startswith(PLUGIN_NAMESPACE + "."):
@@ -300,6 +324,9 @@ class ElyxImporter(importlib.abc.MetaPathFinder, importlib.abc.Loader):
             return
 
         if path.is_dir():
+            # A namespace package inside the Elyx namespace.
+            if not hasattr(module, "__path__") or not module.__path__:
+                module.__path__ = [str(path)]
             return
 
         if suffix == ".pyc":
@@ -373,17 +400,60 @@ class ElyxImporter(importlib.abc.MetaPathFinder, importlib.abc.Loader):
         return importlib.import_module(name)
 
 
+class _ElyxIdFinder(importlib.abc.MetaPathFinder):
+    """Lets plugins do ``import <plugin_id>`` and get their extracted sources.
+
+    Installed right before PathFinder so a stale ``<id>.py`` in the shared plugins
+    directory cannot shadow the extracted directory of a structured plugin.
+    """
+
+    def find_spec(self, fullname, path=None, target=None):
+        if not isenabled() or importer is None:
+            return None
+        parts = fullname.split(".")
+        root = _ID_ALIASES.get(parts[0])
+        if root is None:
+            return None
+        if len(parts) == 1:
+            entry = None
+            for name in ("__init__.py", "main.py", "__init__.pyc"):
+                candidate = root / name
+                if candidate.is_file():
+                    entry = candidate
+                    break
+            if entry is None:
+                spec = importlib.util.spec_from_loader(fullname, importer, origin=str(root), is_package=True)
+            else:
+                spec = importlib.util.spec_from_loader(fullname, importer, origin=str(entry),
+                                                       is_package=entry.name.startswith("__init__"))
+        else:
+            resolved = importer._resolve_path(".".join(parts[1:]), root)
+            if resolved is None:
+                return None
+            is_package = resolved.is_dir() or resolved.name in ("__init__.py", "__init__.pyc")
+            spec = importlib.util.spec_from_loader(fullname, importer, origin=str(resolved), is_package=is_package)
+        spec.__plugin_root__ = str(root)
+        return spec
+
+
 # Singleton importer
 importer: Optional[ElyxImporter] = None
+_id_finder: Optional[_ElyxIdFinder] = None
 
 
 def setup():
     """Initialize the Elyx importer and register it on sys.meta_path."""
-    global importer
+    global importer, _id_finder
     if importer is None:
         importer = ElyxImporter()
         if importer not in sys.meta_path:
             sys.meta_path.insert(0, importer)
+    if _id_finder is None:
+        _id_finder = _ElyxIdFinder()
+        if _id_finder not in sys.meta_path:
+            index = next((i for i, finder in enumerate(sys.meta_path)
+                          if isinstance(finder, importlib.machinery.PathFinder)), len(sys.meta_path))
+            sys.meta_path.insert(index, _id_finder)
 
 
 def setup_importer():
@@ -391,12 +461,16 @@ def setup_importer():
 
 
 def stop():
-    global importer
+    global importer, _id_finder
     if importer is not None:
         importer.unload_all()
         if importer in sys.meta_path:
             sys.meta_path.remove(importer)
         importer = None
+    if _id_finder is not None:
+        if _id_finder in sys.meta_path:
+            sys.meta_path.remove(_id_finder)
+        _id_finder = None
 
 
 def stop_importer():
@@ -410,6 +484,40 @@ def reset():
     _filename_roots.clear()
     _plugin_roots.clear()
     _instances_by_id.clear()
+    _ID_ALIASES.clear()
+
+
+def _id_is_free(plugin_id: str) -> bool:
+    if not plugin_id or not plugin_id.isidentifier():
+        return False
+    if plugin_id in sys.modules or plugin_id in sys.builtin_module_names:
+        return False
+    stdlib = getattr(sys, "stdlib_module_names", ())
+    if plugin_id in stdlib:
+        return False
+    return True
+
+
+def register_plugin_id(plugin_id: str, plugin_root: str):
+    """Expose an extracted plugin under ``ElyxPlugins.<id>`` and ``import <id>``."""
+    if importer is None:
+        setup()
+    if not _id_is_free(plugin_id):
+        return False
+    _ID_ALIASES[plugin_id] = pathlib.Path(plugin_root)
+    # Drop modules imported from a stale single-file copy of this plugin.
+    for name in [k for k in list(sys.modules) if k == plugin_id or k.startswith(plugin_id + ".")]:
+        sys.modules.pop(name, None)
+    return True
+
+
+def unregister_plugin_id(plugin_id: str):
+    _ID_ALIASES.pop(plugin_id, None)
+    for name in [k for k in list(sys.modules)
+                 if k == plugin_id or k.startswith(plugin_id + ".")
+                 or k == PUBLIC_NAMESPACE + "." + plugin_id
+                 or k.startswith(PUBLIC_NAMESPACE + "." + plugin_id + ".")]:
+        sys.modules.pop(name, None)
 
 
 def register_plugin_root(plugin_id: str, plugin_root: str, plugin: Any):

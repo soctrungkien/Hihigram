@@ -31,6 +31,11 @@
     <string name="HihigramPluginDexLoaded">Tải mã DEX nhúng (%1$s). Mã này chạy với quyền truy cập của ứng dụng.</string>
     <string name="HihigramPluginDexUnused">DEX nhúng không được dùng (%1$s).</string>
     <string name="HihigramPluginDexClasses">Lớp: %1$s</string>
+    <string name="HihigramPluginViewSource">Xem mã nguồn</string>
+    <string name="HihigramPluginAiReview">Đánh giá bằng AI</string>
+    <string name="HihigramPluginAiReviewUnavailable">Chưa cấu hình dịch vụ AI.</string>
+    <string name="HihigramPluginAiReviewFailed">Đánh giá bằng AI thất bại. Vui lòng thử lại sau.</string>
+    <string name="HihigramPluginAiReviewPrompt">Hãy xem xét mã nguồn plugin Telegram này để tìm thu thập dữ liệu ẩn, đánh cắp thông tin đăng nhập, gửi tin nhắn/tệp cho bên thứ ba và mã tải về lúc chạy. Hãy trả lời SAFE, SUSPICIOUS hoặc DANGEROUS kèm vài nhận xét ngắn. Không kể lại mã. Nguồn:</string>
     <string name="HihigramPluginObfuscatedInfo">Mã bị che giấu khỏi phân tích — các quyền phát hiện có thể chưa đầy đủ.</string>
 
     <string name="HihigramPluginSeverityInfo">Thông tin</string>

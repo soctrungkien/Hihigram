@@ -1606,6 +1606,8 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             if (importer != null) {
                 importer.callAttr("register_plugin", pluginId, dir.getAbsolutePath(), instance);
             }
+            // Public namespace: ElyxPlugins.<id> and import <id> resolve to this tree.
+            importerModule.callAttr("register_plugin_id", pluginId, dir.getAbsolutePath());
         } catch (Throwable t) {
             FileLog.e("Failed to register Elyx plugin root for " + pluginId, t);
         }
@@ -1620,6 +1622,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             PyObject importerModule = python.getModule("elyxcore._importer");
             if (importerModule != null) {
                 importerModule.callAttr("unload_plugin", pluginId);
+                importerModule.callAttr("unregister_plugin_id", pluginId);
             }
         } catch (Throwable t) {
             FileLog.e("Failed to unload Elyx plugin modules for " + pluginId, t);

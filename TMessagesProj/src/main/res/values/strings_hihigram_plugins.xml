@@ -31,6 +31,11 @@
     <string name="HihigramPluginDexLoaded">Loads embedded DEX code (%1$s). It runs with the app's access.</string>
     <string name="HihigramPluginDexUnused">Unused embedded DEX (%1$s).</string>
     <string name="HihigramPluginDexClasses">Classes: %1$s</string>
+    <string name="HihigramPluginViewSource">View source</string>
+    <string name="HihigramPluginAiReview">AI review</string>
+    <string name="HihigramPluginAiReviewUnavailable">No AI service is configured.</string>
+    <string name="HihigramPluginAiReviewFailed">AI review failed. Please try again later.</string>
+    <string name="HihigramPluginAiReviewPrompt">Review this Telegram plugin source for hidden data collection, credential theft, sending messages or files to third parties, and code downloaded at runtime. Reply with SAFE, SUSPICIOUS or DANGEROUS followed by short findings. Do not retell the code. Source:</string>
 
     <string name="HihigramPluginSeverityInfo">Info</string>
     <string name="HihigramPluginSeverityCaution">Caution</string>

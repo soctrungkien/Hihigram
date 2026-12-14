@@ -20,6 +20,9 @@ import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.exteragram.messenger.ExteraConfig;
+import com.exteragram.messenger.ai.AiController;
+import com.exteragram.messenger.ai.network.Client;
+import com.exteragram.messenger.ai.network.GenerationCallback;
 import com.exteragram.messenger.plugins.Plugin;
 import com.exteragram.messenger.plugins.PluginStrings;
 import com.exteragram.messenger.plugins.analyzer.PluginAnalyzer;
@@ -30,6 +33,7 @@ import com.exteragram.messenger.plugins.ui.PluginSettingsTranslation;
 import com.exteragram.messenger.utils.text.LocaleUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
@@ -238,6 +242,17 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             }
         });
         content.addView(sourceBadge, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
+
+        LinearLayout reviewChips = new LinearLayout(activity);
+        reviewChips.setOrientation(LinearLayout.HORIZONTAL);
+        reviewChips.setGravity(Gravity.CENTER);
+        TextView viewSourceChip = createReviewChip(activity, PluginStrings.get(R.string.HihigramPluginViewSource));
+        viewSourceChip.setOnClickListener(v -> openFile(params));
+        reviewChips.addView(viewSourceChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0, 0));
+        TextView aiReviewChip = createReviewChip(activity, PluginStrings.get(R.string.HihigramPluginAiReview));
+        aiReviewChip.setOnClickListener(v -> startAiReview(params.filePath));
+        reviewChips.addView(aiReviewChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+        content.addView(reviewChips, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
         rows.add(root);
 
         descriptionView = new TextViewEffects(activity, resourcesProvider);
@@ -827,6 +842,66 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
     private void styleHeaderButton(View button) {
         button.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 1, AndroidUtilities.dp(20)));
         ScaleStateListAnimator.apply(button, 0.15f, 1.5f);
+    }
+
+    private TextView createReviewChip(Activity activity, String text) {
+        TextView chip = new TextView(activity);
+        chip.setText(text);
+        chip.setTextSize(1, 13);
+        chip.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+        chip.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(14),
+                Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)));
+        chip.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(6), AndroidUtilities.dp(12), AndroidUtilities.dp(6));
+        ScaleStateListAnimator.apply(chip, 0.05f, 1.5f);
+        return chip;
+    }
+
+    /** Sends a bounded source excerpt to the configured AI service for a quick review. */
+    private void startAiReview(String filePath) {
+        if (!AiController.canUseAI()) {
+            BulletinFactory.of(topBulletinContainer, resourcesProvider)
+                    .createSimpleBulletin(R.raw.error, PluginStrings.get(R.string.HihigramPluginAiReviewUnavailable)).show();
+            return;
+        }
+        final File file = new File(filePath);
+        if (!file.isFile()) {
+            return;
+        }
+        final StringBuilder source = new StringBuilder();
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while (source.length() < 120000 && (read = in.read(buffer)) != -1) {
+                source.append(new String(buffer, 0, read, java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (Throwable t) {
+            FileLog.e("AI review: cannot read plugin source", t);
+        }
+        String prompt = PluginStrings.get(R.string.HihigramPluginAiReviewPrompt) + "\n\n" + source;
+        new Client.Builder().account(getBaseFragment().getCurrentAccount()).build().getResponse(prompt, new GenerationCallback() {
+            @Override
+            public void onResponse(String response) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!isDismissed() && getBaseFragment().getParentActivity() != null) {
+                        new AlertDialog.Builder(getBaseFragment().getParentActivity(), resourcesProvider)
+                                .setTitle(PluginStrings.get(R.string.HihigramPluginAiReview))
+                                .setMessage(response)
+                                .setPositiveButton(LocaleController.getString(R.string.OK), null)
+                                .show();
+                    }
+                });
+            }
+
+            @Override
+            public void onChunk(String chunk) {
+            }
+
+            @Override
+            public void onError(int code, String message) {
+                AndroidUtilities.runOnUIThread(() -> BulletinFactory.of(topBulletinContainer, resourcesProvider)
+                        .createSimpleBulletin(R.raw.error, PluginStrings.get(R.string.HihigramPluginAiReviewFailed)).show());
+            }
+        });
     }
 
     private void openFile(PluginInstallParams params) {

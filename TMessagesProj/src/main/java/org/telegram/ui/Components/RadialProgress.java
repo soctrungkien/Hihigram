@@ -24,7 +24,6 @@ import android.view.animation.DecelerateInterpolator;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 
-import xyz.nextalone.nagram.NaConfig;
 
 public class RadialProgress {
 
@@ -498,13 +497,7 @@ public class RadialProgress {
                     miniProgressPaint.setAlpha((int) (255 * overrideAlpha));
                 }
                 cicleRect.set(cx - AndroidUtilities.dp(halfSize - 2) * alpha, cy - AndroidUtilities.dp(halfSize - 2) * alpha, cx + AndroidUtilities.dp(halfSize - 2) * alpha, cy + AndroidUtilities.dp(halfSize - 2) * alpha);
-                // The mini ring used by document/file rows draws directly on the canvas, so route it
-                // through the wavy helper too; otherwise the effect is only visible on the big ring.
-                if (NaConfig.INSTANCE.getWavyProgress().Bool()) {
-                    HihigramWavyProgressDrawable.draw(canvas, cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), miniProgressPaint);
-                } else {
-                    canvas.drawArc(cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, miniProgressPaint);
-                }
+                canvas.drawArc(cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, miniProgressPaint);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);
@@ -558,10 +551,6 @@ public class RadialProgress {
     private final Path roundRectProgressPath = new Path();
 
     private void drawArc(Canvas canvas, RectF oval, float startAngle, float sweepAngle, boolean useCenter, Paint paint) {
-        if (NaConfig.INSTANCE.getWavyProgress().Bool() && !roundRectProgress && !useCenter && sweepAngle > 0) {
-            HihigramWavyProgressDrawable.draw(canvas, oval, startAngle, sweepAngle, paint);
-            return;
-        }
         if (roundRectProgress) {
             float r = oval.height() * 0.32f;
             if (Math.abs(sweepAngle) == 360) {

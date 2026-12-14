@@ -181,7 +181,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell bypassLiteModeForGlassRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBypassLiteModeForGlass()));
     private final AbstractConfigCell forceFireworksRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getForceFireworks(), null, getString(R.string.HihigramForceFireworks)));
     private final AbstractConfigCell forceSnowRow = cellGroup.appendCell(new ConfigCellCustom("ExteraForceSnow", CellGroup.ITEM_TYPE_TEXT_CHECK, true, R.string.ForceSnow));
-    private final AbstractConfigCell wavyProgressRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getWavyProgress()));
     private final AbstractConfigCell headerMessageMotion = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramMessageMotion)));
     private final AbstractConfigCell messageMotionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMessageMotion()));
     private final AbstractConfigCell messageMotionIncomingRow = cellGroup.appendCell(new ConfigCellSelectBox("HihigramMessageMotionIncoming", NaConfig.INSTANCE.getMessageMotionInStyle(), new String[]{

@@ -1874,7 +1874,6 @@ object NaConfig {
     val alwaysAnimateEmoji = addConfig("HihigramAlwaysAnimateEmoji", ConfigItem.configTypeBool, true)
     val alwaysShowBotUsers = addConfig("HihigramAlwaysShowBotUsers", ConfigItem.configTypeBool, true)
     val pluginSettingsTranslate = addConfig("HihigramPluginSettingsTranslate", ConfigItem.configTypeBool, false)
-    val wavyProgress = addConfig("HihigramWavyProgress", ConfigItem.configTypeBool, true)
     val eta = addConfig("HihigramEta", ConfigItem.configTypeBool, true)
     val sendFilesWithCaption = addConfig("HihigramSendFilesWithCaption", ConfigItem.configTypeBool, true)
     val hideEmojiCategories = addConfig("HihigramHideEmojiCategories", ConfigItem.configTypeBool, false)

@@ -146,6 +146,11 @@ public final class PluginPermissions {
         return p != null && pluginId != null && p.contains(prefsKey(pluginId));
     }
 
+    /** Hihigram grants every plugin permission by default. */
+    public static List<String> getDefaultGranted() {
+        return new ArrayList<>(ALL);
+    }
+
     /** Разрешения, записанные в prefs. null — записи нет вовсе. */
     public static List<String> getStored(String pluginId) {
         SharedPreferences p = prefs();
@@ -252,11 +257,8 @@ public final class PluginPermissions {
             }
             return stored;
         }
-        if (pluginId != null && LOGGED_LEGACY.add(pluginId)) {
-            FileLog.w("PluginPermissions: no consent record for " + pluginId
-                    + ", granting nothing but ui");
-        }
-        return new ArrayList<>(Collections.singletonList(UI));
+        // No explicit consent record: Hihigram defaults to all permissions.
+        return getDefaultGranted();
     }
 
     /** Разрешения, о которых плагин просит при установке (объявленные минус {@link #UI}). */

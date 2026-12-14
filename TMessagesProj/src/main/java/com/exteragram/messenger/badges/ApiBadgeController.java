@@ -15,9 +15,10 @@ package com.exteragram.messenger.badges;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.BitmapFactory;
 import android.graphics.drawable.Drawable;
 
-import androidx.core.content.ContextCompat;
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory;
 
 import com.exteragram.messenger.utils.network.ExteraHttpClient;
 
@@ -207,13 +208,19 @@ public final class ApiBadgeController {
         if (!hasBadge(userId)) {
             return null;
         }
-        // Verified ("tg-badge") users use the Hihigram launcher icon as their badge.
-        Drawable drawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.mipmap.ic_launcher_hihigram_round);
-        if (drawable != null) {
-            drawable = drawable.mutate();
-            int size = AndroidUtilities.dp(18);
-            drawable.setBounds(0, 0, size, size);
+        // Verified ("tg-badge") users use a small circular Hihigram launcher icon.
+        android.content.Context context = ApplicationLoader.applicationContext;
+        if (context == null) {
+            return null;
         }
+        android.graphics.Bitmap bitmap = BitmapFactory.decodeResource(context.getResources(), R.mipmap.ic_launcher_hihigram_round);
+        if (bitmap == null) {
+            return null;
+        }
+        androidx.core.graphics.drawable.RoundedBitmapDrawable drawable = RoundedBitmapDrawableFactory.create(context.getResources(), bitmap);
+        drawable.setCircular(true);
+        int size = AndroidUtilities.dp(14);
+        drawable.setBounds(0, 0, size, size);
         return drawable;
     }
 }

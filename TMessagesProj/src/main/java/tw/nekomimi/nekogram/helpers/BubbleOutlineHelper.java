@@ -26,6 +26,18 @@ public final class BubbleOutlineHelper {
     public static final ConfigItem size = NekoConfig.addConfig("HihigramBubbleOutlineSize", ConfigItem.configTypeInt, 1);
     public static final ConfigItem alpha = NekoConfig.addConfig("HihigramBubbleOutlineAlpha", ConfigItem.configTypeInt, 3);
 
+    static {
+        // These configs are registered lazily from the message renderer, possibly after
+        // NekoConfig.loadConfig() already ran. Read them explicitly so they are not reset
+        // to defaults on the next start ("enable bubble outline" turning itself off).
+        NekoConfig.loadConfigItem(enabled);
+        NekoConfig.loadConfigItem(force);
+        NekoConfig.loadConfigItem(inColor);
+        NekoConfig.loadConfigItem(outColor);
+        NekoConfig.loadConfigItem(size);
+        NekoConfig.loadConfigItem(alpha);
+    }
+
     public static final float[] SIZE_VALUES = {0.5f, 1f, 1.5f, 2f, 3f};
     public static final float[] ALPHA_VALUES = {0.25f, 0.5f, 0.75f, 1f};
 

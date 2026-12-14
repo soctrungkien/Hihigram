@@ -291,6 +291,34 @@ public class NekoConfig {
         return a;
     }
 
+    /**
+     * Loads one config item from preferences. Needed for configs registered lazily (after
+     * loadConfig already ran), otherwise they silently fall back to their default on restart.
+     */
+    public static void loadConfigItem(ConfigItem item) {
+        if (item == null || ApplicationLoader.applicationContext == null) {
+            return;
+        }
+        synchronized (sync) {
+            try {
+                if (item.type == configTypeBool) {
+                    item.value = getPreferences().getBoolean(item.key, (boolean) item.defaultValue);
+                } else if (item.type == configTypeInt) {
+                    item.value = getPreferences().getInt(item.key, (int) item.defaultValue);
+                } else if (item.type == configTypeLong) {
+                    item.value = getPreferences().getLong(item.key, (Long) item.defaultValue);
+                } else if (item.type == configTypeFloat) {
+                    item.value = getPreferences().getFloat(item.key, (Float) item.defaultValue);
+                } else if (item.type == configTypeString) {
+                    item.value = getPreferences().getString(item.key, (String) item.defaultValue);
+                }
+            } catch (ClassCastException e) {
+                item.value = item.defaultValue;
+                getPreferences().edit().remove(item.key).apply();
+            }
+        }
+    }
+
     public static void loadConfig(boolean force) {
         synchronized (sync) {
             if (configLoaded && !force) {

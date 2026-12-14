@@ -48,7 +48,6 @@
     <string name="HihigramJoinChannel">Kênh Hihigram</string>
     <string name="HihigramJoinGroup">Nhóm chat Hihigram</string>
     <string name="HihigramPluginSettingsTranslate">Dịch cài đặt plugin</string>
-    <string name="HihigramWavyProgress">Tiến trình tệp dạng sóng</string>
     <string name="HihigramEta">Hiện thời gian tải còn lại</string>
     <string name="HihigramEtaAbout">Hiện thời gian ước tính trong HUD và bên dưới các tệp đang tải</string>
     <string name="HihigramSendFilesWithCaption">Hỏi chú thích khi gửi từ bộ chọn hệ thống</string>

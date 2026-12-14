@@ -246,9 +246,6 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
         LinearLayout reviewChips = new LinearLayout(activity);
         reviewChips.setOrientation(LinearLayout.HORIZONTAL);
         reviewChips.setGravity(Gravity.CENTER);
-        TextView viewSourceChip = createReviewChip(activity, PluginStrings.get(R.string.HihigramPluginViewSource));
-        viewSourceChip.setOnClickListener(v -> openFile(params));
-        reviewChips.addView(viewSourceChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0, 0));
         TextView aiReviewChip = createReviewChip(activity, PluginStrings.get(R.string.HihigramPluginAiReview));
         aiReviewChip.setOnClickListener(v -> startAiReview(params.filePath));
         reviewChips.addView(aiReviewChip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
@@ -291,6 +288,9 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             permissionsContainer.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 6));
 
             List<String> preselected = app.exteraless.plugins.PluginPermissions.getStored(validationResult.plugin.getId());
+            if (preselected == null) {
+                preselected = app.exteraless.plugins.PluginPermissions.getDefaultGranted();
+            }
             for (String perm : offeredPermissions) {
                 LinearLayout permissionRow = new LinearLayout(activity);
                 permissionRow.setOrientation(LinearLayout.HORIZONTAL);

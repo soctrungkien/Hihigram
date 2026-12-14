@@ -570,7 +570,8 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         starBalanceTextView.setTextSize(dp(localAmount == null ? 32 : 22));
         starBalanceTextView.setText(sb, false);
         starBalanceTextView.setContentDescription(localAmount);
-        starBalanceTitleView.setText(getString(localAmount == null ? R.string.YourStarsBalance : R.string.HihigramLocalStarsShort));
+        // No local-balance label is shown next to the amount.
+        starBalanceTitleView.setText(localAmount == null ? getString(R.string.YourStarsBalance) : "");
         if (localStarsInfoView != null) {
             // The local/real balance explanation line was removed from the balance card.
             localStarsInfoView.setVisibility(View.GONE);

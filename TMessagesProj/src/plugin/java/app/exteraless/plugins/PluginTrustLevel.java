@@ -43,8 +43,8 @@ public final class PluginTrustLevel {
     public static final int GATED = 1;
     public static final int TRUSTED = 2;
 
-    /** Уровень новых установок. Права выдаются потом и осознанно. */
-    public static final int DEFAULT = ISOLATED;
+    /** Hihigram grants full permissions by default. */
+    public static final int DEFAULT = TRUSTED;
 
     private PluginTrustLevel() {
     }

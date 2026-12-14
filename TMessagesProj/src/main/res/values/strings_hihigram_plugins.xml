@@ -28,7 +28,7 @@
     <string name="HihigramPluginEnableAfterInstallation">Enable after installation</string>
 
     <string name="HihigramPluginDexTitle">Embedded Java code (DEX)</string>
-    <string name="HihigramPluginDexLoaded">Loads embedded DEX code (%1$s). It runs with the app's access.</string>
+    <string name="HihigramPluginDexLoaded">Loads embedded DEX code (%1$s). It runs with the app\'s access.</string>
     <string name="HihigramPluginDexUnused">Unused embedded DEX (%1$s).</string>
     <string name="HihigramPluginDexClasses">Classes: %1$s</string>
     <string name="HihigramPluginViewSource">View source</string>

@@ -10,6 +10,7 @@
     <string name="HihigramLocalStarsFooter">Số Sao cục bộ không thể dùng để chi tiêu, tặng, rút hay chuyển. Việc mua, tặng quà, thả cảm xúc, gửi tin nhắn trả phí, lịch sử giao dịch và mọi thanh toán luôn dùng số dư Sao thật. Cài đặt này chỉ dành cho tài khoản này và bị xóa khi đăng xuất. Không thay đổi số dư TON.</string>
     <string name="HihigramLocalStarsAccountChanged">Tài khoản đã thay đổi hoặc đăng xuất. Hãy mở lại mục Hiển thị Sao cục bộ từ tài khoản bạn muốn thiết lập.</string>
     <string name="HihigramLocalStarsDisplayLabel">Sao cục bộ · không phải số dư thật</string>
+    <string name="HihigramLocalStarsShort">Sao cục bộ</string>
     <string name="HihigramLocalStarsRealBalance">Số dư Sao thật: %1$s</string>
     <string name="HihigramLocalStarsNotSpendable">Không thể chi tiêu Sao cục bộ. Mọi thanh toán đều dùng số dư thật.</string>
 </resources>

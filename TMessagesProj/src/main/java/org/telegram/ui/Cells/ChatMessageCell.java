@@ -16177,6 +16177,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
         RLottieDiceDrawable lottieDrawable = (RLottieDiceDrawable) drawable;
         String emoji = currentMessageObject.getDiceEmoji();
+        int diceResult = currentMessageObject.getDiceValue();
+        // 🎲: show the rolled number as an overlay on the animation itself.
+        lottieDrawable.setResultText("\uD83C\uDFB2".equals(emoji) && diceResult >= 1 && diceResult <= 6
+                ? String.valueOf(diceResult) : null);
         TLRPC.TL_messages_stickerSet stickerSet = MediaDataController.getInstance(currentAccount).getStickerSetByEmojiOrName(emoji);
         if (stickerSet == null) {
             MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(emoji, true, true);
@@ -26090,6 +26094,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     protected boolean drawPhotoImage(Canvas canvas) {
+        boolean drawn = drawPhotoImageInternal(canvas);
+        Drawable drawable = photoImage.getDrawable();
+        if (drawable instanceof RLottieDiceDrawable) {
+            ((RLottieDiceDrawable) drawable).drawResultOverlay(canvas);
+        }
+        return drawn;
+    }
+
+    private boolean drawPhotoImageInternal(Canvas canvas) {
         if (currentMessageObject != null && currentMessageObject.isLivePhoto()) {
             final AnimatedFileDrawable animation = photoImage.getAnimation();
             if (animation != null && animation.getDurationMs() > 0) {

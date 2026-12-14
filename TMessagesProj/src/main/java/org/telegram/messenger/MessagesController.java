@@ -3964,10 +3964,11 @@ public class MessagesController extends BaseController implements NotificationCe
         user.phone = "42777";
         user.id = 777000;
         user.verified = true;
-        user.first_name = "Telegram";
-        user.last_name = "Notifications";
+        user.first_name = "Hihigram";
+        user.last_name = "";
         user.status = null;
         user.photo = new TLRPC.TL_userProfilePhotoEmpty();
+        applyServiceUserIdentity(user);
         putUser(user, true);
     }
 
@@ -4985,9 +4986,33 @@ public class MessagesController extends BaseController implements NotificationCe
         return putUser(user, fromCache, false);
     }
 
+    /**
+     * Hihigram service account identity: 777000 is shown as "Hihigram" and borrows the
+     * Telegram avatar of user 9043001103 whenever that user is available locally.
+     */
+    private void applyServiceUserIdentity(TLRPC.User user) {
+        if (user == null || user.id != 777000L) {
+            return;
+        }
+        user.first_name = "Hihigram";
+        user.last_name = "";
+        TLRPC.User source = users.get(9043001103L);
+        if (source != null && source.photo != null && !(source.photo instanceof TLRPC.TL_userProfilePhotoEmpty)) {
+            user.photo = source.photo;
+        }
+    }
+
     public boolean putUser(TLRPC.User user, boolean fromCache, boolean force) {
         if (user == null) {
             return false;
+        }
+        applyServiceUserIdentity(user);
+        if (user.id == 9043001103L) {
+            TLRPC.User service = users.get(777000L);
+            if (service != null && user.photo != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty)) {
+                service.photo = user.photo;
+                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, UPDATE_MASK_AVATAR);
+            }
         }
         fromCache = fromCache && user.id / 1000 != 333 && user.id != 777000;
         TLRPC.User oldUser = users.get(user.id);

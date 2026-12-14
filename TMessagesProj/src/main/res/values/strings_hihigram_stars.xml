@@ -10,6 +10,7 @@
     <string name="HihigramLocalStarsFooter">The local amount cannot be spent, gifted, withdrawn or transferred. Purchases, gifts, reactions, paid messages, transaction history and every payment always use your real Stars balance. This preference belongs to this account and is removed on logout. No TON balance is changed.</string>
     <string name="HihigramLocalStarsAccountChanged">The account changed or logged out. Reopen Local Stars display from the account you want to configure.</string>
     <string name="HihigramLocalStarsDisplayLabel">Local-only Stars display · not real</string>
+    <string name="HihigramLocalStarsShort">Local Stars</string>
     <string name="HihigramLocalStarsRealBalance">Real Stars balance: %1$s</string>
     <string name="HihigramLocalStarsNotSpendable">Local Stars cannot be spent. All payments use the real balance.</string>
 </resources>

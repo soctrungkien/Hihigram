@@ -31865,6 +31865,21 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    /** Only bare text messages (no media, entities, reply, forward or edit) may be merged. */
+    private static boolean isPlainTextDuplicateCandidate(MessageObject message) {
+        if (message == null || message.type != MessageObject.TYPE_TEXT || message.messageOwner == null) {
+            return false;
+        }
+        TLRPC.Message owner = message.messageOwner;
+        return (owner.media == null || owner.media instanceof TLRPC.TL_messageMediaEmpty)
+                && (owner.entities == null || owner.entities.isEmpty())
+                && owner.reply_to == null
+                && owner.fwd_from == null
+                && owner.via_bot_id == 0
+                && owner.edit_date == 0
+                && !TextUtils.isEmpty(owner.message);
+    }
+
     private void markDuplicateMessages(ArrayList<MessageObject> messages) {
         if (messages == null) {
             return;
@@ -31882,7 +31897,7 @@ public class ChatActivity extends BaseFragment implements
             int j = i + 1;
             while (j < messages.size()) {
                 MessageObject next = messages.get(j);
-                if (first.messageOwner == null || next.messageOwner == null
+                if (!isPlainTextDuplicateCandidate(first) || !isPlainTextDuplicateCandidate(next)
                         || first.getSenderId() != next.getSenderId()
                         || !TextUtils.equals(first.messageText, next.messageText)
                         || Math.abs(next.messageOwner.date - first.messageOwner.date) > 120) {

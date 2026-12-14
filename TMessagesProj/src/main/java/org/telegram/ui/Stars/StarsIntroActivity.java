@@ -569,19 +569,12 @@ public class StarsIntroActivity extends GradientHeaderActivity implements Notifi
         starBalanceTextView.cancelAnimation();
         starBalanceTextView.setTextSize(dp(localAmount == null ? 32 : 22));
         starBalanceTextView.setText(sb, false);
-        starBalanceTextView.setContentDescription(localAmount == null ? null
-                : TextUtils.concat(localAmount, ". ", getString(R.string.HihigramLocalStarsDisplayLabel),
-                        ". ", getString(R.string.HihigramLocalStarsNotSpendable)));
-        starBalanceTitleView.setText(getString(localAmount == null ? R.string.YourStarsBalance : R.string.HihigramLocalStarsDisplayLabel));
+        starBalanceTextView.setContentDescription(localAmount);
+        starBalanceTitleView.setText(getString(localAmount == null ? R.string.YourStarsBalance : R.string.HihigramLocalStarsShort));
         if (localStarsInfoView != null) {
-            localStarsInfoView.setVisibility(localAmount == null ? View.GONE : View.VISIBLE);
-            if (localAmount == null) {
-                localStarsInfoView.setText("");
-            } else {
-                CharSequence realAmount = formatStarsAmount(realBalance, 0.9f, ' ');
-                localStarsInfoView.setText(TextUtils.concat(formatString(R.string.HihigramLocalStarsRealBalance, realAmount),
-                        "\n", getString(R.string.HihigramLocalStarsNotSpendable)));
-            }
+            // The local/real balance explanation line was removed from the balance card.
+            localStarsInfoView.setVisibility(View.GONE);
+            localStarsInfoView.setText("");
         }
 
         // Purchase affordances and all operations continue to use the REAL balance.

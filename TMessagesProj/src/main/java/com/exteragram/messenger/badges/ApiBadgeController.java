@@ -15,7 +15,6 @@ package com.exteragram.messenger.badges;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.PorterDuff;
 import android.graphics.drawable.Drawable;
 
 import androidx.core.content.ContextCompat;
@@ -30,7 +29,6 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.ui.ActionBar.Theme;
 
 import java.io.IOException;
 import java.util.Set;
@@ -43,8 +41,6 @@ import okhttp3.Response;
 import okhttp3.ResponseBody;
 
 import org.json.JSONObject;
-
-import xyz.nextalone.nagram.NaConfig;
 
 /**
  * Fetches badge state from the Hihigram badge service and caches it per user id.
@@ -66,12 +62,9 @@ public final class ApiBadgeController {
     private ApiBadgeController() {
     }
 
+    /** Hihigram badges are always on; the old ApiBadge toggle was removed. */
     public boolean isEnabled() {
-        try {
-            return NaConfig.INSTANCE.getApiBadge().Bool();
-        } catch (Throwable e) {
-            return true;
-        }
+        return true;
     }
 
     private static SharedPreferences prefs() {
@@ -214,14 +207,12 @@ public final class ApiBadgeController {
         if (!hasBadge(userId)) {
             return null;
         }
-        Drawable drawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.hihigram_badge_check);
+        // Verified ("tg-badge") users use the Hihigram launcher icon as their badge.
+        Drawable drawable = ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.mipmap.ic_launcher_hihigram_round);
         if (drawable != null) {
             drawable = drawable.mutate();
-            drawable.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultTitle), PorterDuff.Mode.SRC_IN);
-            // 80% of the original badge size.
-            int w = Math.round(drawable.getIntrinsicWidth() * 0.8f);
-            int h = Math.round(drawable.getIntrinsicHeight() * 0.8f);
-            drawable.setBounds(0, 0, w, h);
+            int size = AndroidUtilities.dp(18);
+            drawable.setBounds(0, 0, size, size);
         }
         return drawable;
     }

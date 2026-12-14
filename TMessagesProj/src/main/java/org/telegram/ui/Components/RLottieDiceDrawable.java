@@ -3,6 +3,8 @@ package org.telegram.ui.Components;
 import static org.telegram.messenger.AndroidUtilities.readRes;
 
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.text.TextUtils;
 
@@ -24,6 +26,33 @@ public class RLottieDiceDrawable extends RLottieDrawable {
 
     private int diceSwitchFramesCount = -1;
     private int secondFramesCount;
+
+    /** Result value drawn on top of the dice animation (tgsdice overlay). */
+    private volatile String resultText;
+    private final Paint resultPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public void setResultText(String text) {
+        if (!TextUtils.equals(resultText, text)) {
+            resultText = text;
+            invalidateSelf();
+        }
+    }
+
+    /** Draws the rolled value on top of the animation; called by the message cell after the image. */
+    public void drawResultOverlay(Canvas canvas) {
+        if (TextUtils.isEmpty(resultText)) {
+            return;
+        }
+        android.graphics.Rect bounds = getBounds();
+        resultPaint.setColor(Color.WHITE);
+        resultPaint.setTextAlign(Paint.Align.CENTER);
+        resultPaint.setTypeface(AndroidUtilities.bold());
+        resultPaint.setTextSize(Math.max(AndroidUtilities.dp(12), Math.min(bounds.width(), bounds.height()) * 0.34f));
+        resultPaint.setShadowLayer(AndroidUtilities.dp(2), 0, 0, 0x80000000);
+        float baseline = bounds.centerY() - (resultPaint.descent() + resultPaint.ascent()) / 2f;
+        canvas.drawText(resultText, bounds.centerX(), baseline, resultPaint);
+        resultPaint.setShadowLayer(0, 0, 0, 0);
+    }
 
     public RLottieDiceDrawable(String diceEmoji, int w, int h) {
         super(w, h);

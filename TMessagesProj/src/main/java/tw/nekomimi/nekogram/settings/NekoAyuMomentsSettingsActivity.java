@@ -75,7 +75,6 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell customDeletedMarkRow = cellGroup.appendCell(new ConfigCellTextInput(null, NaConfig.INSTANCE.getCustomDeletedMark(), "", null));
     private final AbstractConfigCell dividerCustomExperimentalRow = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell localPremiumRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.localPremium));
-    private final AbstractConfigCell hihigramEmojiStatusRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHihigramEmojiStatus(), getString(R.string.HihigramEmojiStatusAbout)));
     private final AbstractConfigCell localStarsRow = cellGroup.appendCell(new ConfigCellCustom("HihigramLocalStarsTitle", CellGroup.ITEM_TYPE_TEXT_SETTINGS_CELL, true, R.string.HihigramLocalStarsTitle));
     private final AbstractConfigCell disableAdsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableAds));
     private final AbstractConfigCell showGhostModeStatusRow = cellGroup.appendCell(new ConfigCellCustom("GhostModeStatusIndicator", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
@@ -130,18 +129,15 @@ public class NekoAyuMomentsSettingsActivity extends BaseNekoXSettingsActivity {
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             } else if (key.equals(NekoConfig.localPremium.getKey())) {
                 HihigramEmojiStatusHelper.onSettingsChanged(currentAccount);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-            } else if (key.equals(NaConfig.INSTANCE.getHihigramEmojiStatus().getKey())) {
-                boolean enabled = NaConfig.INSTANCE.getHihigramEmojiStatus().Bool();
-                HihigramEmojiStatusHelper.setPublishingEnabled(currentAccount, enabled);
-                if (enabled && !HihigramEmojiStatusHelper.isPublishingConfigured() && getParentActivity() != null) {
+                if (NekoConfig.localPremium.Bool() && !HihigramEmojiStatusHelper.isPublishingConfigured() && getParentActivity() != null) {
                     showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                             .setTitle(getString(R.string.HihigramEmojiStatus))
                             .setMessage(getString(R.string.HihigramEmojiStatusNotConfigured))
                             .setPositiveButton(getString(R.string.OK), null)
                             .create());
                 }
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
+                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             } else if (key.equals(NekoConfig.disableAds.getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
                 for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {

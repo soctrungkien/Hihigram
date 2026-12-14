@@ -113,7 +113,8 @@ object HihigramEmojiStatusHelper {
     private val publishingKey by lazy { BuildKeys.TG_BADGE_EMOJI_APIKEY.trim() }
 
     @JvmStatic
-    fun isPublishingEnabled(): Boolean = NaConfig.hihigramEmojiStatus.Bool()
+    /** Publishing is always on when Local Premium is on; the old manual toggle was removed. */
+    fun isPublishingEnabled(): Boolean = NekoConfig.localPremium.Bool()
 
     @JvmStatic
     fun isPublishingConfigured(): Boolean = publishingKey.isNotEmpty() && publishingKey.length <= 1024

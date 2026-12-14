@@ -27,6 +27,12 @@
     <string name="HihigramPluginConfirmInfo">Lần kiểm tra này có giới hạn, không khả dụng, chưa đầy đủ hoặc chứa dấu hiệu rủi ro cao. Nó không thể chứng nhận plugin an toàn. Plugin được bật chạy với quyền truy cập của ứng dụng. Việc cài thư viện phụ thuộc cũng có thể chạy mã cài đặt gói ngay cả khi plugin vẫn tắt. Chỉ tiếp tục nếu bạn hiểu và chấp nhận rủi ro này.</string>
     <string name="HihigramPluginEnableAfterInstallation">Bật sau khi cài đặt</string>
 
+    <string name="HihigramPluginDexTitle">Mã Java nhúng (DEX)</string>
+    <string name="HihigramPluginDexLoaded">Tải mã DEX nhúng (%1$s). Mã này chạy với quyền truy cập của ứng dụng.</string>
+    <string name="HihigramPluginDexUnused">DEX nhúng không được dùng (%1$s).</string>
+    <string name="HihigramPluginDexClasses">Lớp: %1$s</string>
+    <string name="HihigramPluginObfuscatedInfo">Mã bị che giấu khỏi phân tích — các quyền phát hiện có thể chưa đầy đủ.</string>
+
     <string name="HihigramPluginSeverityInfo">Thông tin</string>
     <string name="HihigramPluginSeverityCaution">Thận trọng</string>
     <string name="HihigramPluginSeverityDanger">Rủi ro cao</string>

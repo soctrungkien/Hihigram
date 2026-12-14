@@ -21,6 +21,8 @@ import org.telegram.ui.ActionBar.Theme;
 
 import com.exteragram.messenger.plugins.PluginsController;
 
+import xyz.nextalone.nagram.NaConfig;
+
 public class MediaActionDrawable extends Drawable {
 
     public static final int ICON_PLAY = 0;
@@ -321,6 +323,15 @@ public class MediaActionDrawable extends Drawable {
         }
     }
 
+    /** Chat message/file progress is drawn here (via RadialProgress2), so the wavy option must be applied here too. */
+    private static void drawProgressArc(Canvas canvas, RectF oval, float startAngle, float sweepAngle, Paint paint) {
+        if (sweepAngle > 0 && NaConfig.INSTANCE.getWavyProgress().Bool()) {
+            HihigramWavyProgressDrawable.draw(canvas, oval, startAngle, sweepAngle, paint);
+        } else {
+            canvas.drawArc(oval, startAngle, sweepAngle, false, paint);
+        }
+    }
+
     @Override
     public void draw(Canvas canvas) {
         android.graphics.Rect bounds = getBounds();
@@ -596,7 +607,7 @@ public class MediaActionDrawable extends Drawable {
                     canvas.drawArc(rect, 0, 360, false, paint);
                     paint.setAlpha(alpha);
                 }
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                drawProgressArc(canvas, rect, downloadRadOffset, rad, paint);
             }
             if (progressScale != 1.0f) {
                 canvas.restore();
@@ -617,7 +628,7 @@ public class MediaActionDrawable extends Drawable {
                 float rad = Math.max(4, 360 * animatedDownloadProgress);
                 int diff = AndroidUtilities.dp(isMini ? 2 : 4);
                 rect.set(bounds.left + diff, bounds.top + diff, bounds.right - diff, bounds.bottom - diff);
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                drawProgressArc(canvas, rect, downloadRadOffset, rad, paint);
             }
         }
 

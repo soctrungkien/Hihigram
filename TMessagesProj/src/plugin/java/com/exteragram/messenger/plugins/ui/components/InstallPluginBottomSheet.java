@@ -302,7 +302,8 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
         }
 
         Map<String, List<String>> storedScan = app.exteraless.plugins.PluginCapabilityScan.load(validationResult.plugin.getId());
-        if (app.exteraless.plugins.PluginCapabilityScan.isObfuscated(storedScan) || !validationResult.plugin.permissionsDeclared) {
+        // Only real risk indicators deserve a red warning; an undeclared permission list is not one.
+        if (app.exteraless.plugins.PluginCapabilityScan.isObfuscated(storedScan)) {
             TextView warning = new TextView(activity);
             warning.setTextColor(Theme.getColor(Theme.key_text_RedRegular, resourcesProvider));
             warning.setTypeface(AndroidUtilities.regular());
@@ -310,6 +311,33 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             warning.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
             warning.setText(PluginStrings.get(R.string.HihigramPluginConfirmInfo));
             rows.add(warning);
+        }
+        if (app.exteraless.plugins.PluginCapabilityScan.isObfuscated(storedScan)) {
+            TextView obfuscatedInfo = new TextView(activity);
+            obfuscatedInfo.setTextColor(Theme.getColor(Theme.key_text_RedRegular, resourcesProvider));
+            obfuscatedInfo.setTextSize(1, 13);
+            obfuscatedInfo.setPadding(AndroidUtilities.dp(20), 0, AndroidUtilities.dp(20), AndroidUtilities.dp(6));
+            obfuscatedInfo.setText(PluginStrings.get(R.string.HihigramPluginObfuscatedInfo));
+            rows.add(obfuscatedInfo);
+        }
+
+        app.exteraless.plugins.PluginCapabilityScan.DexInfo dexInfo = app.exteraless.plugins.PluginCapabilityScan.dexInfo(storedScan);
+        if (dexInfo != null) {
+            String size = AndroidUtilities.formatFileSize(dexInfo.size);
+            TextView dexCard = new TextView(activity);
+            dexCard.setTextSize(1, 13);
+            dexCard.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), AndroidUtilities.dp(8));
+            dexCard.setTextColor(dexInfo.loaded
+                    ? Theme.getColor(Theme.key_text_RedRegular, resourcesProvider)
+                    : Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+            String summary = String.format(PluginStrings.get(dexInfo.loaded
+                    ? R.string.HihigramPluginDexLoaded : R.string.HihigramPluginDexUnused), size);
+            if (!dexInfo.classes.isEmpty()) {
+                summary += "\n" + String.format(PluginStrings.get(R.string.HihigramPluginDexClasses),
+                        TextUtils.join(", ", dexInfo.classes.subList(0, Math.min(6, dexInfo.classes.size()))));
+            }
+            dexCard.setText(summary);
+            rows.add(dexCard);
         }
 
         analysisSection = new PluginAnalysisSection(activity, resourcesProvider);
@@ -352,13 +380,7 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
                 if (!(engine instanceof PythonPluginsEngine)) {
                     return;
                 }
-                if (!analysisAcknowledged && (analysisResult.getStatus() != PluginAnalyzer.STATUS_DONE
-                        || analysisResult.getDiffUnavailable()
-                        || analysisResult.getReport() == null
-                        || analysisResult.getReport().getVersion().startsWith("local-")
-                        || analysisResult.getReport().getMaxSeverity() >= 2
-                        || analysisResult.getReport().getStatements().stream().anyMatch(statement -> statement.getSeverity() >= 2)
-                        || !analysisResult.getReport().getLimits().isEmpty())) {
+                if (!analysisAcknowledged && hasRiskIndicators(storedScan, analysisResult)) {
                     new AlertDialog.Builder(activity, resourcesProvider)
                             .setTitle(PluginStrings.get(R.string.HihigramPluginConfirmTitle))
                             .setMessage(PluginStrings.get(R.string.HihigramPluginConfirmInfo))
@@ -702,6 +724,28 @@ public class InstallPluginBottomSheet extends BottomSheetWithRecyclerListView {
             });
             return kotlin.Unit.INSTANCE;
         });
+    }
+
+    /**
+     * Only plugins with concrete risk signals (obfuscation or high-severity analyzer findings)
+     * get the scary confirmation. An unavailable/limited/local analysis is not a risk signal.
+     */
+    private boolean hasRiskIndicators(Map<String, List<String>> scan, PluginAnalyzer.Result result) {
+        if (app.exteraless.plugins.PluginCapabilityScan.isObfuscated(scan)) {
+            return true;
+        }
+        if (result == null || result.getReport() == null) {
+            return false;
+        }
+        if (result.getReport().getMaxSeverity() >= 2) {
+            return true;
+        }
+        for (com.exteragram.messenger.plugins.analyzer.AnalyzerReport.Statement statement : result.getReport().getStatements()) {
+            if (statement.getSeverity() >= 2) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private List<String> offeredPermissions(Plugin plugin) {

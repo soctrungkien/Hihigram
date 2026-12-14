@@ -259,6 +259,17 @@ public final class PluginArchiveHelper {
                 return candidate;
             }
         }
+        // Directory plugins and extracted archives often wrap the sources in a single
+        // top-level folder (plugin/, src/, <name>/). Descend through it before giving up.
+        File root = resolvePluginRoot(dir);
+        if (!root.equals(dir)) {
+            for (String name : MAIN_FILE_NAMES) {
+                File candidate = new File(root, name);
+                if (candidate.isFile()) {
+                    return candidate;
+                }
+            }
+        }
         List<File> pythonFiles = new ArrayList<>();
         collectPythonFiles(dir, pythonFiles, 0);
         if (pythonFiles.isEmpty()) {

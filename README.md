@@ -1,10 +1,22 @@
-# Hihigram
+<p align="center">
+  <img src="TMessagesProj/src/main/res/mipmap-xxxhdpi/ic_launcher_hihigram_round.png" alt="Hihigram" width="120" />
+</p>
 
-A feature-packed Telegram client for Android, built for privacy, deep customization and a smoother everyday chat experience.
+<h1 align="center">Hihigram</h1>
+
+<p align="center">A feature-packed Telegram client for Android, built for privacy, deep customization and a smoother everyday chat experience.</p>
 
 ## Download
 
 * [GitHub Releases](https://github.com/soctrungkien/Hihigram/releases)
+
+## Screenshots
+
+<p align="center">
+  <img src="Screenshot/Screenshot_20261214_160805_Hihigram.jpg" alt="Hihigram 1" width="32%" />
+  <img src="Screenshot/Screenshot_20261214_160820_Hihigram.jpg" alt="Hihigram 2" width="32%" />
+  <img src="Screenshot/Screenshot_20261214_160831_Hihigram.jpg" alt="Hihigram 3" width="32%" />
+</p>
 
 ## Compilation Guide
 

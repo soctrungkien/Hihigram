@@ -410,8 +410,11 @@ public class PluginsController implements PluginsHooks {
             try {
                 XposedBridge.ensureInitialized();
                 applyArtOpts();
+                app.exteraless.plugins.ClassResolutionBridge.install();
+                app.exteraless.plugins.HookRecovery.onHookSuccess();
             } catch (Throwable t) {
                 FileLog.e("Failed to initialize native hook runtime.", t);
+                app.exteraless.plugins.HookRecovery.onHookFailure(t);
             }
         }
     }
@@ -697,6 +700,17 @@ public class PluginsController implements PluginsHooks {
         Plugin plugin = plugins.get(pluginId);
         if (plugin == null) {
             return null;
+        }
+        // A DEX-only plugin may have been validated/stored with the Python engine
+        // (for example when imported from an archive). The payload on disk decides.
+        File installedDir = new File(getInstance().pluginsDir, pluginId);
+        if (installedDir.isDirectory()
+                && com.exteragram.messenger.plugins.utils.PluginArchiveHelper.findMain(installedDir) == null
+                && com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(installedDir) != null) {
+            plugin.cachedEngine = engines.get(PluginsConstants.DEX);
+            if (plugin.cachedEngine != null) {
+                return plugin.cachedEngine;
+            }
         }
         if (plugin.cachedEngine != null) {
             return plugin.cachedEngine;

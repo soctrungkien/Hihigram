@@ -157,7 +157,6 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell disableCrashlyticsCollectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCrashlyticsCollection()));
     private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramSecurityCheck", getString(R.string.HihigramSecurityCheck), getString(R.string.HihigramExtrasSecurityAbout), 0, true, () -> presentFragment(new HihigramSecurityActivity(currentAccount))));
     private final AbstractConfigCell botPrivacyRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("BotPrivacy", getString(R.string.OEBotPrivacyAccount), getString(R.string.OEBotPrivacyInfo), 0, true, this::showBotPrivacyDialog));
-    private final AbstractConfigCell labsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("Labs", getString(R.string.HihigramLabsTitle), getString(R.string.HihigramLabsInfo), R.drawable.msg_settings, true, () -> presentFragment(new HihigramLabsActivity())));
     private final AbstractConfigCell scamWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScamWarning()));
     private final AbstractConfigCell dividerPrivacy = cellGroup.appendCell(new ConfigCellDivider());
 

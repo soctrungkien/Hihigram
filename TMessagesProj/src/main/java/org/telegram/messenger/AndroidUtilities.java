@@ -6293,7 +6293,8 @@ public class AndroidUtilities {
 
     public static Pattern getURIParsePattern() {
         if (uriParse == null) {
-            uriParse = Pattern.compile("^(([^:/?#]+):)?(//([^/?#]*))?([^?#]*)(\\?([^#]*))?(#(.*))?"); // RFC 3986 B
+            // Possessive quantifiers: a malformed 200k-char URL cannot make this regex backtrack for seconds.
+            uriParse = Pattern.compile("^(([^:/?#]++):)?(//([^/?#]*+))?([^?#]*+)(\\?([^#]*+))?(#(.*+))?"); // RFC 3986 B
         }
         return uriParse;
     }

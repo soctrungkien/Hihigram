@@ -27,6 +27,11 @@
     <string name="HihigramPluginConfirmInfo">This check is limited, unavailable, incomplete, or contains high-risk indicators. It cannot certify that the plugin is safe. Enabled plugins run with the app’s access. Installing dependencies can also run package installation code even if the plugin stays disabled. Continue only if you understand and accept this risk.</string>
     <string name="HihigramPluginEnableAfterInstallation">Enable after installation</string>
 
+    <string name="HihigramPluginDexTitle">Embedded Java code (DEX)</string>
+    <string name="HihigramPluginDexLoaded">Loads embedded DEX code (%1$s). It runs with the app's access.</string>
+    <string name="HihigramPluginDexUnused">Unused embedded DEX (%1$s).</string>
+    <string name="HihigramPluginDexClasses">Classes: %1$s</string>
+
     <string name="HihigramPluginSeverityInfo">Info</string>
     <string name="HihigramPluginSeverityCaution">Caution</string>
     <string name="HihigramPluginSeverityDanger">High risk</string>

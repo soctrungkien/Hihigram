@@ -1418,6 +1418,30 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         File dir = getPluginDir(pluginId);
         File mainFile = PluginArchiveHelper.findMain(dir);
         if (mainFile == null) {
+            // A failed/interrupted archive install can leave an empty plugin directory while the
+            // legacy single-file payload is still there. Fall back instead of aborting activation.
+            File legacyPy = new File(getPluginsController().pluginsDir, pluginId + ".py");
+            if (legacyPy.isFile()) {
+                createFilePluginInstance(pluginId, plugin, dependencyDelegate, dependencyPaths, expectedSha256);
+                return;
+            }
+            File dex = com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(dir);
+            if (dex != null || com.exteragram.messenger.plugins.dex.DexPluginsEngine.isDexPayload(
+                    new File(getPluginsController().pluginsDir, pluginId + PluginsConstants.PLUGINS_EXT_DEX))) {
+                com.exteragram.messenger.plugins.dex.DexPluginsEngine.INSTANCE.setPluginEnabled(pluginId, true, null);
+                Python python = getPython();
+                if (python != null) {
+                    PyObject stub = python.getModule("types").callAttr("SimpleNamespace");
+                    stub.put("__hihigram_dex__", true);
+                    stub.put("initialized", true);
+                    stub.put("enabled", true);
+                    stub.put("error_message", (Object) null);
+                    pluginInstances.put(pluginId, stub);
+                }
+                plugin.setEnabled(true);
+                plugin.setError(null);
+                return;
+            }
             throw new Exception("No Python module found in plugin directory: " + pluginId);
         }
         try {
@@ -1521,6 +1545,12 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         PyObject importlibUtil = python.getModule("importlib.util");
         PyObject submoduleLocations = python.getBuiltins().callAttr("list");
         submoduleLocations.callAttr("append", dir.getAbsolutePath());
+        File mainParent = mainFile.getParentFile();
+        if (mainParent != null && !mainParent.getAbsolutePath().equals(dir.getAbsolutePath())) {
+            // Archives frequently wrap sources in a single folder; relative imports
+            // must resolve next to the main module as well as at the plugin root.
+            submoduleLocations.callAttr("append", mainParent.getAbsolutePath());
+        }
         PyObject spec = importlibUtil.callAttr("spec_from_file_location", moduleName, mainFile.getAbsolutePath(),
                 new com.chaquo.python.Kwarg("submodule_search_locations", submoduleLocations));
         if (spec == null) {
@@ -1642,7 +1672,11 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     /** Full teardown: drops the instance and the imported module, so the next enable is a fresh load. */
     public void unloadPlugin(String pluginId) {
         settingsCache.remove(pluginId);
-        PyObject instance = pluginInstances.remove(pluginId);
+        PyObject instance = pluginInstances.get(pluginId);
+        if (instance != null && PyObjectUtils.getBoolean(instance, "__hihigram_dex__", false)) {
+            com.exteragram.messenger.plugins.dex.DexPluginsEngine.INSTANCE.setPluginEnabled(pluginId, false, null);
+        }
+        pluginInstances.remove(pluginId);
         Plugin plugin = getPluginsController().plugins.get(pluginId);
         if (plugin != null) {
             plugin.setEnabled(false);

@@ -1263,6 +1263,11 @@ public class DownloadController extends BaseController implements NotificationCe
     }
 
     public void addLoadingFileObserver(String fileName, MessageObject messageObject, FileDownloadProgressListener observer) {
+        if (fileName == null || observer == null) {
+            // There is no file to observe. observersByTag is a ConcurrentHashMap, so a null
+            // file name would crash when used as a value (ConcurrentHashMap.putVal).
+            return;
+        }
         if (listenerInProgress) {
             addLaterArray.put(fileName, observer);
             return;

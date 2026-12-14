@@ -73,6 +73,9 @@ public final class HookGate {
         if (pluginId == null || pluginId.isEmpty()) {
             return new Result(false, "unknown plugin", PluginTrustLevel.DEFAULT, false);
         }
+        if (!app.exteraless.plugins.HookRecovery.hooksAllowed()) {
+            return new Result(false, "native hooks disabled after repeated failures", PluginTrustLevel.DEFAULT, false);
+        }
         final boolean unsafe = PluginPermissions.isUnsafeMode();
         final int level = PluginTrustLevel.getLevel(pluginId);
         final String label = what == null || what.isEmpty() ? "java hook" : what;

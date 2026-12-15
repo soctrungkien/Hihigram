@@ -312,6 +312,7 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell hideReactionListRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHideReactionList(), getString(R.string.HihigramHideReactionListAbout)));
     private final AbstractConfigCell hidePaidReactionStarsRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getHidePaidReactionStars(), null, getString(R.string.HihigramHidePaidReactionStars)));
     private final AbstractConfigCell mergeDuplicatesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getMergeDuplicates(), null, getString(R.string.HihigramMergeDuplicates)));
+    private final AbstractConfigCell showDiceResultOverlayRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowDiceResultOverlay()));
     private final AbstractConfigCell messageMenuRow = cellGroup.appendCell(createConfigMenuCell("MessageMenu", R.string.MessageMenu, R.drawable.msg_list, new ArrayList<>() {{
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowReactions(), R.drawable.msg_reactions2));
                 add(new ConfigCellTextCheckIcon(NaConfig.INSTANCE.getShowReplyInPrivate(), R.drawable.menu_reply));

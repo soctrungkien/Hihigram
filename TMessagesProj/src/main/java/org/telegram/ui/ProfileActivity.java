@@ -12773,7 +12773,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (nameTextView.getRightDrawable() == null) {
             nameTextView.setRightDrawable(badge);
             nameTextViewRightDrawableContentDescription = description;
-        } else if (nameTextView.getRightDrawable2() == null) {
+        } else if (nameTextView.getRightDrawable2() == null
+                || LocaleController.getString(R.string.NotificationsMuted).equals(nameTextViewRightDrawable2ContentDescription)) {
+            // The badge wins over the mute icon; Telegram verification keeps the slot.
             nameTextView.setRightDrawable2(badge);
             nameTextViewRightDrawable2ContentDescription = description;
         }

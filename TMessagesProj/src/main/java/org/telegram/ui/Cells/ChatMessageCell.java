@@ -16180,6 +16180,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         int diceResult = currentMessageObject.getDiceValue();
         // 🎲: show the rolled number as an overlay on the animation itself.
         lottieDrawable.setResultText("\uD83C\uDFB2".equals(emoji) && diceResult >= 1 && diceResult <= 6
+                && xyz.nextalone.nagram.NaConfig.INSTANCE.getShowDiceResultOverlay().Bool()
                 ? String.valueOf(diceResult) : null);
         TLRPC.TL_messages_stickerSet stickerSet = MediaDataController.getInstance(currentAccount).getStickerSetByEmojiOrName(emoji);
         if (stickerSet == null) {

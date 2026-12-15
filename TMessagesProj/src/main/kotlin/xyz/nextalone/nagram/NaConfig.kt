@@ -1879,6 +1879,7 @@ object NaConfig {
     val hideEmojiCategories = addConfig("HihigramHideEmojiCategories", ConfigItem.configTypeBool, false)
     val hidePaidReactionStars = addConfig("HihigramHidePaidReactionStars", ConfigItem.configTypeBool, false)
     val mergeDuplicates = addConfig("HihigramMergeDuplicates", ConfigItem.configTypeBool, false)
+    val showDiceResultOverlay = addConfig("HihigramShowDiceResultOverlay", ConfigItem.configTypeBool, true)
     // Avatar shape / rotation and the local profile banner are no longer exposed in settings.
     val avatarShape = addConfig("HihigramAvatarShape", ConfigItem.configTypeInt, 0)
     val avatarRotate = addConfig("HihigramAvatarRotate", ConfigItem.configTypeBool, false)

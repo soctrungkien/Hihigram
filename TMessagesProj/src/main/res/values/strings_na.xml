@@ -36,10 +36,12 @@
     <string name="AppIconBlue">Blue</string>
     <string name="AppIconDarkBlue">Dark Blue</string>
     <string name="AppIconBlurBlue">Blur Blue</string>
+    <string name="AppIconOriginal">Original</string>
     <string name="AppIconLoop">Loop</string>
     <string name="AppIconSwallow">Swallow</string>
     <string name="AppIconCourier">Courier</string>
     <string name="AppIconFold">Fold</string>
+    <string name="AppIconType">Type</string>
     <string name="AppIconCanary">Canary</string>
     <string name="InputMessageId">Enter Message ID</string>
     <string name="ToTheMessage">Go To</string>

@@ -12167,7 +12167,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 hasMedia = sharedMediaPreloader.hasPreviews;
             }
         }
-        if (!hasMedia && userInfo != null) {
+        if (!NaConfig.INSTANCE.getDisableStories().Bool() && !hasMedia && userInfo != null) {
             hasMedia = userInfo.stories_pinned_available;
         }
         if (!hasMedia && userInfo != null && userInfo.bot_info != null) {
@@ -12176,7 +12176,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (!NaConfig.INSTANCE.getDisableGifts().Bool() && !hasMedia && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
             hasMedia = true;
         }
-        if (!hasMedia && chatInfo != null) {
+        if (!NaConfig.INSTANCE.getDisableStories().Bool() && !hasMedia && chatInfo != null) {
             hasMedia = chatInfo.stories_pinned_available;
         }
         if (!hasMedia) {
@@ -14034,7 +14034,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void closeMenu() {
                 if (otherItem != null && otherItem.isSubMenuShowing()) {
-                    otherItem.toggleSubMenu();
+                    otherItem.closeSubMenu();
                 }
             }
         };

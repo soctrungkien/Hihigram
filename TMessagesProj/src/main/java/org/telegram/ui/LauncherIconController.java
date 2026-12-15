@@ -5,12 +5,13 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.R;
 
 public class LauncherIconController {
     // Disabled by default; an existing launcher override can keep one active across an update.
     private static final String[] RETIRED_ALIASES = {
-            "DefaultIcon", "GoogleIcon", "ColorfulIcon", "DarkGreenIcon", "NeonIcon", "NielloIcon", "BlueIcon", "DarkBlueIcon", "BlurBlueIcon"
+            "DefaultIcon", "GoogleIcon", "ColorfulIcon", "DarkGreenIcon", "NeonIcon", "NielloIcon", "BlueIcon", "DarkBlueIcon", "BlurBlueIcon", "ImprintIcon"
     };
 
     public static void tryFixLauncherIconIfNeeded() {
@@ -29,8 +30,12 @@ public class LauncherIconController {
             }
         }
 
+        // Duet is only selectable when Canary owns the default slot.
+        if (selectedIcon == null || !BuildConfig.CANARY && selectedIcon == LauncherIcon.DUET) {
+            selectedIcon = LauncherIcon.HIHIGRAM;
+        }
         if (enabledIcons != 1) {
-            setIcon(selectedIcon != null ? selectedIcon : LauncherIcon.HIHIGRAM);
+            setIcon(selectedIcon);
         }
         // Restore a visible launcher before retiring the previous entry.
         for (String key : RETIRED_ALIASES) {
@@ -68,10 +73,15 @@ public class LauncherIconController {
         HIHIGRAM("HihigramIcon", R.drawable.ic_launcher_hihigram_background, R.drawable.ic_launcher_hihigram_foreground, R.string.AppIconHihigram),
         GOOGLE2026("Google2026Icon", R.drawable.ic_launcher_nagram_google2026_background, R.drawable.ic_launcher_nagram_google2026_foreground, R.string.AppIconGoogle2026),
         MONET("MonetIcon", R.drawable.ic_launcher_nagram_monet_background, R.drawable.ic_launcher_nagram_monet_foreground, R.string.AppIconMonet),
+        BRAND("DarkBlueIcon", BuildConfig.CANARY ? R.drawable.nxf_canary_bg : R.drawable.nxf_azure_bg,
+                R.drawable.nxf_duet_fg,
+                BuildConfig.CANARY ? R.string.AppIconCanary : R.string.AppIconOriginal),
+        DUET("DuetIcon", R.drawable.nxf_azure_bg, R.drawable.nxf_duet_fg, R.string.AppIconOriginal),
+        FOLD("FoldIcon", R.drawable.nxf_fold_bg, R.drawable.nxf_fold_fg, R.string.AppIconFold),
         LOOP("LoopIcon", R.color.nxf_loop_bg, R.drawable.nxf_loop_fg, R.string.AppIconLoop),
         SWALLOW("SwallowIcon", R.color.nxf_swallow_bg, R.drawable.nxf_swallow_fg, R.string.AppIconSwallow),
         COURIER("CourierIcon", R.color.nxf_courier_bg, R.drawable.nxf_courier_fg, R.string.AppIconCourier),
-        FOLD("FoldIcon", R.drawable.nxf_fold_bg, R.drawable.nxf_fold_fg, R.string.AppIconFold),
+        TYPE("TypeIcon", R.color.nxf_type_bg, R.drawable.nxf_type_fg, R.string.AppIconType),
         TELEGRAM("TelegramIcon", R.drawable.icon_background, R.mipmap.icon_foreground, R.string.AppIconTelegram),
         VINTAGE("VintageIcon", R.drawable.icon_6_background_sa, R.mipmap.icon_6_foreground_sa, R.string.AppIconVintage),
         AQUA("AquaIcon", R.drawable.icon_4_background_sa, R.mipmap.icon_foreground_sa, R.string.AppIconAqua),

@@ -1341,11 +1341,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     childTop = actionBar.getMeasuredHeight();
                 } else if (child instanceof ViewPage) {
                     childTop = 0;
-                } else if (child == topPanelLayout || child == topBubblesFadeView || child == filterTabsView) {
+                } else if (child == topPanelLayout || child == topBubblesFadeView || (child == filterTabsView && !foldersAtBottom)) {
                     childTop += actionBar.getMeasuredHeight();
-                    if (child != filterTabsView || !foldersAtBottom) {
-                        childTop += getSearchFieldReservedHeight();
-                    }
+                    childTop += getSearchFieldReservedHeight();
                 } else if (dialogStoriesCell != null && dialogStoriesCell.getPremiumHint() == child) {
                     continue;
                 }
@@ -5627,9 +5625,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             showSearch(false, false, false);
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            FilesMigrationService.checkBottomSheet(this);
-        }
         actionBar.setDrawBlurBackground(((ContentView) fragmentView)::drawBlurRect);
 
         rightSlidingDialogContainer = new RightSlidingDialogContainer(context) {
@@ -9286,7 +9281,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             navigationBarHeight,
             additionFloatingButtonOffset,
             additionalFloatingTranslation,
-            floatingButtonPanOffset
+            floatingButtonPanOffset,
+            glassEngine::invalidate
         );
     }
 
@@ -9313,7 +9309,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             navigationBarHeight,
             additionFloatingButtonOffset,
             additionalFloatingTranslation,
-            floatingButtonPanOffset
+            floatingButtonPanOffset,
+            glassEngine::invalidate
         );
     }
 
@@ -14920,12 +14917,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (foldersAtBottom) {
             FoldersHelper.INSTANCE.blur3_InvalidateBlur(
+                flags,
                 fragmentView,
                 actionBar,
                 filterTabsView,
                 hasMainTabs,
                 hasStories,
                 topPanelLayout,
+                searchTabsAndFiltersLayout,
+                animatorSearchVisible.getFloatValue(),
                 scrollYOffset,
                 getSearchFieldReservedHeight(),
                 calculateListViewPaddingBottom(),
@@ -14985,9 +14985,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (communityId != 0) {
             return navigationBarHeight + dp(12 + 48 + 12);
         } else {
+            final float filterFactor = foldersAtBottom && filterTabsView != null ? getFilterTabsVisibilityFactor(true) : 0f;
+            final int foldersBarHeight = foldersAtBottom && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE
+                    ? (int) ((filterTabsView.getMeasuredHeight() + dp(14)) * filterFactor) : 0;
             final int unreadBannerHeight = foldersAtBottom && filterTabsView != null
-                    ? (int) (filterTabsView.getUnreadOnlyBannerHeight() * getFilterTabsVisibilityFactor(true)) : 0;
-            return navigationBarHeight + additionNavigationBarHeight + unreadBannerHeight;
+                    ? (int) (filterTabsView.getUnreadOnlyBannerHeight() * filterFactor) : 0;
+            return navigationBarHeight + additionNavigationBarHeight + foldersBarHeight + unreadBannerHeight;
         }
     }
 

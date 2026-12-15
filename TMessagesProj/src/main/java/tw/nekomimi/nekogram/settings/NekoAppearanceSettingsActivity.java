@@ -102,7 +102,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     }, null));
     private final AbstractConfigCell notificationIconRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getNotificationIcon(), new String[]{
             getString(R.string.NagramX),
-            getString(R.string.AppIconLoop),
+            getString(R.string.AppName),
             getString(R.string.Nagram),
             getString(R.string.NekoX),
             getString(R.string.AppIconTelegram)

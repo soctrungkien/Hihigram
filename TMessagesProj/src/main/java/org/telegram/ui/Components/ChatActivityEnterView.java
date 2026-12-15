@@ -4215,7 +4215,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     float cx = getWidth() / 2f, cy = getHeight() / 2f;
                     final float sx = getScaleX() != 0 ? getScaleX() : 1f, sy = getScaleY() != 0 ? getScaleY() : 1f;
                     // horizontally on the recording's bin; vertically the smiley's own centre (bottom line, as the smiley)
-                    if (dictLayoutCenterInWindow(recordDot, dictDotC) && dictLayoutCenterInWindow(this, dictEmojiC)) {
+                    if (!isIOSInputStyle() && dictLayoutCenterInWindow(recordDot, dictDotC) && dictLayoutCenterInWindow(this, dictEmojiC)) {
                         cx += (dictDotC[0] - dictEmojiC[0]) / sx;
                     }
                     final float hw = dp(14) / sx, hh = dp(14) / sy;
@@ -4959,42 +4959,43 @@ public class ChatActivityEnterView extends FrameLayout implements
                 super.dispatchDraw(canvas);
             }
         };
-        if (NekoConfig.useChatAttachMediaMenu.Bool() && !isStories && !isIOSInputStyle()) {
-            audioVideoButtonContainer.setOnClickListener(v -> {
-                if (!useMediaMenuForRecorder()) {
-                    if (dictHold() && recordCircle != null && recordCircle.isSendButtonVisible()) {
-                        dictVoiceSend();
-                    }
-                    return;
+        audioVideoButtonContainer.setOnClickListener(v -> {
+            if (!useMediaMenuForRecorder()) {
+                if (dictHold() && recordCircle != null && recordCircle.isSendButtonVisible()) {
+                    dictVoiceSend();
                 }
-                createRecordAudioPanel();
-                createRecordCircle();
-                if (recordCircle.isSendButtonVisible()) {
-                    if (!hasRecordVideo || calledRecordRunnable) {
-                        startedDraggingX = -1;
-                        if (shouldPreviewRecordedMessage()) {
-                            if (!previewRecordedMessageIfNeeded()) {
-                                sendMessage();
-                            }
-                            return;
+                return;
+            }
+            createRecordAudioPanel();
+            createRecordCircle();
+            if (recordCircle.isSendButtonVisible()) {
+                if (!hasRecordVideo || calledRecordRunnable) {
+                    startedDraggingX = -1;
+                    if (shouldPreviewRecordedMessage()) {
+                        if (!previewRecordedMessageIfNeeded()) {
+                            sendMessage();
                         }
-                        if (hasRecordVideo && isInVideoMode) {
-                            delegate.needStartRecordVideo(1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
-                        } else {
-                            if (recordingAudioVideo && isInScheduleMode()) {
-                                AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, voiceOnce, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, voiceOnce, 0), null);
-                            }
-                            MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
-                            delegate.needStartRecordAudio(0);
-                        }
-                        recordingAudioVideo = false;
-                        updateRecordInterface(RECORD_STATE_SENDING, true);
+                        return;
                     }
-                    return;
+                    if (hasRecordVideo && isInVideoMode) {
+                        delegate.needStartRecordVideo(1, true, 0, 0, voiceOnce ? 0x7FFFFFFF : 0, effectId, 0);
+                    } else {
+                        if (recordingAudioVideo && isInScheduleMode()) {
+                            AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> MediaController.getInstance().stopRecording(1, notify, scheduleDate, voiceOnce, 0), () -> MediaController.getInstance().stopRecording(0, false, 0, voiceOnce, 0), null);
+                        }
+                        MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
+                        delegate.needStartRecordAudio(0);
+                        }
+                        MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
+                        delegate.needStartRecordAudio(0);
+                    }
+                    recordingAudioVideo = false;
+                    updateRecordInterface(RECORD_STATE_SENDING, true);
                 }
-                onMenuClick(v);
-            });
-        }
+                return;
+            }
+            onMenuClick(v);
+        });
         audioVideoButtonContainer.setSoundEffectsEnabled(false);
         sendButtonContainer.addView(audioVideoButtonContainer, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.RIGHT | Gravity.BOTTOM));
         audioVideoButtonContainer.setFocusable(true);
@@ -7111,7 +7112,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     if (chatFull != null) {
 
                         var chat = controller.getChat(chatFull.id);
-                        if (chat != null && ChatObject.isMegagroup(chat) && chat.creator) {
+                        if (chat != null && ChatObject.isMegagroup(chat) && chat.creator && chat.admin_rights != null) {
                             var self = UserConfig.getInstance(currentAccount).getCurrentUser();
 
                             if (peer.channel_id == chat.id) {
@@ -7804,7 +7805,8 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                     if (parentFragment != null) {
                         TLRPC.Chat chat = parentFragment.getCurrentChat();
-                        if (chat != null && !ChatObject.canSendRoundVideo(chat)) {
+                        TLRPC.UserFull userFull = parentFragment.getCurrentUserInfo();
+                        if ((chat != null && !ChatObject.canSendRoundVideo(chat)) || (userFull != null && userFull.voice_messages_forbidden)) {
                             delegate.needShowMediaBanHint();
                             return;
                         }
@@ -7824,7 +7826,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                         isInVideoMode = true;
                         recordAudioVideoRunnable.run();
-                        delegate.onSwitchRecordMode(isInVideoMode);
                         setRecordVideoButtonVisible(isInVideoMode, true);
                         if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                         sendButtonVisible = true;
@@ -15737,7 +15738,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     audioVideoSendButton.setScaleX(1f);
                     audioVideoSendButton.setScaleY(1f);
                     runningAnimationAudio.playTogether(ObjectAnimator.ofFloat(audioVideoButtonContainer, View.ALPHA, 1));
-                    if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+                    if (!useMediaMenuForRecorder())
                         audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
                 }
                 if (scheduledButton != null) {
@@ -16325,7 +16326,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     audioVideoSendButton.setScaleX(1f);
                     audioVideoSendButton.setScaleY(1f);
                     iconsAnimator.playTogether(ObjectAnimator.ofFloat(audioVideoButtonContainer, View.ALPHA, 1));
-                    if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+                    if (!useMediaMenuForRecorder())
                         audioVideoSendButton.setState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, true);
                 }
                 if (attachLayout != null) {
@@ -17371,7 +17372,6 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     : Color.WHITE;
             dictHoldIcon.setColorFilter(new PorterDuffColorFilter(dictColor, PorterDuff.Mode.SRC_IN));
         }
-        audioVideoSendButton.invalidateStateCache();
         audioVideoSendButton.invalidate();
         audioVideoButtonContainer.setBackground(isMenuState
                 ? Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector))
@@ -22501,10 +22501,13 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
 
     private int getIOSSendBubbleWidth() {
         int sendWidth = dp(DEFAULT_HEIGHT);
-        final boolean textSendActive = sendButton != null && sendButton.starsPrice <= 0
+        final boolean hasStars = sendButton != null && sendButton.starsPrice > 0;
+        final boolean textSendActive = sendButton != null && !hasStars
             && messageEditText != null && messageEditText.getText() != null
             && !TextUtils.isEmpty(messageEditText.getText().toString().trim());
-        if (textSendActive && sendButton != null) {
+        if (hasStars) {
+            sendWidth = Math.max(sendWidth, sendButton.width());
+        } else if (textSendActive && sendButton != null) {
             sendWidth = Math.max(sendWidth, sendButton.width() - dp(12));
         }
         if (slowModeButton != null && slowModeButton.getVisibility() == VISIBLE) {
@@ -22601,6 +22604,22 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         if (layoutParams.rightMargin != editRight) {
             layoutParams.rightMargin = editRight;
             messageEditText.setLayoutParams(layoutParams);
+        }
+        if (deleteRichDraftButton != null && deleteRichDraftButton.getLayoutParams() instanceof FrameLayout.LayoutParams deleteLp) {
+            final int deleteLeft = dp(56);
+            if (deleteLp.leftMargin != deleteLeft) {
+                deleteLp.leftMargin = deleteLeft;
+                deleteRichDraftButton.setLayoutParams(deleteLp);
+            }
+        }
+        if (richDraftPreview != null && richDraftPreview.getLayoutParams() instanceof FrameLayout.LayoutParams richLp) {
+            final int richLeft = dp(56 + DEFAULT_HEIGHT - 8);
+            final int richRight = Math.max(dp(4), editRight - dp(8));
+            if (richLp.leftMargin != richLeft || richLp.rightMargin != richRight) {
+                richLp.leftMargin = richLeft;
+                richLp.rightMargin = richRight;
+                richDraftPreview.setLayoutParams(richLp);
+            }
         }
     }
 

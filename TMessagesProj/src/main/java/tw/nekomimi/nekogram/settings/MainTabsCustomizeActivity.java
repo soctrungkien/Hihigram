@@ -23,8 +23,10 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.exteragram.messenger.ExteraConfig;
 
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.RadioColorCell;
@@ -180,6 +182,33 @@ public class MainTabsCustomizeActivity extends BaseNekoXSettingsActivity impleme
                 textCheckCell.setChecked(enabled);
             }
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLiquidGlassChanged);
+        } else if (row == feedTabRow) {
+            boolean enabled = !isFeedTabShown();
+            ExteraConfig.setShowFeedTab(enabled);
+            tabs = MainTabsConfigManager.getAllTabs();
+            int slot = MainTabsConfigManager.findTabIndex(tabs, MainTabsConfigManager.TabType.CONTACTS);
+            if (enabled && slot >= 0 && !tabs.get(slot).enabled) {
+                tabs.get(slot).enabled = true;
+                MainTabsConfigManager.saveTabs(tabs);
+            }
+            if (view instanceof TextCheckCell textCheckCell) {
+                textCheckCell.setChecked(isFeedTabShown());
+            }
+            refreshFeedOptions(view instanceof TextCheckCell ? row : null);
+            refreshDialogsForNewsStateChange();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLayoutChanged);
+        } else if (row == useOfficialNewsRow) {
+            if (!useOfficialNewsRow.isEnabled()) {
+                return;
+            }
+            boolean enabled = !ExteraConfig.getUseOfficialNews();
+            ExteraConfig.setUseOfficialNews(enabled);
+            refreshFeedOptions(view instanceof TextCheckCell ? row : null);
+            if (view instanceof TextCheckCell textCheckCell) {
+                textCheckCell.setChecked(enabled);
+            }
+            refreshDialogsForNewsStateChange();
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLayoutChanged);
         } else if (row == bottomBarDisplayModeRow) {
             showBottomBarDisplayModeDialog();
         } else if (row == forceOpenChatsRow) {
@@ -193,7 +222,19 @@ public class MainTabsCustomizeActivity extends BaseNekoXSettingsActivity impleme
                 textCheckCell.setChecked(checked);
             }
             refreshFeedOptions(view instanceof TextCheckCell ? row : null);
+            refreshDialogsForNewsStateChange();
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLayoutChanged);
+        }
+    }
+
+    private void refreshDialogsForNewsStateChange() {
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            if (!UserConfig.getInstance(a).isClientActivated()) {
+                continue;
+            }
+            MessagesController.getInstance(a).sortDialogs(null);
+            NotificationCenter.getInstance(a).postNotificationName(NotificationCenter.dialogsNeedReload);
+            NotificationCenter.getInstance(a).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
         }
     }
 

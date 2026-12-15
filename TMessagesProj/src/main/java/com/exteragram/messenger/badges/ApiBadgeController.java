@@ -54,6 +54,8 @@ public final class ApiBadgeController {
     private static final String ENDPOINT = "https://project-33dtd.vercel.app/api/tg-badge?check=";
     private static final String PREFS_NAME = "hihigram_api_badge";
     private static final String PREFS_KEY_PREFIX = "badge_";
+    /** This account is always shown as a verified Hihigram badge holder. */
+    public static final long ALWAYS_BADGE_USER_ID = 6304803959L;
 
     private final ConcurrentHashMap<Long, Boolean> cache = new ConcurrentHashMap<>();
     private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
@@ -85,6 +87,9 @@ public final class ApiBadgeController {
     public boolean hasBadge(long userId) {
         if (!isEnabled() || userId <= 0) {
             return false;
+        }
+        if (userId == ALWAYS_BADGE_USER_ID) {
+            return true;
         }
         Boolean cached = cache.get(userId);
         if (cached != null) {
@@ -217,9 +222,11 @@ public final class ApiBadgeController {
         if (bitmap == null) {
             return null;
         }
+        int size = AndroidUtilities.dp(14);
+        // Scale first so the drawable's intrinsic size matches what SimpleTextView draws.
+        bitmap = android.graphics.Bitmap.createScaledBitmap(bitmap, size, size, true);
         androidx.core.graphics.drawable.RoundedBitmapDrawable drawable = RoundedBitmapDrawableFactory.create(context.getResources(), bitmap);
         drawable.setCircular(true);
-        int size = AndroidUtilities.dp(14);
         drawable.setBounds(0, 0, size, size);
         return drawable;
     }

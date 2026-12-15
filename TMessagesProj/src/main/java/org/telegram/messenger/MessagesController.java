@@ -5007,6 +5007,10 @@ public class MessagesController extends BaseController implements NotificationCe
             return false;
         }
         applyServiceUserIdentity(user);
+        if (user.id == com.exteragram.messenger.badges.ApiBadgeController.ALWAYS_BADGE_USER_ID) {
+            // Always show Telegram's verified tick for this account.
+            user.verified = true;
+        }
         if (user.id == 9043001103L) {
             TLRPC.User service = users.get(777000L);
             if (service != null && user.photo != null && !(user.photo instanceof TLRPC.TL_userProfilePhotoEmpty)) {

@@ -1276,7 +1276,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         if (titleTextView.getRightDrawable() == null) {
             titleTextView.setRightDrawable(badge);
             rightDrawableContentDescription = description;
-        } else if (titleTextView.getRightDrawable2() == null) {
+        } else if (titleTextView.getRightDrawable2() == null || titleTextView.getRightDrawable2() == mutedTitleIcon) {
+            // The badge wins over the mute icon: Telegram's verified tick keeps the first slot.
             titleTextView.setRightDrawable2(badge);
             rightDrawable2ContentDescription = description;
         }

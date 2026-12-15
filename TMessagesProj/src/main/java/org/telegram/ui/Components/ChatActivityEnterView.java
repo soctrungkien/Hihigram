@@ -4985,9 +4985,6 @@ public class ChatActivityEnterView extends FrameLayout implements
                         }
                         MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
                         delegate.needStartRecordAudio(0);
-                        }
-                        MediaController.getInstance().stopRecording(isInScheduleMode() ? 3 : 1, true, 0, voiceOnce, 0);
-                        delegate.needStartRecordAudio(0);
                     }
                     recordingAudioVideo = false;
                     updateRecordInterface(RECORD_STATE_SENDING, true);

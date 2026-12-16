@@ -26,23 +26,23 @@
     <string name="ShowMessageID">Show Message ID</string>
     <string name="ShowRPCError">Toast RPC Errors</string>
     <string name="ShowPremiumStickersAnimation">Show Premium Stickers Animation</string>
-    <string name="AppIconGoogle" translatable="false">Hihigram</string>
-    <string name="AppIconGoogle2026" translatable="false">Hihigram</string>
-    <string name="AppIconMonet" translatable="false">Hihigram</string>
-    <string name="AppIconColorful">Hihigram</string>
-    <string name="AppIconDarkGreen">Hihigram</string>
-    <string name="AppIconNeon">Hihigram</string>
-    <string name="AppIconNiello">Hihigram</string>
-    <string name="AppIconBlue">Hihigram</string>
-    <string name="AppIconDarkBlue">Hihigram</string>
-    <string name="AppIconBlurBlue">Hihigram</string>
-    <string name="AppIconOriginal">Hihigram</string>
-    <string name="AppIconLoop">Hihigram</string>
-    <string name="AppIconSwallow">Hihigram</string>
-    <string name="AppIconCourier">Hihigram</string>
-    <string name="AppIconFold">Hihigram</string>
-    <string name="AppIconType">Hihigram</string>
-    <string name="AppIconCanary">Hihigram</string>
+    <string name="AppIconGoogle" translatable="false">Google</string>
+    <string name="AppIconGoogle2026" translatable="false">Google 2026</string>
+    <string name="AppIconMonet" translatable="false">Monet</string>
+    <string name="AppIconColorful">Colorful</string>
+    <string name="AppIconDarkGreen">Dark Green</string>
+    <string name="AppIconNeon">Neon</string>
+    <string name="AppIconNiello">Niello</string>
+    <string name="AppIconBlue">Blue</string>
+    <string name="AppIconDarkBlue">Dark Blue</string>
+    <string name="AppIconBlurBlue">Blur Blue</string>
+    <string name="AppIconOriginal">Original</string>
+    <string name="AppIconLoop">Loop</string>
+    <string name="AppIconSwallow">Swallow</string>
+    <string name="AppIconCourier">Courier</string>
+    <string name="AppIconFold">Fold</string>
+    <string name="AppIconType">Type</string>
+    <string name="AppIconCanary">Canary</string>
     <string name="InputMessageId">Enter Message ID</string>
     <string name="ToTheMessage">Go To</string>
     <string name="ZalgoFilter">Filter \"Zalgo\" Symbols</string>

@@ -6944,7 +6944,8 @@ public class NotificationsController extends BaseController implements Notificat
 
     static int getNotificationIconResId() {
         return switch (NaConfig.INSTANCE.getNotificationIcon().Int()) {
-            case 0 -> R.drawable.nagramx_notification;
+            case 0 -> R.drawable.hihigram_notification;
+            case 1 -> R.drawable.nagramx_notification;
             case 2 -> R.drawable.nagram_notification;
             case 3 -> R.drawable.neko_notification;
             case 4 -> R.drawable.notification;

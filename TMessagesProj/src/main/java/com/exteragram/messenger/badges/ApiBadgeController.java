@@ -77,10 +77,10 @@ public final class ApiBadgeController {
     /** Round Hihigram launcher icon. */
     private static final int STYLE_LOGO = 1;
     /** Which look the badge has. Change to {@link #STYLE_LOGO} for the launcher icon. */
-    private static final int BADGE_STYLE = STYLE_TICK;
+    private static final int BADGE_STYLE = STYLE_LOGO;
 
     /** Keep the badge out of the title when Telegram already draws its own tick. */
-    private static final boolean SKIP_WHEN_TELEGRAM_VERIFIED = true;
+    private static final boolean SKIP_WHEN_TELEGRAM_VERIFIED = false;
 
     /** Do not hammer the service when it is unreachable. */
     private static final long RETRY_DELAY_MS = 30_000L;

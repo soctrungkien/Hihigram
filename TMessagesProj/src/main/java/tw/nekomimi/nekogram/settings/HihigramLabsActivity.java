@@ -182,27 +182,51 @@ public class HihigramLabsActivity extends BaseFragment {
                 .setMessage(entry.file)
                 .setView(input)
                 .setPositiveButton(getString(R.string.Done), null)
-                .setNegativeButton(getString(R.string.Cancel), null);
+                .setNegativeButton(getString(R.string.Cancel), null)
+                .setNeutralButton(getString(R.string.Delete), null);
         AlertDialog dialog = builder.create();
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String raw = input.getText().toString();
-            if (save(entry, raw)) {
-                dialog.dismiss();
-                loadEntries();
-                rebuild();
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                        getString(R.string.HihigramLabsRestart)).show();
-            } else {
-                input.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
-            }
-        }));
+        dialog.setOnShowListener(d -> {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                SharedPreferences preferences = preferencesFor(entry.file);
+                if (preferences != null) {
+                    preferences.edit().remove(entry.key).apply();
+                    dialog.dismiss();
+                    loadEntries();
+                    rebuild();
+                    BulletinFactory.of(HihigramLabsActivity.this).createSimpleBulletin(R.raw.info,
+                            getString(R.string.HihigramLabsRestart)).show();
+                }
+            });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String raw = input.getText().toString();
+                if (save(entry, raw)) {
+                    dialog.dismiss();
+                    loadEntries();
+                    rebuild();
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                            getString(R.string.HihigramLabsRestart)).show();
+                } else {
+                    input.setTextColor(Theme.getColor(Theme.key_text_RedRegular));
+                }
+            });
+        });
         showDialog(dialog);
     }
 
-    private boolean save(Entry entry, String raw) {
-        SharedPreferences preferences = entry.file.equals("nkmrcfg")
+    private static SharedPreferences preferencesFor(String file) {
+        if (ApplicationLoader.applicationContext == null) {
+            return null;
+        }
+        return "nkmrcfg".equals(file)
                 ? NekoConfig.getPreferences()
-                : ApplicationLoader.applicationContext.getSharedPreferences(entry.file, Context.MODE_PRIVATE);
+                : ApplicationLoader.applicationContext.getSharedPreferences(file, Context.MODE_PRIVATE);
+    }
+
+    private boolean save(Entry entry, String raw) {
+        SharedPreferences preferences = preferencesFor(entry.file);
+        if (preferences == null) {
+            return false;
+        }
         SharedPreferences.Editor editor = preferences.edit();
         try {
             if (entry.value instanceof Boolean) {

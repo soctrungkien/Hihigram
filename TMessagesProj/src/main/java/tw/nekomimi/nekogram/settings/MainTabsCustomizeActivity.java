@@ -228,14 +228,7 @@ public class MainTabsCustomizeActivity extends BaseNekoXSettingsActivity impleme
     }
 
     private void refreshDialogsForNewsStateChange() {
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (!UserConfig.getInstance(a).isClientActivated()) {
-                continue;
-            }
-            MessagesController.getInstance(a).sortDialogs(null);
-            NotificationCenter.getInstance(a).postNotificationName(NotificationCenter.dialogsNeedReload);
-            NotificationCenter.getInstance(a).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
-        }
+        MainTabsConfigManager.refreshDialogsForNewsStateChange();
     }
 
     @Override
@@ -531,6 +524,9 @@ public class MainTabsCustomizeActivity extends BaseNekoXSettingsActivity impleme
                     clicked.enabled = !clicked.enabled;
                     applyEnabledVisual((GlassTabView) v, clicked);
                     dispatchTabsChanged();
+                    if (clicked.type == MainTabsConfigManager.TabType.CONTACTS) {
+                        MainTabsConfigManager.refreshDialogsForNewsStateChange();
+                    }
                 });
                 tabView.setOnLongClickListener(v -> {
                     MainTabsConfigManager.TabState clicked = tabs.get(index);

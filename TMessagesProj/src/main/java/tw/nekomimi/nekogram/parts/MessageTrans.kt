@@ -370,7 +370,7 @@ private suspend fun ChatActivity.translateSingleMessage(
     // Translate original content if needed
     if (needsOriginal) {
         val success = when {
-            msg.isRich -> translateRichMessageContent(msg, targetLocale, provider)
+            msg.isRich -> translateRichMessageContent(msg, targetLocale, provider, canReuseCache)
             msg.isPoll -> translatePoll(msg, targetLocale, provider) &&
                     (msg.messageOwner.message.isNullOrEmpty() ||
                             translateMessageContent(msg, targetLocale, provider, translatorMode, llmContext))
@@ -421,6 +421,7 @@ private suspend fun ChatActivity.translateRichMessageContent(
     msg: MessageObject,
     target: Locale,
     provider: Int = 0,
+    canReuseCache: Boolean = true,
 ): Boolean {
     val richMessage = msg.messageOwner.rich_message ?: return false
     val targetLanguage = RichMessageTransHelper.normalizeLanguage(target.locale2code)
@@ -429,8 +430,13 @@ private suspend fun ChatActivity.translateRichMessageContent(
         NekoConfig.translationProvider.Int() == Translator.providerTelegram -> Translator.providerGoogle
         else -> 0
     }
-    val texts = RichMessageTransHelper.collectPlainTexts(richMessage)
-        .filter { RichMessageTransHelper.getCachedTranslation(richMessage, targetLanguage, it) == null }
+    val texts = RichMessageTransHelper.collectPlainTexts(richMessage).let { all ->
+        if (canReuseCache) {
+            all.filter { RichMessageTransHelper.getCachedTranslation(richMessage, targetLanguage, it) == null }
+        } else {
+            all
+        }
+    }
 
     val dispatcher = Dispatchers.IO.limitedParallelism(5)
     return runCatching {

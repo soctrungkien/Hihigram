@@ -307,7 +307,7 @@ public class TranslateController extends BaseController {
         synchronized (this) {
             translatableDialogs.add(dialogId);
             detectedDialogLanguage.put(dialogId, from);
-            // keep the user's explicit per-chat target language if already configured
+
             if (translateDialogLanguage.get(dialogId) == null && !to.equals(getDialogTranslateTo(dialogId))) {
                 translateDialogLanguage.put(dialogId, to);
             }
@@ -774,9 +774,15 @@ public class TranslateController extends BaseController {
             final MessageObject finalMessageObject = messageObject;
             if (finalMessageObject.type == MessageObject.TYPE_ARTICLE) {
                 boolean useExternalRichTranslate = NekoConfig.translationProvider.Int() != Translator.providerTelegram;
-                boolean alreadyTranslated = useExternalRichTranslate
-                    ? (RichMessageTransHelper.hasActiveTranslation(finalMessageObject) && RichMessageTransHelper.normalizeLanguage(language).equals(RichMessageTransHelper.normalizeLanguage(finalMessageObject.messageOwner.translatedToLanguage)))
-                    : (finalMessageObject.messageOwner.translatedRichMessage != null && language.equals(finalMessageObject.messageOwner.translatedToLanguage));
+                boolean alreadyTranslated;
+                if (useExternalRichTranslate) {
+                    alreadyTranslated = RichMessageTransHelper.collectPlainTexts(finalMessageObject.messageOwner.rich_message).isEmpty()
+                        || (RichMessageTransHelper.hasActiveTranslation(finalMessageObject)
+                            && RichMessageTransHelper.normalizeLanguage(language).equals(RichMessageTransHelper.normalizeLanguage(finalMessageObject.messageOwner.translatedToLanguage)));
+                } else {
+                    alreadyTranslated = finalMessageObject.messageOwner.translatedRichMessage != null
+                        && language.equals(finalMessageObject.messageOwner.translatedToLanguage);
+                }
                 if (!alreadyTranslated) {
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.messageTranslating, finalMessageObject);
                     pushRichMessageToTranslate(finalMessageObject, language, (id, rich, lang) -> {
@@ -803,6 +809,9 @@ public class TranslateController extends BaseController {
                             for (int i = 0; i < dialogMessages.size(); ++i) {
                                 MessageObject dialogMessage = dialogMessages.get(i);
                                 if (dialogMessage != null && dialogMessage.getId() == finalMessageObject.getId()) {
+                                    if (useExternalRichTranslate) {
+                                        dialogMessage.messageOwner.translated = true;
+                                    }
                                     dialogMessage.messageOwner.translatedToLanguage = lang;
                                     dialogMessage.messageOwner.translatedRichMessage = rich;
                                     if (dialogMessage.updateTranslation()) {

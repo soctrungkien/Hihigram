@@ -772,6 +772,9 @@ public class SimpleTextView extends View implements Drawable.Callback {
         if (layout == null) {
             return 0;
         }
+        if ((gravity & Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.LEFT) {
+            return (int) getX() + getPaddingLeft();
+        }
         return (int) getX() + offsetX;
     }
 

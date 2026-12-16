@@ -14986,11 +14986,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return navigationBarHeight + dp(12 + 48 + 12);
         } else {
             final float filterFactor = foldersAtBottom && filterTabsView != null ? getFilterTabsVisibilityFactor(true) : 0f;
+            final int bottomTabsHeight = hasMainTabs ? additionNavigationBarHeight : 0;
             final int foldersBarHeight = foldersAtBottom && filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE
                     ? (int) ((filterTabsView.getMeasuredHeight() + dp(14)) * filterFactor) : 0;
             final int unreadBannerHeight = foldersAtBottom && filterTabsView != null
                     ? (int) (filterTabsView.getUnreadOnlyBannerHeight() * filterFactor) : 0;
-            return navigationBarHeight + additionNavigationBarHeight + foldersBarHeight + unreadBannerHeight;
+            return navigationBarHeight + bottomTabsHeight + foldersBarHeight + unreadBannerHeight;
         }
     }
 

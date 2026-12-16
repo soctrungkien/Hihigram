@@ -1582,11 +1582,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (MainTabsConfigManager.isOfficialNewsAvailable(currentAccount)) {
             o.add(R.drawable.msg_channel, getString(officialNews ? R.string.FeedSwitchToCustom : R.string.FeedSwitchToOfficialNews), () -> {
                 ExteraConfig.setUseOfficialNews(!officialNews);
+                MainTabsConfigManager.refreshDialogsForNewsStateChange();
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLayoutChanged);
             });
         }
         o.add(R.drawable.msg_archive_hide, getString(R.string.HideFeedTab), () -> {
             ExteraConfig.setShowFeedTab(false);
+            MainTabsConfigManager.refreshDialogsForNewsStateChange();
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainTabsLayoutChanged);
         });
         if (!officialNews) {

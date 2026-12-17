@@ -9792,7 +9792,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
     /** Sign in by pasting a login token (the same token carried by tg://login?token= links). */
     public class LoginActivitySessionView extends SlideView {
         private final EditTextBoldCursor codeField;
-        private final Button loginButton;
+        private final ButtonWithCounterView loginButton;
         private boolean requestPending;
 
         public LoginActivitySessionView(Context context) {
@@ -9814,22 +9814,38 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             info.setText(getString(R.string.HihigramLoginSessionInfo));
             addView(info, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 0, 16, 18));
 
+            // Use the same outlined field and round button as the other login screens.
             OutlineTextContainerView outline = new OutlineTextContainerView(context);
             outline.setText(getString(R.string.HihigramLoginSessionHint));
-            addView(outline, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 54, 16, 0, 16, 0));
 
             codeField = new EditTextBoldCursor(context);
-            codeField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            codeField.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+            codeField.setHint(getString(R.string.HihigramLoginSessionHint));
             codeField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            codeField.setSingleLine(true);
+            codeField.setCursorSize(AndroidUtilities.dp(20));
+            codeField.setCursorWidth(1.5f);
+            codeField.setSingleLine();
+            codeField.setLines(1);
+            codeField.setBackground(null);
             codeField.setInputType(InputType.TYPE_CLASS_TEXT);
-            addView(codeField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 16));
+            codeField.setImeOptions(EditorInfo.IME_ACTION_NEXT | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+            outline.addView(codeField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL, 0, 0, 0, 0));
+            outline.attachEditText(codeField);
+            addView(outline, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 16, 6, 16, 0));
+            codeField.setOnEditorActionListener((textView, i, keyEvent) -> {
+                if (i == EditorInfo.IME_ACTION_NEXT) {
+                    loginWithToken();
+                    return true;
+                }
+                return false;
+            });
 
-            loginButton = new Button(context);
-            loginButton.setText(getString(R.string.Next));
-            loginButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            addView(new Space(context), LayoutHelper.createLinear(0, 0, 1, Gravity.FILL));
+
+            loginButton = new ButtonWithCounterView(context, LoginActivity.this.getResourceProvider()).setRound();
+            loginButton.setText(getString(R.string.Next), false);
             loginButton.setOnClickListener(v -> loginWithToken());
-            addView(loginButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 16, 0, 16, 0));
+            addView(loginButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL_HORIZONTAL, 16, 16, 16, 16));
         }
 
         @Override
@@ -9865,7 +9881,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return;
             }
             requestPending = true;
-            loginButton.setEnabled(false);
+            loginButton.setLoading(true);
             sendImportToken(tokenBytes);
         }
 
@@ -9875,7 +9891,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 if (error != null) {
                     requestPending = false;
-                    loginButton.setEnabled(true);
+                    loginButton.setLoading(false);
                     needShowAlert(getString(R.string.HihigramLoginSession), error.text != null ? error.text : getString(R.string.HihigramLoginSessionInvalid));
                 } else if (response instanceof TLRPC.TL_auth_loginTokenMigrateTo) {
                     TLRPC.TL_auth_loginTokenMigrateTo migrate = (TLRPC.TL_auth_loginTokenMigrateTo) response;
@@ -9884,13 +9900,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 } else if (response instanceof TLRPC.TL_auth_loginTokenSuccess) {
                     TLRPC.TL_auth_loginTokenSuccess success = (TLRPC.TL_auth_loginTokenSuccess) response;
                     requestPending = false;
-                    loginButton.setEnabled(true);
+                    loginButton.setLoading(false);
                     if (success.authorization instanceof TLRPC.TL_auth_authorization) {
                         onAuthSuccess((TLRPC.TL_auth_authorization) success.authorization);
                     }
                 } else {
                     requestPending = false;
-                    loginButton.setEnabled(true);
+                    loginButton.setLoading(false);
                     needShowAlert(getString(R.string.HihigramLoginSession), getString(R.string.HihigramLoginSessionInvalid));
                 }
             }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
@@ -9899,7 +9915,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         @Override
         public void onCancelPressed() {
             requestPending = false;
-            loginButton.setEnabled(true);
+            loginButton.setLoading(false);
         }
     }
 

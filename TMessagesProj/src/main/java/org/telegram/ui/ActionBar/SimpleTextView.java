@@ -67,6 +67,8 @@ public class SimpleTextView extends View implements Drawable.Callback {
     private Drawable leftDrawable;
     private Drawable rightDrawable;
     private Drawable rightDrawable2;
+    /** Third optional slot: provenance badges that must not displace Telegram status icons. */
+    private Drawable rightDrawable3;
     private Drawable replacedDrawable;
     private String replacedText;
     private int replacingDrawableTextIndex;

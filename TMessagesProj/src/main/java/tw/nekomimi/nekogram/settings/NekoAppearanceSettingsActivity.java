@@ -101,11 +101,11 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             getString(R.string.StyleMaterialDesign3)
     }, null));
     private final AbstractConfigCell notificationIconRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NaConfig.INSTANCE.getNotificationIcon(), new String[]{
-            getString(R.string.AppName),
+            "Hihigram",
             "Nagram XF",
-            getString(R.string.Nagram),
-            getString(R.string.NekoX),
-            getString(R.string.AppIconTelegram)
+            "Nagram",
+            "NekoX",
+            "Telegram"
     }, null));
     private final AbstractConfigCell tabletModeRow = cellGroup.appendCell(new ConfigCellSelectBox(null, NekoConfig.tabletMode, new String[]{
             getString(R.string.TabletModeDefault),

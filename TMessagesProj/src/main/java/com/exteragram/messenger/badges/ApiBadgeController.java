@@ -149,7 +149,9 @@ public final class ApiBadgeController {
 
     /** Starts an asynchronous check if this user has not been checked yet. */
     public void check(long userId) {
-        if (!isEnabled() || userId <= 0 || fetched.contains(userId) || !inFlight.add(userId)) {
+        // Do not gate on `fetched`: a cached "no" would never be refreshed when the
+        // service later starts reporting a badge. The 30s throttle below is enough.
+        if (!isEnabled() || userId <= 0 || !inFlight.add(userId)) {
             return;
         }
         Long previous = lastAttempt.get(userId);

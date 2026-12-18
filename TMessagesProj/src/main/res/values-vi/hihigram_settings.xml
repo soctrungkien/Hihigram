@@ -5,6 +5,7 @@
     <string name="HihigramExtrasPerformanceAbout">Xem thống kê CPU, bộ nhớ và mạng của ứng dụng theo thời gian thực. Việc lấy mẫu dừng lại khi bạn rời khỏi màn hình này.</string>
     <string name="HihigramExtrasPinnedAbout">Bật phím tắt tìm kiếm và quản lý các kênh bạn đã ghim cục bộ. Không kênh nào được tham gia tự động.</string>
     <string name="HihigramShowDiceResultOverlay">Hiện kết quả trên emoji xúc xắc</string>
+    <string name="HihigramNotificationQuickReaction">Thả cảm xúc từ thông báo</string>
     <string name="HihigramExtrasSecurityAbout">Xem bảo vệ cục bộ và mở các điều khiển mã khóa, xác thực hai bước và phiên đăng nhập của Telegram.</string>
     <string name="MainTabsLiquidGlass">Thanh tab Liquid Glass @ogegaugau</string>
     <string name="HihigramForceLiquidGlass">Buộc dùng Liquid Glass</string>

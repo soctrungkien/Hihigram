@@ -12,6 +12,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+
 public class NotificationCallbackReceiver extends BroadcastReceiver {
 
     @Override
@@ -27,6 +30,19 @@ public class NotificationCallbackReceiver extends BroadcastReceiver {
         long did = intent.getLongExtra("did", 777000);
         byte[] data = intent.getByteArrayExtra("data");
         int mid = intent.getIntExtra("mid", 0);
+        String reaction = intent.getStringExtra("reaction");
+        if (reaction != null && !reaction.isEmpty() && mid != 0) {
+            TLRPC.TL_messages_sendReaction req = new TLRPC.TL_messages_sendReaction();
+            req.peer = MessagesController.getInstance(currentAccount).getInputPeer(did);
+            req.msg_id = mid;
+            TLRPC.TL_reactionEmoji emoji = new TLRPC.TL_reactionEmoji();
+            emoji.emoticon = reaction;
+            req.reaction.add(emoji);
+            req.flags |= 1;
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
+            }, ConnectionsManager.RequestFlagWithoutLogin);
+            return;
+        }
         SendMessagesHelper.getInstance(currentAccount).sendNotificationCallback(did, mid, data);
     }
 }

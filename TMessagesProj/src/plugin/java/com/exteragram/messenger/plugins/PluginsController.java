@@ -1025,7 +1025,8 @@ public class PluginsController implements PluginsHooks {
         }
         // A plugin archive coming from a message or a catalog has not been unpacked yet:
         // stage the whole tree so assets/requirements survive the install.
-        if (params.archiveDir == null && com.exteragram.messenger.plugins.utils.PluginArchiveHelper.isZip(file)) {
+        if (params.archiveDir == null && (com.exteragram.messenger.plugins.utils.PluginArchiveHelper.isZip(file)
+                || com.exteragram.messenger.plugins.utils.PluginArchiveHelper.isArchive(file.getName()))) {
             runOnPluginsQueue(() -> {
                 File cacheDir = new File(ApplicationLoader.applicationContext.getCacheDir(), "plugin_imports");
                 if (!cacheDir.exists() && !cacheDir.mkdirs()) {

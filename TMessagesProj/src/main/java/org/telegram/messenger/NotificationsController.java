@@ -5369,6 +5369,19 @@ public class NotificationsController extends BaseController implements Notificat
                 }
             }
 
+            if (NaConfig.INSTANCE.getNotificationQuickReaction().Bool() && lastMessageObject != null && !lastMessageObject.isReactionPush) {
+                String reaction = MediaDataController.getInstance(currentAccount).getDoubleTapReaction();
+                if (reaction != null && !reaction.isEmpty() && !reaction.startsWith("animated_")) {
+                    Intent reactionIntent = new Intent(ApplicationLoader.applicationContext, NotificationCallbackReceiver.class);
+                    reactionIntent.putExtra("currentAccount", currentAccount);
+                    reactionIntent.putExtra("did", dialog_id);
+                    reactionIntent.putExtra("mid", lastMessageObject.getId());
+                    reactionIntent.putExtra("reaction", reaction);
+                    mBuilder.addAction(R.drawable.msg2_reactions2, reaction,
+                            PendingIntent.getBroadcast(ApplicationLoader.applicationContext, 3, reactionIntent,
+                                    PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                }
+            }
             if (!hasCallback && Build.VERSION.SDK_INT < 24 && SharedConfig.passcodeHash.length() == 0 && hasMessagesToReply()) {
                 Intent replyIntent = new Intent(ApplicationLoader.applicationContext, PopupReplyReceiver.class);
                 replyIntent.putExtra("currentAccount", currentAccount);

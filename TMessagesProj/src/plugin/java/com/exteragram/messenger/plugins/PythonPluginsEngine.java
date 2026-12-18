@@ -2470,9 +2470,6 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         if (dir == null || !dir.isDirectory()) {
             return new PluginsController.PluginValidationResult(null, "Plugin directory not found.");
         }
-        if (mainFile == null || !mainFile.isFile()) {
-            return new PluginsController.PluginValidationResult(null, "Plugin archive has no Python module.");
-        }
         if (getPython() == null) {
             String err = lastPythonError;
             return new PluginsController.PluginValidationResult(null, err == null
@@ -2481,6 +2478,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         }
         try {
             Map<String, String> metadata = readDirectoryMetadata(dir, mainFile);
+            // Structured .elyx/.eaf archives carry metainfo/refmap instead of a root main.py.
+            if (metadata.isEmpty() && (mainFile == null || !mainFile.isFile())) {
+                return new PluginsController.PluginValidationResult(null, "Plugin archive has no Python module or metadata.");
+            }
             return buildValidatedPlugin(metadata, dir.getAbsolutePath());
         } catch (PyException e) {
             FileLog.e("Failed to parse metadata from " + dir + ". Error: " + e.getMessage(), e);

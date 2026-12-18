@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat;
 import com.exteragram.messenger.ExteraConfig;
 import com.exteragram.messenger.plugins.Plugin;
 import com.exteragram.messenger.plugins.PluginsController;
+import com.exteragram.messenger.plugins.ui.PluginSettingsTranslation;
 import com.exteragram.messenger.utils.AppUtils;
 import com.exteragram.messenger.utils.text.LocaleUtils;
 
@@ -71,6 +72,8 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
     private Plugin plugin;
     private PluginCellDelegate delegate;
     private boolean compact;
+    private PluginSettingsTranslation translationSession;
+    private PluginSettingsTranslation.Listener translationListener;
 
     public PluginCell(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -113,6 +116,16 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
         pluginNameView.setTypeface(AndroidUtilities.bold());
         pluginNameView.setEllipsize(TextUtils.TruncateAt.END);
         textContainer.addView(pluginNameView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        translationListener = failed -> {
+            if (plugin == null || translationSession == null) {
+                return;
+            }
+            pluginNameView.setText(translationSession.text(plugin.getName()));
+            if (!plugin.isNotResponding() && !plugin.hasError()) {
+                bindNormalState();
+            }
+        };
 
         subtitleView = new TextViewEffects(context, resourcesProvider);
         subtitleView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
@@ -276,8 +289,17 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
             return;
         }
         final boolean animateState = this.plugin == plugin && isAttachedToWindow();
+        if (translationSession != null) {
+            translationSession.removeListener(translationListener);
+        }
         this.plugin = plugin;
         this.delegate = delegate;
+        translationSession = PluginSettingsTranslation.of(plugin.getId());
+        translationSession.addListener(translationListener);
+        java.util.List<String> toTranslate = new java.util.ArrayList<>(2);
+        if (plugin.getName() != null) toTranslate.add(plugin.getName());
+        if (plugin.getDescription() != null) toTranslate.add(plugin.getDescription());
+        if (!toTranslate.isEmpty()) translationSession.check(toTranslate);
         setCompact(ExteraConfig.pluginsCompactView);
         setPinned(PluginsController.isPluginPinned(plugin.getId()));
         openInButton.setVisibility(delegate.canOpenInExternalApp() ? VISIBLE : GONE);
@@ -290,7 +312,7 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
             imageView.setImage((ImageLocation) null, (String) null, (Drawable) null, 0, (Object) null);
         }
 
-        pluginNameView.setText(plugin.getName());
+        pluginNameView.setText(translationSession.text(plugin.getName()));
         CharSequence authorText = LocaleUtils.formatWithUsernames(plugin.getAuthor());
         CharSequence versionPrefix = compact ? "v" : LocaleController.getString(R.string.PluginVersion) + " ";
         SpannableStringBuilder subtitleBuilder = new SpannableStringBuilder();
@@ -323,7 +345,8 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
     }
 
     private void bindNormalState() {
-        descriptionView.setText(LocaleUtils.fullyFormatText(plugin.getDescription()));
+        descriptionView.setText(LocaleUtils.fullyFormatText(translationSession != null
+                ? translationSession.text(plugin.getDescription()) : plugin.getDescription()));
         descriptionView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
         descriptionView.setTypeface(AndroidUtilities.regular());
         descriptionView.setTextSize(1, 15);

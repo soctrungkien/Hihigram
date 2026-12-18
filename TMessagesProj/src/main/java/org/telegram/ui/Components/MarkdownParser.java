@@ -57,6 +57,8 @@ import org.telegram.tgnet.tl.TL_iv;
 
 import ru.noties.jlatexmath.JLatexMathDrawable;
 
+import xyz.nextalone.nagram.NaConfig;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.nio.charset.StandardCharsets;
@@ -76,6 +78,11 @@ public class MarkdownParser {
 
     private static final int MAX_RICH_TEXT_LEN = 8192;
     private static final int MAX_FILE_SIZE = 64 * 1024;
+
+    /** Hihigram: when the setting is on, allow big text documents to be previewed (up to 64 MiB). */
+    private static long previewLimit(long standard) {
+        return NaConfig.INSTANCE.getUnlimitedDocumentPreview().Bool() ? 64L * 1024 * 1024 : standard;
+    }
 
     public static boolean isMarkdown(MessageObject msg) {
         if (msg == null) return false;
@@ -151,7 +158,7 @@ public class MarkdownParser {
         if (document == null) return null;
 
         final File file = getDocumentFile(messageObject);
-        if (file == null || file.length() > MAX_DIFF_FILE_SIZE) return null;
+        if (file == null || file.length() > previewLimit(MAX_DIFF_FILE_SIZE)) return null;
 
         String filename = null;
         final TLRPC.TL_documentAttributeFilename attr1 = find(document.attributes, TLRPC.TL_documentAttributeFilename.class);
@@ -309,7 +316,7 @@ public class MarkdownParser {
         if (document == null) return null;
 
         final File file = getDocumentFile(messageObject);
-        if (file == null || file.length() > MAX_FILE_SIZE) return null;
+        if (file == null || file.length() > previewLimit(MAX_FILE_SIZE)) return null;
 
         String filename = null;
         final TLRPC.TL_documentAttributeFilename attr1 = find(document.attributes, TLRPC.TL_documentAttributeFilename.class);
@@ -334,7 +341,7 @@ public class MarkdownParser {
                 fis.read(bytes);
                 fileText = new String(bytes, StandardCharsets.UTF_8);
             }
-            if (fileText.length() > MAX_FILE_SIZE) return null;
+            if (fileText.length() > previewLimit(MAX_FILE_SIZE)) return null;
 
             final String title = parse(fileText, page.blocks);
             if (!TextUtils.isEmpty(title)) {

@@ -49,6 +49,8 @@ import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
+import xyz.nextalone.nagram.NaConfig;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -161,6 +163,16 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
                 presentFragment(new PluginCatalogActivity(PluginCatalogController.DEFAULT_REPOSITORY_ID));
             }
         });
+        ActionBarMenuItem translateItem = menu.addItem(5, NaConfig.INSTANCE.getPluginListTranslation().Bool()
+                ? R.drawable.msg_translate_filled_solar : R.drawable.ic_translate);
+        translateItem.setContentDescription(LocaleController.getString(R.string.HihigramPluginListTranslation));
+        translateItem.setOnClickListener(v -> {
+            boolean enabled = !NaConfig.INSTANCE.getPluginListTranslation().Bool();
+            NaConfig.INSTANCE.getPluginListTranslation().setConfigBool(enabled);
+            translateItem.setIcon(enabled ? R.drawable.msg_translate_filled_solar : R.drawable.ic_translate);
+            listView.adapter.update(true);
+        });
+
         ActionBarMenuItem otherItem = menu.addItem(4, R.drawable.ic_ab_other);
         otherItem.addSubItem(MENU_EXPORT_PLUGINS, R.drawable.msg_shareout, LocaleController.getString(R.string.HihigramPluginsExportAll));
         otherItem.addSubItem(MENU_IMPORT_PLUGINS, R.drawable.msg_download, LocaleController.getString(R.string.HihigramPluginsImportAll));

@@ -3895,6 +3895,10 @@ public class Theme {
             themeInfo.sortIndex = 8;
             themes.add(themeInfo);
             themesDict.put("Monet AMOLED", themeInfo);
+            // Hihigram default: Monet Light by day, Monet Dark by night.
+            defaultTheme = themesDict.get("Monet Light");
+            currentDayTheme = defaultTheme;
+            currentNightTheme = themesDict.get("Monet Dark");
         }
 
         String themesString = themeConfig.getString("themes2", null);
@@ -3949,11 +3953,11 @@ public class Theme {
 
             String theme = preferences.getString("theme", null);
             if ("NekoX".equals(theme)) {
-                theme = "Blue";
+                theme = "Monet Light";
                 preferences.edit().putString("theme", theme).apply();
             }
             if ("Default".equals(theme)) {
-                applyingTheme = themesDict.get("Blue");
+                applyingTheme = themesDict.get("Monet Light");
                 applyingTheme.currentAccentId = DEFALT_THEME_ACCENT_ID;
             } else if ("Dark".equals(theme)) {
                 applyingTheme = themeDarkBlue;
@@ -3969,7 +3973,7 @@ public class Theme {
 
             theme = preferences.getString("nighttheme", null);
             if ("Default".equals(theme)) {
-                applyingTheme = themesDict.get("Blue");
+                applyingTheme = themesDict.get("Monet Dark");
                 applyingTheme.currentAccentId = DEFALT_THEME_ACCENT_ID;
             } else if ("Dark".equals(theme)) {
                 currentNightTheme = themeDarkBlue;
@@ -3988,8 +3992,8 @@ public class Theme {
             }
 
             String lastDayTheme = themeConfig.getString("lastDayTheme", null);
-            if ("NekoX".equals(lastDayTheme)) {
-                themeConfig.edit().putString("lastDayTheme", "Blue").apply();
+            if ("NekoX".equals(lastDayTheme) || "Blue".equals(lastDayTheme)) {
+                themeConfig.edit().putString("lastDayTheme", "Monet Light").apply();
             }
 
             SharedPreferences.Editor oldEditor = null;

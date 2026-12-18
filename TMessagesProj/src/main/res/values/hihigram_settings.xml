@@ -6,6 +6,8 @@
     <string name="HihigramExtrasPinnedAbout">Enable search shortcuts and manage your locally pinned channels. No channel is joined automatically.</string>
     <string name="HihigramShowDiceResultOverlay">Show dice result on emoji</string>
     <string name="HihigramNotificationQuickReaction">React from notification</string>
+    <string name="HihigramPluginListTranslation">Translate plugin names and descriptions</string>
+    <string name="HihigramUnlimitedDocumentPreview">No document preview size limit</string>
     <string name="HihigramExtrasSecurityAbout">Review local protection and open Telegram’s passcode, two-step verification and active-session controls.</string>
     <string name="MainTabsLiquidGlass">Liquid Glass tab bar @ogegaugau</string>
     <string name="HihigramForceLiquidGlass">Force Liquid Glass</string>

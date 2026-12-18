@@ -1044,7 +1044,7 @@ public class PluginsController implements PluginsHooks {
                 }
                 com.exteragram.messenger.plugins.utils.PluginArchiveHelper.Unpacked unpacked =
                         com.exteragram.messenger.plugins.utils.PluginArchiveHelper.unpackArchive(file, unpackDir);
-                if (unpacked == null || !unpacked.isValid()) {
+                if (unpacked == null || unpacked.dir == null || !unpacked.dir.isDirectory()) {
                     com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(unpackDir);
                     showArchiveError(baseFragment, file, "Cannot unpack plugin archive");
                     return;
@@ -1053,13 +1053,10 @@ public class PluginsController implements PluginsHooks {
                 if (main == null) {
                     main = com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(unpacked.dir);
                 }
-                if (main == null) {
-                    com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(unpackDir);
-                    showArchiveError(baseFragment, file, "Plugin archive has no Python module or DEX payload");
-                    return;
-                }
+                // Structured archives can carry metadata only; validation will decide.
+                String stagedPath = main != null ? main.getAbsolutePath() : file.getAbsolutePath();
                 InstallPluginBottomSheet.PluginInstallParams staged = new InstallPluginBottomSheet.PluginInstallParams(
-                        main.getAbsolutePath(), params.sourceId, params.sourceRecognizedBy, null,
+                        stagedPath, params.sourceId, params.sourceRecognizedBy, null,
                         params.expectedPluginId, params.expectedVersion, unpacked.dir.getAbsolutePath(), unpacked.sha256);
                 AndroidUtilities.runOnUIThread(() -> showInstallDialog(baseFragment, staged));
             });

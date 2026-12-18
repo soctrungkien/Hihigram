@@ -295,6 +295,7 @@ public class PluginCell extends FrameLayout implements NotificationCenter.Notifi
         this.plugin = plugin;
         this.delegate = delegate;
         translationSession = PluginSettingsTranslation.of(plugin.getId());
+        translationSession.setEnabled(xyz.nextalone.nagram.NaConfig.INSTANCE.getPluginListTranslation().Bool());
         translationSession.addListener(translationListener);
         java.util.List<String> toTranslate = new java.util.ArrayList<>(2);
         if (plugin.getName() != null) toTranslate.add(plugin.getName());

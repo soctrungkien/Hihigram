@@ -133,7 +133,7 @@ internal object AnalyzerUpdater {
         return shown
     }
 
-    private fun install(account: Int, candidate: Candidate) {
+    private fun install(account: Int, candidate: Candidate, attempt: Int = 0) {
         if (account != UserConfig.selectedAccount || !wanted ||
             !UserConfig.getInstance(account).isClientActivated
         ) {
@@ -143,12 +143,22 @@ internal object AnalyzerUpdater {
         status = Status.LOADING
         download.start(account, candidate.message, candidate.document) { file ->
             if (file == null) {
-                finishInstall(candidate.update, false)
+                if (attempt < DOWNLOAD_ATTEMPTS - 1) {
+                    // A failed/stalled analyzer download is often transient: retry a few times.
+                    AndroidUtilities.runOnUIThread({
+                        install(account, candidate, attempt + 1)
+                    }, DOWNLOAD_RETRY_DELAY_MS * (attempt + 1))
+                } else {
+                    finishInstall(candidate.update, false)
+                }
             } else {
                 PluginAnalyzer.stageUpdate(candidate.update, file) { finishInstall(candidate.update, it) }
             }
         }
     }
+
+    private const val DOWNLOAD_ATTEMPTS = 3
+    private const val DOWNLOAD_RETRY_DELAY_MS = 1500L
 
     private fun finishInstall(update: AnalyzerUpdate, success: Boolean) {
         if (!success) snooze(update)

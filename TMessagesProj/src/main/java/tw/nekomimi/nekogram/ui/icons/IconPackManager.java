@@ -331,6 +331,43 @@ public final class IconPackManager {
         return null;
     }
 
+    /** Called for a .icons document opened in a chat: preview, then install (or delete if present). */
+    public void handleIconPack(org.telegram.ui.ActionBar.BaseFragment fragment, File archive) {
+        if (fragment == null || fragment.getParentActivity() == null || archive == null) {
+            return;
+        }
+        Pack preview = parseArchive(archive);
+        if (preview == null) {
+            org.telegram.ui.Components.BulletinFactory.of(fragment)
+                    .createSimpleBulletin(org.telegram.messenger.R.raw.error,
+                            org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.HihigramIconPackInvalid))
+                    .show();
+            return;
+        }
+        boolean installed = new File(getPacksDirectory(), preview.id).isDirectory();
+        org.telegram.ui.ActionBar.AlertDialog.Builder builder =
+                new org.telegram.ui.ActionBar.AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider());
+        builder.setTitle(preview.name);
+        String info = (preview.author.isEmpty() ? "" : preview.author + " · ") + preview.version
+                + "\n" + preview.icons.size() + " icons";
+        builder.setMessage(info);
+        if (installed) {
+            builder.setPositiveButton(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.Delete), (d, w) -> {
+                delete(preview.id);
+                org.telegram.ui.Components.BulletinFactory.of(fragment)
+                        .createSimpleBulletin(org.telegram.messenger.R.raw.contact_check, preview.name).show();
+            });
+        } else {
+            builder.setPositiveButton(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.HihigramIconPackInstall), (d, w) -> {
+                boolean ok = install(archive);
+                org.telegram.ui.Components.BulletinFactory.of(fragment)
+                        .createSimpleBulletin(ok ? org.telegram.messenger.R.raw.contact_check : org.telegram.messenger.R.raw.error, preview.name).show();
+            });
+        }
+        builder.setNegativeButton(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.Cancel), null);
+        fragment.showDialog(builder.create());
+    }
+
     private static void deleteRecursive(File file) {
         if (file == null || !file.exists()) {
             return;

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="HihigramStickerManager">Quản lý bộ sticker</string>
+    <string name="HihigramStickerManagerInfo">Tạo, nhập, đổi tên, nhân bản và xoá các bộ sticker/emoji của bạn.</string>
     <string name="HihigramStickerManagerCredit">Sticker Pack Manager · @palas_si</string>
     <string name="StickersAddSticker">Thêm sticker</string>
     <string name="CloneStickerPack">Nhân bản bộ</string>
@@ -16,4 +17,5 @@
     <string name="HihigramIconPacks">Bộ icon</string>
     <string name="HihigramIconPackImport">Nhập .icons</string>
     <string name="HihigramIconPackInvalid">Tệp này không phải bộ .icons hợp lệ.</string>
+    <string name="HihigramIconPackInstall">Cài đặt</string>
 </resources>

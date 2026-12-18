@@ -47275,6 +47275,10 @@ public class ChatActivity extends BaseFragment implements
                     PluginsController.getInstance().showInstallDialog(ChatActivity.this, message);
                     return;
                 }
+                if (tw.nekomimi.nekogram.ui.icons.IconPackManager.isIconPack(message.getDocumentName())) {
+                    tw.nekomimi.nekogram.ui.icons.IconPackManager.getInstance().handleIconPack(ChatActivity.this, locFile);
+                    return;
+                }
                 if (message.getDocumentName().toLowerCase().endsWith("attheme")) {
                     Theme.ThemeInfo themeInfo = Theme.applyThemeFile(locFile, message.getDocumentName(), null, true);
                     if (themeInfo != null) {

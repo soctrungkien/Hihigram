@@ -129,6 +129,9 @@ public class StickerPackManagerActivity extends BaseFragment {
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        if (query == null) {
+            items.add(UItem.asShadow(LocaleController.getString(R.string.HihigramStickerManagerInfo)));
+        }
         if (query != null) {
             items.add(UItem.asHeader(LocaleController.getString(R.string.Search)));
             if (foundSets.isEmpty()) {

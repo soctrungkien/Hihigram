@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="HihigramStickerManager">Sticker Pack Manager</string>
+    <string name="HihigramStickerManagerInfo">Create, import, rename, clone and delete your sticker and emoji packs.</string>
     <string name="HihigramStickerManagerCredit">Sticker Pack Manager · @palas_si</string>
     <string name="StickersAddSticker">Add sticker</string>
     <string name="CloneStickerPack">Clone pack</string>
@@ -14,4 +15,5 @@
     <string name="HihigramIconPacks">Icon packs</string>
     <string name="HihigramIconPackImport">Import .icons</string>
     <string name="HihigramIconPackInvalid">This file is not a valid .icons pack.</string>
+    <string name="HihigramIconPackInstall">Install</string>
 </resources>

@@ -1274,6 +1274,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private void placeOptionalBadge(Drawable badge, String description) {
+        if (badge == apiBadgeDrawable && titleTextView.getRightDrawable() != null && titleTextView.getRightDrawable2() != null) {
+            // Verified tick owns slot 2 and premium/emoji owns slot 1: make room for the badge.
+            titleTextView.setRightDrawable(null);
+            rightDrawableContentDescription = null;
+        }
         if (titleTextView.getRightDrawable() == null) {
             titleTextView.setRightDrawable(badge);
             rightDrawableContentDescription = description;

@@ -12769,7 +12769,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void placeProfileBadge(Drawable badge, String description) {
+        placeProfileBadge(badge, description, false);
+    }
+
+    private void placeProfileBadge(Drawable badge, String description, boolean important) {
         if (badge == null) return;
+        if (important && nameTextView.getRightDrawable() != null && nameTextView.getRightDrawable2() != null) {
+            // The Hihigram badge takes precedence over premium/emoji status.
+            nameTextView.setRightDrawable(null);
+            nameTextViewRightDrawableContentDescription = null;
+        }
         if (nameTextView.getRightDrawable() == null) {
             nameTextView.setRightDrawable(badge);
             nameTextViewRightDrawableContentDescription = description;
@@ -13137,7 +13146,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 // Optional provenance badges never displace Telegram status, scam/fake,
                 // verification or mute indicators. Hihigram keeps its existing priority.
-                placeProfileBadge(apiBadgeDrawable, LocaleController.getString(R.string.HihigramBadge));
+                placeProfileBadge(apiBadgeDrawable, LocaleController.getString(R.string.HihigramBadge), true);
                 placeProfileBadge(exteraBadgeDrawable, BadgesController.getBadgeContentDescription(exteraBadge));
                 if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);

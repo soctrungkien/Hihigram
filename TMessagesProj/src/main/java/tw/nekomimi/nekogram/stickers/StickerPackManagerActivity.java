@@ -1,62 +1,50 @@
 package tw.nekomimi.nekogram.stickers;
 
-import android.content.Context;
-import android.os.Bundle;
-import android.text.TextUtils;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import static org.telegram.messenger.LocaleController.getString;
 
-import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.FileLog;
+import android.content.Context;
+import android.view.View;
+import android.widget.FrameLayout;
+
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MediaDataController;
-import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
-import org.telegram.messenger.SendMessagesHelper;
-import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.ActionBarMenu;
-import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.StickersAlert;
-import org.telegram.ui.Components.StickersDialogs;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
-import org.telegram.ui.DocumentSelectActivity;
 
 import java.util.ArrayList;
-import java.util.List;
 
 /**
- * Native sticker pack manager (ported from the Sticker Pack Manager plugin):
- * browse, create, import, clone, rename and delete your sticker and emoji packs.
- * Original plugin idea by @palas_si.
+ * Native Sticker Pack Manager settings hub, ported from the
+ * "Sticker Pack Manager" plugin by @palas_si.
  */
 public class StickerPackManagerActivity extends BaseFragment {
 
-    private static final int MENU_CREATE = 1;
-    private static final int MENU_REFRESH = 2;
+    private static final int ID_OPEN_MANAGER = 1;
+    private static final int ID_CREATE_PACK = 2;
+    private static final int ID_GLOBAL_SEARCH = 3;
+    private static final int ID_BULK_ADD = 4;
+
+    private static final int ID_AUTO_EMOJI = 10;
+    private static final int ID_FALLBACK_EMOJI = 11;
+    private static final int ID_PICKER_MODE = 12;
+    private static final int ID_VIDEO_LONG_MODE = 13;
+
+    private static final int ID_COMMANDS_ENABLED = 20;
+    private static final int ID_COMMAND_PREFIX = 21;
+    private static final int ID_COMMAND_HELP = 22;
+
+    private static final int ID_RECENT_FIRST = 30;
+    private static final int ID_SKIP_DUPLICATES = 31;
+    private static final int ID_AUTO_REFRESH = 32;
+    private static final int ID_CLEAR_CACHE = 33;
 
     private UniversalRecyclerView listView;
-    private final ArrayList<TLRPC.TL_messages_stickerSet> imageSets = new ArrayList<>();
-    private final ArrayList<TLRPC.TL_messages_stickerSet> emojiSets = new ArrayList<>();
-    private final ArrayList<TLRPC.StickerSetCovered> foundSets = new ArrayList<>();
-    private String query;
-
-    @Override
-    public boolean onFragmentCreate() {
-        loadSets();
-        return super.onFragmentCreate();
-    }
 
     @Override
     public View createView(Context context) {
@@ -68,341 +56,231 @@ public class StickerPackManagerActivity extends BaseFragment {
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
-                } else if (id == MENU_CREATE) {
-                    showCreateDialog(context);
-                } else if (id == MENU_REFRESH) {
-                    loadSets();
-                    if (listView != null) {
-                        listView.adapter.update(true);
-                    }
                 }
             }
         });
-        ActionBarMenu menu = actionBar.createMenu();
-        ActionBarMenuItem searchItem = menu.addItem(0, R.drawable.ic_ab_search)
-                .setIsSearchField(true)
-                .setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
-                    @Override
-                    public void onSearchCollapse() {
-                        query = null;
-                        foundSets.clear();
-                        if (listView != null) {
-                            listView.adapter.update(true);
-                        }
-                    }
-
-                    @Override
-                    public void onTextChanged(EditText editText) {
-                        String text = editText.getText().toString().trim();
-                        query = text.isEmpty() ? null : text;
-                        if (query != null) {
-                            searchSets(query);
-                        } else {
-                            foundSets.clear();
-                            if (listView != null) {
-                                listView.adapter.update(true);
-                            }
-                        }
-                    }
-                });
-        searchItem.setSearchFieldHint(LocaleController.getString(R.string.Search));
-
-        menu.addItem(MENU_REFRESH, R.drawable.msg_retry);
-        menu.addItem(MENU_CREATE, R.drawable.msg_add);
 
         FrameLayout content = new FrameLayout(context);
         content.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray, resourceProvider));
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
+        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
         listView.setSections();
         listView.adapter.setApplyBackground(false);
         content.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         actionBar.setAdaptiveBackground(listView);
         fragmentView = content;
-        return fragmentView;
+        return content;
     }
 
-    private void loadSets() {
-        imageSets.clear();
-        emojiSets.clear();
-        imageSets.addAll(MediaDataController.getInstance(currentAccount).getStickerSets(MediaDataController.TYPE_IMAGE));
-        emojiSets.addAll(MediaDataController.getInstance(currentAccount).getStickerSets(MediaDataController.TYPE_EMOJI));
+    @Override
+    public void onResume() {
+        super.onResume();
+        updateList();
+    }
+
+    private void updateList() {
+        if (listView != null) {
+            listView.adapter.update(true);
+        }
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        if (query == null) {
-            items.add(UItem.asShadow(LocaleController.getString(R.string.HihigramStickerManagerInfo)));
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerManagerInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionQuickActions)));
+        items.add(UItem.asButton(ID_OPEN_MANAGER, R.drawable.msg_sticker,
+                getString(R.string.HihigramStickerOpenManager), getString(R.string.HihigramStickerOpenManagerInfo)));
+        items.add(UItem.asButton(ID_CREATE_PACK, R.drawable.msg_add,
+                getString(R.string.HihigramStickerCreatePack), getString(R.string.HihigramStickerCreatePackInfo)));
+        items.add(UItem.asButton(ID_GLOBAL_SEARCH, R.drawable.msg_search,
+                getString(R.string.HihigramStickerGlobalSearch), getString(R.string.HihigramStickerGlobalSearchInfo)));
+        items.add(UItem.asButton(ID_BULK_ADD, R.drawable.msg_gallery,
+                getString(R.string.HihigramStickerBulkAdd), getString(R.string.HihigramStickerBulkAddInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionGeneral)));
+
+        UItem autoEmoji = UItem.asSwitch(ID_AUTO_EMOJI, getString(R.string.HihigramStickerAutoEmoji));
+        autoEmoji.checked = StickerPackPrefs.autoEmoji();
+        items.add(autoEmoji);
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerAutoEmojiInfo)));
+
+        items.add(UItem.asButton(ID_FALLBACK_EMOJI, R.drawable.msg_emoji_recent,
+                getString(R.string.HihigramStickerFallbackEmoji), StickerPackPrefs.defaultEmoji()));
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerFallbackEmojiInfo)));
+
+        items.add(UItem.asButton(ID_PICKER_MODE, R.drawable.msg_gallery,
+                getString(R.string.HihigramStickerPhotoSelection), pickerModeLabel(StickerPackPrefs.pickerMode())));
+
+        items.add(UItem.asButton(ID_VIDEO_LONG_MODE, R.drawable.msg_speed,
+                getString(R.string.HihigramStickerLongVideo), videoLongModeLabel(StickerPackPrefs.videoLongMode())));
+
+        items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionCommands)));
+
+        UItem commands = UItem.asSwitch(ID_COMMANDS_ENABLED, getString(R.string.HihigramStickerEnableCommands));
+        commands.checked = StickerPackPrefs.commandsEnabled();
+        items.add(commands);
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerEnableCommandsInfo)));
+
+        items.add(UItem.asButton(ID_COMMAND_PREFIX, R.drawable.msg_edit,
+                getString(R.string.HihigramStickerCommandPrefix), StickerPackPrefs.commandPrefix()));
+        items.add(UItem.asButton(ID_COMMAND_HELP, R.drawable.msg_bot,
+                getString(R.string.HihigramStickerCommandHelp), getString(R.string.HihigramStickerCommandHelpInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionCache)));
+
+        UItem recent = UItem.asSwitch(ID_RECENT_FIRST, getString(R.string.HihigramStickerRecentFirst));
+        recent.checked = StickerPackPrefs.recentFirst();
+        items.add(recent);
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerRecentFirstInfo)));
+
+        UItem duplicates = UItem.asSwitch(ID_SKIP_DUPLICATES, getString(R.string.HihigramStickerSkipDuplicates));
+        duplicates.checked = StickerPackPrefs.skipDuplicates();
+        items.add(duplicates);
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerSkipDuplicatesInfo)));
+
+        UItem refresh = UItem.asSwitch(ID_AUTO_REFRESH, getString(R.string.HihigramStickerAutoRefresh));
+        refresh.checked = StickerPackPrefs.autoRefreshCache();
+        items.add(refresh);
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerAutoRefreshInfo)));
+
+        items.add(UItem.asButton(ID_CLEAR_CACHE, R.drawable.msg_delete,
+                getString(R.string.HihigramStickerClearCache), cacheSubtext()));
+
+        items.add(UItem.asShadow(getString(R.string.HihigramStickerManagerCredit)));
+    }
+
+    private String cacheSubtext() {
+        long sizeKb = Math.round(StickerPackPrefs.cacheSize() / 1024.0);
+        return LocaleController.formatString(R.string.HihigramStickerCacheInfo, sizeKb, StickerPackPrefs.recentCount(), StickerPackPrefs.documentCount());
+    }
+
+    private String pickerModeLabel(int mode) {
+        switch (mode) {
+            case StickerPackPrefs.PICKER_DEVICE:
+                return getString(R.string.HihigramStickerPickerDevice);
+            case StickerPackPrefs.PICKER_FILES:
+                return getString(R.string.HihigramStickerPickerFiles);
+            case StickerPackPrefs.PICKER_TELEGRAM:
+            default:
+                return getString(R.string.HihigramStickerPickerTelegram);
         }
-        if (query != null) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.Search)));
-            if (foundSets.isEmpty()) {
-                items.add(UItem.asShadow(LocaleController.getString(R.string.NoResult)));
-            }
-            for (int i = 0; i < foundSets.size(); i++) {
-                TLRPC.StickerSetCovered covered = foundSets.get(i);
-                TLRPC.StickerSet set = covered.set;
-                String name = set == null ? "" : set.title;
-                String info = set == null ? "" : LocaleController.formatPluralStringComma("Stickers", set.count);
-                items.add(UItem.asButton(10_000 + i, R.drawable.msg_sticker, name, info));
-            }
-            return;
+    }
+
+    private String videoLongModeLabel(int mode) {
+        switch (mode) {
+            case 1:
+                return getString(R.string.HihigramStickerLongVideoSpeed);
+            case 2:
+                return getString(R.string.HihigramStickerLongVideoAsk);
+            case 0:
+            default:
+                return getString(R.string.HihigramStickerLongVideoTrim);
         }
-        if (!imageSets.isEmpty()) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.StickersName)));
-            for (int i = 0; i < imageSets.size(); i++) {
-                TLRPC.TL_messages_stickerSet set = imageSets.get(i);
-                items.add(UItem.asButton(i, R.drawable.msg_sticker, set.set.title,
-                        LocaleController.formatPluralStringComma("Stickers", set.documents.size())));
-            }
-        }
-        if (!emojiSets.isEmpty()) {
-            items.add(UItem.asHeader(LocaleController.getString(R.string.Emoji)));
-            for (int i = 0; i < emojiSets.size(); i++) {
-                TLRPC.TL_messages_stickerSet set = emojiSets.get(i);
-                items.add(UItem.asButton(100_000 + i, R.drawable.msg_emoji_smiles, set.set.title,
-                        LocaleController.formatPluralStringComma("Stickers", set.documents.size())));
-            }
-        }
-        if (imageSets.isEmpty() && emojiSets.isEmpty()) {
-            items.add(UItem.asShadow(LocaleController.getString(R.string.NoResult)));
-        }
-        // Small credit, only on the Sticker Pack Manager screen.
-        items.add(UItem.asShadow(LocaleController.getString(R.string.HihigramStickerManagerCredit)));
     }
 
     private void onClick(UItem item, View view, int position, float x, float y) {
-        if (item.id >= 10_000) {
-            int index = item.id - 10_000;
-            if (index >= 0 && index < foundSets.size()) {
-                openCovered(foundSets.get(index));
-            }
-            return;
-        }
-        if (item.id >= 100_000) {
-            int index = item.id - 100_000;
-            if (index >= 0 && index < emojiSets.size()) {
-                openSet(emojiSets.get(index));
-            }
-            return;
-        }
-        if (item.id >= 0 && item.id < imageSets.size()) {
-            openSet(imageSets.get(item.id));
-        }
-    }
-
-    private boolean onLongClick(UItem item, View view, int position, float x, float y) {
-        if (item.id < 0 || item.id >= 100_000) {
-            return false;
-        }
-        TLRPC.TL_messages_stickerSet set = item.id >= 100_000
-                ? (item.id - 100_000 < emojiSets.size() ? emojiSets.get(item.id - 100_000) : null)
-                : (item.id < imageSets.size() ? imageSets.get(item.id) : null);
-        if (set == null) {
-            return false;
-        }
-        showPackOptions(set, view);
-        return true;
-    }
-
-    private void openSet(TLRPC.TL_messages_stickerSet set) {
-        if (getParentActivity() == null || set == null) {
-            return;
-        }
-        StickersAlert alert = new StickersAlert(getParentActivity(), this,
-                MediaDataController.getInputStickerSet(set.set), set, null, resourceProvider, false);
-        alert.show();
-    }
-
-    private void openCovered(TLRPC.StickerSetCovered covered) {
-        if (getParentActivity() == null || covered == null || covered.set == null) {
-            return;
-        }
-        StickersAlert alert = new StickersAlert(getParentActivity(), this,
-                MediaDataController.getInputStickerSet(covered.set), null, null, resourceProvider, true);
-        alert.show();
-    }
-
-    private void searchSets(String text) {
-        TLRPC.TL_messages_searchStickerSets req = new TLRPC.TL_messages_searchStickerSets();
-        req.q = text;
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (response instanceof TLRPC.TL_messages_foundStickerSets) {
-                foundSets.clear();
-                for (TLRPC.StickerSetCovered covered : ((TLRPC.TL_messages_foundStickerSets) response).sets) {
-                    foundSets.add(covered);
+        switch (item.id) {
+            case ID_OPEN_MANAGER:
+                presentFragment(new StickerPacksActivity());
+                break;
+            case ID_CREATE_PACK:
+                presentFragment(new StickerPackCreateActivity());
+                break;
+            case ID_GLOBAL_SEARCH:
+                presentFragment(new StickerPackSearchActivity());
+                break;
+            case ID_BULK_ADD:
+                presentFragment(StickerPacksActivity.forBulkAdd());
+                break;
+            case ID_AUTO_EMOJI:
+                StickerPackPrefs.setAutoEmoji(!StickerPackPrefs.autoEmoji());
+                updateList();
+                break;
+            case ID_FALLBACK_EMOJI:
+                StickerPackDialogs.showTextInput(this,
+                        getString(R.string.HihigramStickerFallbackEmoji),
+                        getString(R.string.HihigramStickerEmojiHint),
+                        StickerPackPrefs.defaultEmoji(),
+                        value -> {
+                            StickerPackPrefs.setDefaultEmoji(value);
+                            updateList();
+                        });
+                break;
+            case ID_PICKER_MODE:
+                StickerPackDialogs.showItems(this, getString(R.string.HihigramStickerPhotoSelection),
+                        new CharSequence[]{
+                                getString(R.string.HihigramStickerPickerTelegram),
+                                getString(R.string.HihigramStickerPickerDevice),
+                                getString(R.string.HihigramStickerPickerFiles)
+                        }, which -> {
+                            StickerPackPrefs.setPickerMode(which);
+                            updateList();
+                        });
+                break;
+            case ID_VIDEO_LONG_MODE:
+                StickerPackDialogs.showItems(this, getString(R.string.HihigramStickerLongVideo),
+                        new CharSequence[]{
+                                getString(R.string.HihigramStickerLongVideoTrim),
+                                getString(R.string.HihigramStickerLongVideoSpeed),
+                                getString(R.string.HihigramStickerLongVideoAsk)
+                        }, which -> {
+                            StickerPackPrefs.setVideoLongMode(which);
+                            updateList();
+                        });
+                break;
+            case ID_COMMANDS_ENABLED:
+                StickerPackPrefs.setCommandsEnabled(!StickerPackPrefs.commandsEnabled());
+                updateList();
+                break;
+            case ID_COMMAND_PREFIX:
+                StickerPackDialogs.showTextInput(this,
+                        getString(R.string.HihigramStickerCommandPrefix),
+                        ".spm",
+                        StickerPackPrefs.commandPrefix(),
+                        value -> {
+                            StickerPackPrefs.setCommandPrefix(value);
+                            updateList();
+                        });
+                break;
+            case ID_COMMAND_HELP:
+                showCommandsHelp();
+                break;
+            case ID_RECENT_FIRST:
+                StickerPackPrefs.setRecentFirst(!StickerPackPrefs.recentFirst());
+                updateList();
+                break;
+            case ID_SKIP_DUPLICATES:
+                StickerPackPrefs.setSkipDuplicates(!StickerPackPrefs.skipDuplicates());
+                updateList();
+                break;
+            case ID_AUTO_REFRESH:
+                StickerPackPrefs.setAutoRefreshCache(!StickerPackPrefs.autoRefreshCache());
+                updateList();
+                break;
+            case ID_CLEAR_CACHE:
+                StickerPackPrefs.clearCache();
+                StickerPackUtils.invalidateMyPacks();
+                updateList();
+                if (view != null) {
+                    org.telegram.ui.Components.BulletinFactory.of(this)
+                            .createSimpleBulletin(R.raw.info, getString(R.string.HihigramStickerCacheCleared))
+                            .show();
                 }
-                if (listView != null) {
-                    listView.adapter.update(true);
-                }
-            }
-        }));
+                break;
+            default:
+                break;
+        }
     }
 
-    private void showPackOptions(TLRPC.TL_messages_stickerSet set, View anchor) {
+    private void showCommandsHelp() {
         if (getParentActivity() == null) {
             return;
         }
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourceProvider);
-        builder.setTitle(set.set.title);
-        CharSequence[] entries = new CharSequence[]{
-                LocaleController.getString(R.string.StickersAddSticker),
-                LocaleController.getString(R.string.Rename),
-                LocaleController.getString(R.string.CopyLink),
-                LocaleController.getString(R.string.CloneStickerPack),
-                LocaleController.getString(R.string.Delete)
-        };
-        builder.setItems(entries, (dialog, which) -> {
-            dialog.dismiss();
-            if (which == 0) {
-                StickersDialogs.showAddStickerDialog(set, anchor, this, resourceProvider);
-            } else if (which == 1) {
-                StickersDialogs.showNameEditorDialog(set.set, resourceProvider, getParentActivity(), (name, done) -> {
-                    TLRPC.TL_stickers_renameStickerSet req = new TLRPC.TL_stickers_renameStickerSet();
-                    req.stickerset = MediaDataController.getInputStickerSet(set.set);
-                    req.title = name.toString();
-                    ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                        if (done != null) {
-                            done.run(error == null);
-                        }
-                        if (error == null) {
-                            set.set.title = name.toString();
-                            if (listView != null) {
-                                listView.adapter.update(true);
-                            }
-                        } else {
-                            BulletinFactory.of(this).createErrorBulletin(error.text).show();
-                        }
-                    }));
-                });
-            } else if (which == 2) {
-                String link = (set.set.emojis ? "https://t.me/addemoji/" : "https://t.me/addstickers/") + set.set.short_name;
-                if (AndroidUtilities.addToClipboard(link)) {
-                    BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
-                }
-            } else if (which == 3) {
-                clonePack(set);
-            } else if (which == 4) {
-                StickersDialogs.showDeleteForEveryOneDialog(set.set, resourceProvider, getParentActivity(), () -> {
-                    MediaDataController.getInstance(currentAccount).toggleStickerSet(null, set, 2, null, false, false);
-                });
-            }
-        });
+        String prefix = StickerPackPrefs.commandPrefix();
+        String message = LocaleController.formatString(R.string.HihigramStickerCommandsHelpBody, prefix);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourceProvider)
+                .setTitle(getString(R.string.HihigramStickerCommandsHelpTitle))
+                .setMessage(message)
+                .setPositiveButton(getString(R.string.GotIt), null);
         showDialog(builder.create());
-    }
-
-    private void clonePack(TLRPC.TL_messages_stickerSet set) {
-        AlertDialog progress = new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER);
-        progress.show();
-        TLRPC.TL_stickers_createStickerSet req = new TLRPC.TL_stickers_createStickerSet();
-        req.user_id = new TLRPC.TL_inputUserSelf();
-        req.title = set.set.title + " (copy)";
-        req.short_name = "";
-        req.emojis = set.set.emojis;
-        req.masks = set.set.masks;
-        for (TLRPC.Document document : set.documents) {
-            String emoji = MessageObject.findAnimatedEmojiEmoticon(document, "\uD83D\uDE00", currentAccount);
-            req.stickers.add(MediaDataController.getInputStickerSetItem(document, TextUtils.isEmpty(emoji) ? "\uD83D\uDE00" : emoji));
-        }
-        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            progress.dismiss();
-            if (response instanceof TLRPC.TL_messages_stickerSet) {
-                TLRPC.TL_messages_stickerSet created = (TLRPC.TL_messages_stickerSet) response;
-                MediaDataController.getInstance(currentAccount).putStickerSet(created);
-                MediaDataController.getInstance(currentAccount).toggleStickerSet(null, created, 2, null, false, false);
-                loadSets();
-                if (listView != null) {
-                    listView.adapter.update(true);
-                }
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.StickerPackCloned)).show();
-            } else {
-                BulletinFactory.of(this).createErrorBulletin(error != null ? error.text : "Error").show();
-            }
-        }));
-    }
-
-    private void showCreateDialog(Context context) {
-        if (getParentActivity() == null) {
-            return;
-        }
-        LinearLayout container = new LinearLayout(context);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(4), AndroidUtilities.dp(20), 0);
-
-        EditText titleField = new EditText(context);
-        titleField.setHint(LocaleController.getString(R.string.StickerPackName));
-        titleField.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourceProvider));
-        titleField.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, resourceProvider));
-        container.addView(titleField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
-
-        EditText shortNameField = new EditText(context);
-        shortNameField.setHint(LocaleController.getString(R.string.StickerPackShortName));
-        shortNameField.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourceProvider));
-        shortNameField.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, resourceProvider));
-        container.addView(shortNameField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourceProvider);
-        builder.setTitle(LocaleController.getString(R.string.StickerPackCreate));
-        builder.setView(container);
-        builder.setPositiveButton(LocaleController.getString(R.string.StickersCreate), (dialog, which) -> {
-            String title = titleField.getText().toString().trim();
-            String shortName = shortNameField.getText().toString().trim();
-            if (TextUtils.isEmpty(title) || TextUtils.isEmpty(shortName)) {
-                return;
-            }
-            pickStickers(title, shortName);
-        });
-        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-        showDialog(builder.create());
-    }
-
-    /** Picks the first stickers; the pack is created from them through the existing import pipeline. */
-    private void pickStickers(String title, String shortName) {
-        DocumentSelectActivity fragment = new DocumentSelectActivity(false);
-        fragment.setMaxSelectedFiles(50);
-        fragment.setAllowPhoto(true);
-        fragment.setDelegate(new DocumentSelectActivity.DocumentSelectActivityDelegate() {
-            @Override
-            public void didSelectFiles(DocumentSelectActivity activity, ArrayList<String> files, String caption, boolean notify, int scheduleDate) {
-                activity.finishFragment();
-                importFiles(title, shortName, files);
-            }
-
-            @Override
-            public void didSelectPhotos(ArrayList<SendMessagesHelper.SendingMediaInfo> photos, boolean notify, int scheduleDate) {
-                ArrayList<String> files = new ArrayList<>();
-                if (photos != null) {
-                    for (SendMessagesHelper.SendingMediaInfo info : photos) {
-                        if (info != null && !TextUtils.isEmpty(info.path)) {
-                            files.add(info.path);
-                        }
-                    }
-                }
-                importFiles(title, shortName, files);
-            }
-
-            @Override
-            public void startDocumentSelectActivity() {
-            }
-        });
-        presentFragment(fragment);
-    }
-
-    private void importFiles(String title, String shortName, ArrayList<String> files) {
-        if (files == null || files.isEmpty()) {
-            return;
-        }
-        ArrayList<SendMessagesHelper.ImportingSticker> stickers = new ArrayList<>();
-        for (String path : files) {
-            SendMessagesHelper.ImportingSticker sticker = new SendMessagesHelper.ImportingSticker();
-            sticker.path = path;
-            sticker.emoji = "\uD83D\uDE00";
-            stickers.add(sticker);
-        }
-        SendMessagesHelper.getInstance(currentAccount).prepareImportStickers(title, shortName, "Hihigram", stickers, result -> {
-            if (result == null) {
-                BulletinFactory.of(StickerPackManagerActivity.this).createErrorBulletin(LocaleController.getString(R.string.UnknownError)).show();
-            } else {
-                BulletinFactory.of(StickerPackManagerActivity.this).createSimpleBulletin(R.raw.contact_check, LocaleController.getString(R.string.StickersImporting)).show();
-            }
-        });
     }
 }

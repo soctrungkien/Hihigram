@@ -52,6 +52,7 @@ import tw.nekomimi.nekogram.config.cell.ConfigCellTextDetailIcon;
 import tw.nekomimi.nekogram.ui.cells.AvatarCornersPreviewCell;
 import tw.nekomimi.nekogram.ui.cells.ChatListPreviewCell;
 import tw.nekomimi.nekogram.ui.cells.FabShapePreviewCell;
+import tw.nekomimi.nekogram.ui.icons.IconPackSettingsUi;
 import xyz.nextalone.nagram.NaConfig;
 
 @SuppressLint("RtlHardcoded")
@@ -90,6 +91,13 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             getString(R.string.IconReplacementSolar),
             getString(R.string.IconReplacementRemix),
     }, null));
+    private final AbstractConfigCell iconPacksRow = cellGroup.appendCell(new ConfigCellTextDetailIcon(
+            "HihigramIconPacks",
+            getString(R.string.HihigramIconPacks),
+            getString(R.string.HihigramIconPackImport),
+            R.drawable.msg_add,
+            true,
+            () -> IconPackSettingsUi.showManageDialog(this)));
     private final AbstractConfigCell switchStyleRow = cellGroup.appendCell(new ConfigCellSelectBox("SwitchStyle", NaConfig.INSTANCE.getSwitchStyle(), new String[]{
             getString(R.string.Default),
             getString(R.string.StyleMaterialDesign3),
@@ -372,6 +380,16 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.invalidateMotionBackground);
             listAdapter.notifyItemChanged(position);
         }
+    }
+
+    @Override
+    protected boolean onItemLongClick(View view, int position, float x, float y) {
+        if (position >= 0 && position < cellGroup.rows.size()
+                && cellGroup.rows.get(position) == iconReplacementsRow) {
+            IconPackSettingsUi.openImportPicker(this);
+            return true;
+        }
+        return super.onItemLongClick(view, position, x, y);
     }
 
     @Override

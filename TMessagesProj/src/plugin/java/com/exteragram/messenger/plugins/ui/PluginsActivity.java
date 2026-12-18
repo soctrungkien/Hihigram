@@ -166,7 +166,7 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
             }
         });
         translateItem = menu.addItem(5, NaConfig.INSTANCE.getPluginListTranslation().Bool()
-                ? R.drawable.msg_translate_filled_solar : R.drawable.ic_translate);
+                ? R.drawable.msg_translate : R.drawable.msg_translate);
         translateItem.setContentDescription(LocaleController.getString(R.string.HihigramPluginListTranslation));
         translateItem.setOnClickListener(v -> {
             boolean enabled = !NaConfig.INSTANCE.getPluginListTranslation().Bool();
@@ -442,7 +442,7 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
             iconView.setRotation(0f);
         }
         translateItem.setIcon(NaConfig.INSTANCE.getPluginListTranslation().Bool()
-                ? R.drawable.msg_translate_filled_solar : R.drawable.ic_translate);
+                ? R.drawable.msg_translate : R.drawable.msg_translate);
     }
 
     @Override
@@ -485,7 +485,7 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
             View emptyView;
             if (searching) {
                 EmptyPluginsView searchEmptyView = new EmptyPluginsView(context, getResourceProvider());
-                MediaDataController.getInstance(UserConfig.selectedAccount).setPlaceholderImage(searchEmptyView.getBackupImageView(), "AnimatedEmojies", "🔎", "100_100");
+                MediaDataController.getInstance(UserConfig.selectedAccount).setPlaceholderImage(searchEmptyView.getBackupImageView(), "AnimatedEmojies", "ðŸ”Ž", "100_100");
                 searchEmptyView.setText(LocaleController.getString(R.string.PluginsNotFound));
                 emptyView = searchEmptyView;
             } else {
@@ -629,7 +629,7 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
             } else {
                 state = "installed";
             }
-            items[i] = id + "  •  " + state;
+            items[i] = id + "  â€¢  " + state;
             actions.add(action);
         }
         new AlertDialog.Builder(getParentActivity(), getResourceProvider())

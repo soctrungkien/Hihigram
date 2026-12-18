@@ -209,12 +209,35 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             return false;
         }
         if (file.isDirectory()) {
-            return isPluginDirectory(file);
+            boolean result = isPluginDirectory(file);
+            if (!result) {
+                FileLog.d("Python engine: directory has no entry module, not a plugin: " + file);
+            }
+            return result;
         }
         String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
         return lower.endsWith(PluginsConstants.PLUGINS_EXT)
                 || lower.endsWith(PluginsConstants.PLUGINS_EXT_ELYX)
                 || lower.endsWith(PluginsConstants.PLUGINS_EXT_EAF);
+    }
+
+    @Override
+    public boolean isPlugin(File file, MessageObject messageObject) {
+        if (isPlugin(file)) {
+            return true;
+        }
+        if (file == null || messageObject == null || messageObject.getDocumentName() == null) {
+            return false;
+        }
+        // Downloads keep the document name in the DB even when the cached file lost its extension.
+        String documentName = messageObject.getDocumentName().toLowerCase(java.util.Locale.ROOT);
+        boolean result = documentName.endsWith(PluginsConstants.PLUGINS_EXT)
+                || documentName.endsWith(PluginsConstants.PLUGINS_EXT_ELYX)
+                || documentName.endsWith(PluginsConstants.PLUGINS_EXT_EAF);
+        if (result) {
+            FileLog.d("Python engine: " + documentName + " is a plugin although local file is " + file.getName());
+        }
+        return result;
     }
 
     /** A plugin directory keeps the whole plugin: main module, assets, strings, libs. */
@@ -235,6 +258,14 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     && (name.equals("main.py") || name.equals("plugin.py") || name.equals("__init__.py"));
         }
         return true;
+    }
+
+    /**
+     * True when the tree carries Elyx metadata or a refmap even without a Python entry
+     * module. Structured archives can be metadata-only and are still install candidates.
+     */
+    public static boolean hasStructuredMetadata(File dir) {
+        return PluginArchiveHelper.findMetadataFile(dir) != null;
     }
 
     /** Directory that stores an installed plugin's files (new format). */
@@ -2445,6 +2476,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     /** Validates a plugin source: a single file, a directory plugin or an .elyx/.eaf archive. */
     public PluginsController.PluginValidationResult validatePlugin(File source) {
         if (source == null || !source.exists()) {
+            FileLog.e("validatePlugin: source not found: " + source);
             return new PluginsController.PluginValidationResult(null, "Plugin file not found.");
         }
         if (source.isDirectory()) {
@@ -2455,34 +2487,53 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     "validate_" + System.currentTimeMillis());
             try {
                 PluginArchiveHelper.Unpacked unpacked = PluginArchiveHelper.unpackArchive(source, temp);
-                if (unpacked == null || !unpacked.isValid()) {
+                if (unpacked == null || unpacked.dir == null || !unpacked.dir.isDirectory()) {
+                    FileLog.e("validatePlugin: cannot unpack archive " + source);
                     return new PluginsController.PluginValidationResult(null, "Cannot unpack plugin archive.");
                 }
+                // Metadata-only archives have no main module yet; validation decides from metainfo/refmap.
                 return validatePluginFromDirectory(unpacked.dir, unpacked.mainFile);
             } finally {
                 PluginArchiveHelper.deleteRecursive(temp);
             }
+        }
+        if (PluginArchiveHelper.isArchive(source.getName())) {
+            FileLog.e("validatePlugin: " + source + " is not a ZIP archive");
+            return new PluginsController.PluginValidationResult(null, "Plugin archive is not a valid ZIP archive.");
         }
         return validatePluginFromFile(source.getAbsolutePath());
     }
 
     public PluginsController.PluginValidationResult validatePluginFromDirectory(File dir, File mainFile) {
         if (dir == null || !dir.isDirectory()) {
+            FileLog.e("validatePluginFromDirectory: not a directory: " + dir);
             return new PluginsController.PluginValidationResult(null, "Plugin directory not found.");
         }
+        if (mainFile == null || !mainFile.isFile()) {
+            mainFile = PluginArchiveHelper.findMain(dir);
+        }
+        FileLog.d("validatePluginFromDirectory: dir=" + dir + " root="
+                + PluginArchiveHelper.resolvePluginRoot(dir) + " main=" + mainFile);
         if (getPython() == null) {
             String err = lastPythonError;
+            FileLog.e("validatePluginFromDirectory: Python engine unavailable (" + err + ")");
             return new PluginsController.PluginValidationResult(null, err == null
                     ? "Python engine is initializing or was not started; try again in a moment."
                     : "Python engine failed to start: " + err);
         }
         try {
             Map<String, String> metadata = readDirectoryMetadata(dir, mainFile);
+            FileLog.d("validatePluginFromDirectory: metadata keys=" + metadata.keySet());
             // Structured .elyx/.eaf archives carry metainfo/refmap instead of a root main.py.
             if (metadata.isEmpty() && (mainFile == null || !mainFile.isFile())) {
+                FileLog.e("validatePluginFromDirectory: no Python module or metadata in " + dir);
                 return new PluginsController.PluginValidationResult(null, "Plugin archive has no Python module or metadata.");
             }
-            return buildValidatedPlugin(metadata, dir.getAbsolutePath());
+            PluginsController.PluginValidationResult result = buildValidatedPlugin(metadata, dir.getAbsolutePath());
+            if (result.error != null) {
+                FileLog.e("validatePluginFromDirectory: rejected " + dir + ": " + result.error);
+            }
+            return result;
         } catch (PyException e) {
             FileLog.e("Failed to parse metadata from " + dir + ". Error: " + e.getMessage(), e);
             return new PluginsController.PluginValidationResult(null, e.getMessage());
@@ -2520,9 +2571,16 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         if (dir == null) {
             return result;
         }
+        // Structured archives may keep metainfo/refmap inside a wrapper directory.
+        java.util.List<File> searchDirs = new java.util.ArrayList<>();
+        searchDirs.add(dir);
+        File root = PluginArchiveHelper.resolvePluginRoot(dir);
+        if (!root.equals(dir)) {
+            searchDirs.add(root);
+        }
         for (String name : new String[]{"metainfo.json", "meta.json", "plugin.json", "manifest.json"}) {
-            File metainfo = new File(dir, name);
-            if (!metainfo.isFile()) {
+            File metainfo = findInDirs(searchDirs, name);
+            if (metainfo == null) {
                 continue;
             }
             try {
@@ -2535,10 +2593,17 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     if (value == null || value == org.json.JSONObject.NULL) {
                         continue;
                     }
-                    result.put(metadataKey(key), metadataValue(key, value));
+                    String normalizedKey = metadataKey(key);
+                    if (value instanceof org.json.JSONObject && METADATA_WRAPPER_KEYS.contains(normalizedKey)) {
+                        // metainfo may nest the fields under a metadata/plugin section.
+                        flattenMetadataObject(result, (org.json.JSONObject) value, 2);
+                        continue;
+                    }
+                    result.put(normalizedKey, metadataValue(key, value));
                 }
+                FileLog.d("readDeclaredMetadata: parsed " + metainfo + " (" + result.size() + " keys)");
             } catch (Throwable t) {
-                FileLog.e("Failed to parse " + name + " of " + dir, t);
+                FileLog.e("Failed to parse " + metainfo, t);
             }
             if (!result.isEmpty()) {
                 break;
@@ -2547,55 +2612,37 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         if (result.isEmpty()) {
             // Structured Elyx archives declare metadata in YAML.
             for (String name : new String[]{"metainfo.yaml", "metainfo.yml"}) {
-                File metainfo = new File(dir, name);
-                if (!metainfo.isFile()) {
+                File metainfo = findInDirs(searchDirs, name);
+                if (metainfo == null) {
                     continue;
                 }
                 try {
-                    for (String line : java.nio.file.Files.readAllLines(metainfo.toPath(), StandardCharsets.UTF_8)) {
-                        String trimmed = line.trim();
-                        if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("-")) {
-                            continue;
-                        }
-                        int colon = trimmed.indexOf(':');
-                        if (colon <= 0) {
-                            continue;
-                        }
-                        String key = trimmed.substring(0, colon).trim();
-                        String value = trimmed.substring(colon + 1).trim();
-                        if (value.isEmpty() || value.startsWith("|") || value.startsWith(">")) {
-                            continue;
-                        }
-                        if (value.length() >= 2 && (value.startsWith("\"") && value.endsWith("\"")
-                                || value.startsWith("'") && value.endsWith("'"))) {
-                            value = value.substring(1, value.length() - 1);
-                        }
-                        result.put(metadataKey(key), value);
-                    }
+                    parseSimpleYaml(metainfo, result);
+                    FileLog.d("readDeclaredMetadata: parsed " + metainfo + " (" + result.size() + " keys)");
                 } catch (Throwable t) {
-                    FileLog.e("Failed to parse " + name + " of " + dir, t);
+                    FileLog.e("Failed to parse " + metainfo, t);
                 }
                 if (!result.isEmpty()) {
                     break;
                 }
             }
         }
-        File ini = new File(dir, "plugin.ini");
-        if (result.isEmpty() && ini.isFile()) {
+        File ini = findInDirs(searchDirs, "plugin.ini");
+        if (result.isEmpty() && ini != null && ini.isFile()) {
             try {
                 for (String line : java.nio.file.Files.readAllLines(ini.toPath(), StandardCharsets.UTF_8)) {
                     int eq = line.indexOf('=');
                     if (eq > 0) {
-                        result.put(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+                        result.put(metadataKey(line.substring(0, eq).trim()), line.substring(eq + 1).trim());
                     }
                 }
             } catch (Throwable t) {
-                FileLog.e("Failed to parse plugin.ini of " + dir, t);
+                FileLog.e("Failed to parse " + ini, t);
             }
         }
         if (!result.containsKey("requirements")) {
-            File requirements = new File(dir, "requirements.txt");
-            if (requirements.isFile()) {
+            File requirements = findInDirs(searchDirs, "requirements.txt");
+            if (requirements != null && requirements.isFile()) {
                 try {
                     StringBuilder joined = new StringBuilder();
                     for (String line : java.nio.file.Files.readAllLines(requirements.toPath(), StandardCharsets.UTF_8)) {
@@ -2612,11 +2659,116 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                         result.put("requirements", joined.toString());
                     }
                 } catch (Throwable t) {
-                    FileLog.e("Failed to parse requirements.txt of " + dir, t);
+                    FileLog.e("Failed to parse " + requirements, t);
                 }
             }
         }
         return result;
+    }
+
+    private static File findInDirs(java.util.List<File> dirs, String name) {
+        for (File dir : dirs) {
+            File file = new File(dir, name);
+            if (file.isFile()) {
+                return file;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Minimal YAML reader for Elyx metainfo: leaf mappings, nested sections and scalar lists.
+     * Block scalars ({@code |}, {@code >}) are skipped; required fields are plain scalars.
+     */
+    private static void parseSimpleYaml(File file, Map<String, String> out) throws IOException {
+        String listKey = null;
+        String listSeparator = ",";
+        for (String line : java.nio.file.Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#")) {
+                continue;
+            }
+            if (trimmed.startsWith("-")) {
+                if (listKey == null) {
+                    continue;
+                }
+                String item = unquoteYaml(trimmed.substring(1).trim());
+                if (item.isEmpty()) {
+                    continue;
+                }
+                String existing = out.get(listKey);
+                out.put(listKey, existing == null || existing.isEmpty() ? item : existing + listSeparator + item);
+                continue;
+            }
+            int colon = trimmed.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String key = trimmed.substring(0, colon).trim();
+            String value = trimmed.substring(colon + 1).trim();
+            int comment = yamlCommentIndex(value);
+            if (comment >= 0) {
+                value = value.substring(0, comment).trim();
+            }
+            if (value.isEmpty()) {
+                // A section header or the start of a list.
+                listKey = key;
+                listSeparator = "requirements".equals(metadataKey(key)) ? "\n" : ",";
+                continue;
+            }
+            if (value.startsWith("|") || value.startsWith(">")) {
+                listKey = null;
+                continue;
+            }
+            if (value.startsWith("[") && value.endsWith("]")) {
+                value = value.substring(1, value.length() - 1).trim();
+            }
+            listKey = null;
+            out.put(metadataKey(key), unquoteYaml(value));
+        }
+    }
+
+    private static int yamlCommentIndex(String value) {
+        boolean single = false;
+        boolean quoted = false;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '\'' && !quoted) {
+                single = !single;
+            } else if (c == '"' && !single) {
+                quoted = !quoted;
+            } else if (c == '#' && !single && !quoted && (i == 0 || Character.isWhitespace(value.charAt(i - 1)))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private static String unquoteYaml(String value) {
+        if (value.length() >= 2 && (value.startsWith("\"") && value.endsWith("\"")
+                || value.startsWith("'") && value.endsWith("'"))) {
+            return value.substring(1, value.length() - 1);
+        }
+        return value;
+    }
+
+    private static final java.util.Set<String> METADATA_WRAPPER_KEYS =
+            new java.util.HashSet<>(java.util.Arrays.asList("metadata", "meta", "plugin", "info"));
+
+    private static void flattenMetadataObject(Map<String, String> out, org.json.JSONObject json, int depth) {
+        java.util.Iterator<String> keys = json.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            Object value = json.opt(key);
+            if (value == null || value == org.json.JSONObject.NULL) {
+                continue;
+            }
+            if (value instanceof org.json.JSONObject && depth > 0) {
+                flattenMetadataObject(out, (org.json.JSONObject) value, depth - 1);
+                continue;
+            }
+            out.putIfAbsent(metadataKey(key), metadataValue(key, value));
+        }
     }
 
     private static String metadataKey(String key) {
@@ -2624,6 +2776,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             return "";
         }
         String normalized = key.trim().toLowerCase(java.util.Locale.ROOT);
+        if (normalized.length() > 4 && normalized.startsWith("__") && normalized.endsWith("__")) {
+            // metainfo files sometimes reuse the module-level __id__/__name__ spelling.
+            normalized = normalized.substring(2, normalized.length() - 2);
+        }
         if ("appversion".equals(normalized)) {
             return "app_version";
         }
@@ -2632,6 +2788,12 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         }
         if ("sdkversion".equals(normalized)) {
             return "sdk_version";
+        }
+        if ("plugin_id".equals(normalized) || "pluginid".equals(normalized)) {
+            return "id";
+        }
+        if ("plugin_name".equals(normalized) || "pluginname".equals(normalized)) {
+            return "name";
         }
         return normalized;
     }
@@ -3116,7 +3278,9 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             if (file.exists() && file.isFile()) {
                 return parsePluginMetadata(filePath).get(key);
             }
-        } catch (Exception ignored) {
+            FileLog.d("fetchParameterValue: not a file: " + filePath);
+        } catch (Throwable t) {
+            FileLog.e("fetchParameterValue: cannot read metadata of " + filePath, t);
         }
         return null;
     }
@@ -3456,26 +3620,47 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
 
     @Override
     public void showInstallDialog(BaseFragment baseFragment, InstallPluginBottomSheet.PluginInstallParams pluginInstallParams) {
+        if (pluginInstallParams == null) {
+            FileLog.e("Python showInstallDialog: null install params");
+            return;
+        }
+        FileLog.d("Python showInstallDialog: " + pluginInstallParams.filePath
+                + " archiveDir=" + pluginInstallParams.archiveDir);
         PluginsController.runOnPluginsQueue(() -> {
-            File file = new File(pluginInstallParams.filePath);
-            String pluginName = fetchParameterValue(pluginInstallParams.filePath, "name");
-            if (TextUtils.isEmpty(pluginName) && file.exists()) {
-                pluginName = file.getName();
+            PluginsController.PluginValidationResult validationResult;
+            String pluginName = null;
+            try {
+                File file = new File(pluginInstallParams.filePath);
+                pluginName = fetchParameterValue(pluginInstallParams.filePath, "name");
+                if (TextUtils.isEmpty(pluginName) && file.exists()) {
+                    pluginName = file.getName();
+                }
+                validationResult = pluginInstallParams.archiveDir != null
+                        ? validatePluginFromDirectory(new File(pluginInstallParams.archiveDir),
+                                PluginArchiveHelper.findMain(new File(pluginInstallParams.archiveDir)))
+                        : validatePlugin(file);
+            } catch (Throwable t) {
+                FileLog.e("Python showInstallDialog: validation crashed for " + pluginInstallParams.filePath, t);
+                validationResult = new PluginsController.PluginValidationResult(null, t.getMessage());
             }
-            PluginsController.PluginValidationResult validationResult = pluginInstallParams.archiveDir != null
-                    ? validatePluginFromDirectory(new File(pluginInstallParams.archiveDir),
-                            PluginArchiveHelper.findMain(new File(pluginInstallParams.archiveDir)))
-                    : validatePlugin(file);
+            if (validationResult != null && validationResult.error == null && validationResult.plugin != null) {
+                FileLog.d("Python showInstallDialog: validated " + validationResult.plugin.getId());
+            } else {
+                FileLog.e("Python showInstallDialog: validation failed for " + pluginInstallParams.filePath
+                        + ": " + (validationResult != null ? validationResult.error : null));
+            }
             String finalPluginName = pluginName;
+            PluginsController.PluginValidationResult finalResult = validationResult;
             AndroidUtilities.runOnUIThread(() -> {
-                if (baseFragment == null || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
+                if (baseFragment == null || baseFragment.isFinishing() || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
+                    FileLog.e("Python showInstallDialog: fragment is not running, dialog not shown");
                     return;
                 }
-                if (validationResult != null && validationResult.error == null && validationResult.plugin != null) {
-                    new InstallPluginBottomSheet(baseFragment, validationResult, pluginInstallParams).show();
+                if (finalResult != null && finalResult.error == null && finalResult.plugin != null) {
+                    new InstallPluginBottomSheet(baseFragment, finalResult, pluginInstallParams).show();
                 } else {
-                    final String validationError = validationResult != null && validationResult.error != null
-                            ? validationResult.error : "Cannot validate plugin metadata";
+                    final String validationError = finalResult != null && finalResult.error != null
+                            ? finalResult.error : "Cannot validate plugin metadata";
                     BulletinFactory.of(baseFragment)
                             .createSimpleBulletin(
                                     R.raw.error,

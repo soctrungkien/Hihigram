@@ -465,8 +465,48 @@ public class PluginsController implements PluginsHooks {
         if (messageObject == null || messageObject.getDocumentName() == null || !isPluginEngineSupported()) {
             return false;
         }
-        String path = MessageHelper.getPathToMessage(messageObject);
-        return !TextUtils.isEmpty(path) && isPlugin(new File(path));
+        String path = resolveLocalFilePath(messageObject);
+        if (TextUtils.isEmpty(path)) {
+            FileLog.d("Plugin check: no local file for " + messageObject.getDocumentName());
+            return false;
+        }
+        return isPlugin(new File(path), messageObject);
+    }
+
+    /**
+     * Local path of a message document. MessageHelper resolves against the selected account,
+     * which can differ from the account the chat belongs to; fall back to the message's own
+     * account and attach path so a plugin tap is not lost.
+     */
+    private static String resolveLocalFilePath(MessageObject messageObject) {
+        if (messageObject == null || messageObject.messageOwner == null) {
+            return null;
+        }
+        try {
+            String path = MessageHelper.getPathToMessage(messageObject);
+            if (!TextUtils.isEmpty(path)) {
+                return path;
+            }
+        } catch (Throwable t) {
+            FileLog.e("Failed to resolve message path", t);
+        }
+        String attachPath = messageObject.messageOwner.attachPath;
+        if (!TextUtils.isEmpty(attachPath)) {
+            File attach = new File(attachPath);
+            if (attach.exists()) {
+                return attach.getAbsolutePath();
+            }
+        }
+        try {
+            File file = FileLoader.getInstance(messageObject.currentAccount)
+                    .getPathToMessage(messageObject.messageOwner);
+            if (file != null && file.exists()) {
+                return file.getAbsolutePath();
+            }
+        } catch (Throwable t) {
+            FileLog.e("Failed to resolve message path from FileLoader", t);
+        }
+        return null;
     }
 
     public static boolean isPlugin(File file) {
@@ -474,9 +514,19 @@ public class PluginsController implements PluginsHooks {
             return false;
         }
         for (PluginsEngine engine : engines.values()) {
-            if (engine != null && engine.isPlugin(file)) {
-                return true;
+            if (engine == null) {
+                continue;
             }
+            try {
+                if (engine.isPlugin(file)) {
+                    return true;
+                }
+            } catch (Throwable t) {
+                FileLog.e("Plugin engine " + engine.getClass().getSimpleName() + " failed to check " + file, t);
+            }
+        }
+        if (looksLikePlugin(file)) {
+            FileLog.e("No plugin engine recognized " + file);
         }
         return false;
     }
@@ -486,11 +536,29 @@ public class PluginsController implements PluginsHooks {
             return false;
         }
         for (PluginsEngine engine : engines.values()) {
-            if (engine != null && engine.isPlugin(file, messageObject)) {
-                return true;
+            if (engine == null) {
+                continue;
+            }
+            try {
+                if (engine.isPlugin(file, messageObject)) {
+                    return true;
+                }
+            } catch (Throwable t) {
+                FileLog.e("Plugin engine " + engine.getClass().getSimpleName() + " failed to check " + file, t);
             }
         }
         return false;
+    }
+
+    private static boolean looksLikePlugin(File file) {
+        if (file.isDirectory()) {
+            return true;
+        }
+        String lower = file.getName().toLowerCase(java.util.Locale.ROOT);
+        return lower.endsWith(PluginsConstants.PLUGINS_EXT)
+                || lower.endsWith(PluginsConstants.PLUGINS_EXT_ELYX)
+                || lower.endsWith(PluginsConstants.PLUGINS_EXT_EAF)
+                || lower.endsWith(PluginsConstants.PLUGINS_EXT_DEX);
     }
 
     public static PluginsEngine getPluginEngine(File file) {
@@ -505,9 +573,53 @@ public class PluginsController implements PluginsHooks {
             }
         }
         for (PluginsEngine engine : engines.values()) {
-            if (engine != null && engine.isPlugin(file)) {
-                return engine;
+            if (engine == null) {
+                continue;
             }
+            try {
+                if (engine.isPlugin(file)) {
+                    return engine;
+                }
+            } catch (Throwable t) {
+                FileLog.e("Plugin engine " + engine.getClass().getSimpleName() + " failed to check " + file, t);
+            }
+        }
+        if (looksLikePlugin(file)) {
+            FileLog.e("No plugin engine matched " + file);
+        }
+        return null;
+    }
+
+    /**
+     * Engine for an unpacked archive tree. The staged file passed around by the install flow
+     * is often the entry module (main.py), which no engine recognizes by name, so the tree
+     * content decides instead.
+     */
+    private static PluginsEngine resolveArchiveEngine(File archiveDir) {
+        if (archiveDir == null || !archiveDir.isDirectory()) {
+            return null;
+        }
+        File main = com.exteragram.messenger.plugins.utils.PluginArchiveHelper.findMain(archiveDir);
+        File dex = com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(archiveDir);
+        if (main != null) {
+            if (dex == null) {
+                return engines.get(PluginsConstants.PYTHON);
+            }
+            // Both payloads present: only an explicit Python entry point at the root wins,
+            // otherwise the compiled plugin is the real entry point (same rule as isPluginDirectory).
+            File parent = main.getParentFile();
+            String name = main.getName();
+            if (parent != null && parent.equals(archiveDir)
+                    && (name.equals("main.py") || name.equals("plugin.py") || name.equals("__init__.py"))) {
+                return engines.get(PluginsConstants.PYTHON);
+            }
+        }
+        if (dex != null) {
+            return engines.get(PluginsConstants.DEX);
+        }
+        if (PythonPluginsEngine.hasStructuredMetadata(archiveDir)) {
+            // Metadata-only structured archive: the Python engine validates it.
+            return engines.get(PluginsConstants.PYTHON);
         }
         return null;
     }
@@ -993,7 +1105,16 @@ public class PluginsController implements PluginsHooks {
 
     public void showInstallDialog(BaseFragment baseFragment, MessageObject messageObject) {
         try {
-            showInstallDialog(baseFragment, InstallPluginBottomSheet.PluginInstallParams.of(messageObject));
+            if (messageObject == null) {
+                FileLog.e("showInstallDialog: null message");
+                return;
+            }
+            String filePath = resolveLocalFilePath(messageObject);
+            if (TextUtils.isEmpty(filePath)) {
+                FileLog.e("showInstallDialog: no local file for " + messageObject.getDocumentName());
+                return;
+            }
+            showInstallDialog(baseFragment, InstallPluginBottomSheet.PluginInstallParams.of(messageObject, filePath));
         } catch (Throwable t) {
             showInstallDialogError(baseFragment, messageObject != null ? messageObject.getDocumentName() : null, t);
         }
@@ -1001,6 +1122,7 @@ public class PluginsController implements PluginsHooks {
 
     public void showInstallDialog(BaseFragment baseFragment, String filePath, boolean external) {
         try {
+            FileLog.d("showInstallDialog: path=" + filePath + " external=" + external);
             showInstallDialog(baseFragment, new InstallPluginBottomSheet.PluginInstallParams(filePath, external));
         } catch (Throwable t) {
             showInstallDialogError(baseFragment, filePath != null ? new File(filePath).getName() : null, t);
@@ -1008,11 +1130,15 @@ public class PluginsController implements PluginsHooks {
     }
 
     public void showInstallDialog(BaseFragment baseFragment, InstallPluginBottomSheet.PluginInstallParams params) {
-        if (baseFragment == null || params == null || TextUtils.isEmpty(params.filePath) || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
+        String path = params != null ? params.filePath : null;
+        FileLog.d("showInstallDialog: path=" + path + " archiveDir=" + (params != null ? params.archiveDir : null));
+        if (baseFragment == null || params == null || TextUtils.isEmpty(params.filePath) || baseFragment.isFinishing() || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
+            FileLog.e("showInstallDialog: ignored (fragment/params/path/activity invalid) path=" + path);
             return;
         }
         File file = new File(params.filePath);
         if (!ExteraConfig.pluginsEngine) {
+            FileLog.e("showInstallDialog: plugin engine is disabled");
             BulletinFactory.of(baseFragment)
                     .createSimpleBulletin(
                             R.raw.error,
@@ -1027,54 +1153,78 @@ public class PluginsController implements PluginsHooks {
         // stage the whole tree so assets/requirements survive the install.
         if (params.archiveDir == null && (com.exteragram.messenger.plugins.utils.PluginArchiveHelper.isZip(file)
                 || com.exteragram.messenger.plugins.utils.PluginArchiveHelper.isArchive(file.getName()))) {
+            FileLog.d("showInstallDialog: staging archive " + file);
             runOnPluginsQueue(() -> {
-                File cacheDir = new File(ApplicationLoader.applicationContext.getCacheDir(), "plugin_imports");
-                if (!cacheDir.exists() && !cacheDir.mkdirs()) {
-                    showArchiveError(baseFragment, file, "Cannot create the plugin import cache dir");
-                    return;
-                }
-                File unpackDir = new File(cacheDir, "install_" + System.currentTimeMillis());
-                if (params.expectedSha256 != null) {
-                    // The caller's checksum covers the archive itself, not its main module.
-                    String actual = com.exteragram.messenger.plugins.utils.PluginArchiveHelper.fileSha256(file);
-                    if (actual == null || !params.expectedSha256.equalsIgnoreCase(actual)) {
-                        showArchiveError(baseFragment, file, PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+                try {
+                    if (ApplicationLoader.applicationContext == null) {
+                        showArchiveError(baseFragment, file, "Application context is unavailable");
                         return;
                     }
+                    File cacheDir = new File(ApplicationLoader.applicationContext.getCacheDir(), "plugin_imports");
+                    if (!cacheDir.exists() && !cacheDir.mkdirs()) {
+                        showArchiveError(baseFragment, file, "Cannot create the plugin import cache dir");
+                        return;
+                    }
+                    File unpackDir = new File(cacheDir, "install_" + System.currentTimeMillis());
+                    if (params.expectedSha256 != null) {
+                        // The caller's checksum covers the archive itself, not its main module.
+                        String actual = com.exteragram.messenger.plugins.utils.PluginArchiveHelper.fileSha256(file);
+                        if (actual == null || !params.expectedSha256.equalsIgnoreCase(actual)) {
+                            showArchiveError(baseFragment, file, PluginStrings.get(R.string.HihigramPluginIntegrityMismatch));
+                            return;
+                        }
+                    }
+                    com.exteragram.messenger.plugins.utils.PluginArchiveHelper.Unpacked unpacked =
+                            com.exteragram.messenger.plugins.utils.PluginArchiveHelper.unpackArchive(file, unpackDir);
+                    if (unpacked == null || unpacked.dir == null || !unpacked.dir.isDirectory()) {
+                        com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(unpackDir);
+                        showArchiveError(baseFragment, file, "Cannot unpack plugin archive");
+                        return;
+                    }
+                    File main = unpacked.mainFile;
+                    if (main == null) {
+                        main = com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(unpacked.dir);
+                    }
+                    // Structured archives can carry metadata only; validation will decide.
+                    String stagedPath = main != null ? main.getAbsolutePath() : file.getAbsolutePath();
+                    FileLog.d("showInstallDialog: staged " + file.getName() + " -> " + stagedPath
+                            + " archiveDir=" + unpacked.dir);
+                    InstallPluginBottomSheet.PluginInstallParams staged = new InstallPluginBottomSheet.PluginInstallParams(
+                            stagedPath, params.sourceId, params.sourceRecognizedBy, null,
+                            params.expectedPluginId, params.expectedVersion, unpacked.dir.getAbsolutePath(), unpacked.sha256);
+                    AndroidUtilities.runOnUIThread(() -> showInstallDialog(baseFragment, staged));
+                } catch (Throwable t) {
+                    FileLog.e("showInstallDialog: staging failed for " + file, t);
+                    showArchiveError(baseFragment, file, t.getMessage() != null ? t.getMessage() : t.toString());
                 }
-                com.exteragram.messenger.plugins.utils.PluginArchiveHelper.Unpacked unpacked =
-                        com.exteragram.messenger.plugins.utils.PluginArchiveHelper.unpackArchive(file, unpackDir);
-                if (unpacked == null || unpacked.dir == null || !unpacked.dir.isDirectory()) {
-                    com.exteragram.messenger.plugins.utils.PluginArchiveHelper.deleteRecursive(unpackDir);
-                    showArchiveError(baseFragment, file, "Cannot unpack plugin archive");
-                    return;
-                }
-                File main = unpacked.mainFile;
-                if (main == null) {
-                    main = com.exteragram.messenger.plugins.dex.DexPluginsEngine.resolveDexFile(unpacked.dir);
-                }
-                // Structured archives can carry metadata only; validation will decide.
-                String stagedPath = main != null ? main.getAbsolutePath() : file.getAbsolutePath();
-                InstallPluginBottomSheet.PluginInstallParams staged = new InstallPluginBottomSheet.PluginInstallParams(
-                        stagedPath, params.sourceId, params.sourceRecognizedBy, null,
-                        params.expectedPluginId, params.expectedVersion, unpacked.dir.getAbsolutePath(), unpacked.sha256);
-                AndroidUtilities.runOnUIThread(() -> showInstallDialog(baseFragment, staged));
             });
             return;
         }
-        PluginsEngine engine = getPluginEngine(file);
-        if (engine != null) {
-            try {
-                engine.showInstallDialog(baseFragment, params);
-            } catch (Throwable t) {
-                showInstallDialogError(baseFragment, file.getName(), t);
-            }
+        PluginsEngine engine = null;
+        if (params.archiveDir != null) {
+            engine = resolveArchiveEngine(new File(params.archiveDir));
+        }
+        if (engine == null) {
+            engine = getPluginEngine(file);
+        }
+        if (engine == null) {
+            FileLog.e("showInstallDialog: no engine for " + file + " archiveDir=" + params.archiveDir);
+            showArchiveError(baseFragment, file, "No plugin engine recognized this file");
+            return;
+        }
+        FileLog.d("showInstallDialog: using " + engine.getClass().getSimpleName() + " for " + file.getName());
+        try {
+            engine.showInstallDialog(baseFragment, params);
+        } catch (Throwable t) {
+            showInstallDialogError(baseFragment, file.getName(), t);
         }
     }
 
     private void showArchiveError(BaseFragment baseFragment, File file, String message) {
+        FileLog.e("Plugin install error for " + (file != null ? file.getName() : "plugin") + ": " + message);
         AndroidUtilities.runOnUIThread(() -> {
             if (baseFragment == null || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
+                FileLog.e("Cannot show plugin install error: fragment is not running");
                 return;
             }
             BulletinFactory.of(baseFragment)
@@ -1088,6 +1238,7 @@ public class PluginsController implements PluginsHooks {
     private void showInstallDialogError(BaseFragment baseFragment, String pluginName, Throwable t) {
         FileLog.e("Failed to show install dialog for plugin: " + pluginName, t);
         if (baseFragment == null || !AndroidUtilities.isActivityRunning(baseFragment.getParentActivity())) {
+            FileLog.e("Cannot show install dialog error: fragment is not running");
             return;
         }
         final String finalPluginName = TextUtils.isEmpty(pluginName) ? "plugin" : pluginName;

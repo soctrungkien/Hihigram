@@ -32,6 +32,11 @@ public final class PluginArchiveHelper {
     public static final long MAX_COMPRESSION_RATIO = 500L;
 
     private static final String[] MAIN_FILE_NAMES = {"main.py", "plugin.py", "__init__.py"};
+    private static final String[] METADATA_FILE_NAMES = {
+            "metainfo.json", "metainfo.yml", "metainfo.yaml",
+            "meta.json", "plugin.json", "manifest.json", "plugin.ini",
+            "refmap.json", "refmap.yml", "refmap.yaml"
+    };
 
     private PluginArchiveHelper() {
     }
@@ -90,6 +95,7 @@ public final class PluginArchiveHelper {
      */
     public static Unpacked unpack(InputStream input, File targetDir) {
         if (input == null || targetDir == null) {
+            FileLog.e("PluginArchiveHelper: unpack called without input or target dir");
             return null;
         }
         if (!extractSafely(input, targetDir)) {
@@ -116,6 +122,7 @@ public final class PluginArchiveHelper {
             root = targetDir;
         }
         File main = findMain(root);
+        FileLog.d("PluginArchiveHelper: unpacked into " + targetDir + " root=" + root + " main=" + main);
         return new Unpacked(targetDir, root, main, treeSha256(root));
     }
 
@@ -199,6 +206,11 @@ public final class PluginArchiveHelper {
                     throw new IOException("Suspicious compression ratio in archive entry: " + name);
                 }
             }
+            if (entries == 0) {
+                FileLog.e("PluginArchiveHelper: archive contains no entries");
+                deleteRecursive(targetDir);
+                return false;
+            }
             return true;
         } catch (Throwable t) {
             FileLog.e("PluginArchiveHelper: failed to unpack archive", t);
@@ -232,17 +244,79 @@ public final class PluginArchiveHelper {
         return children == null || children.length == 0;
     }
 
-    /** Descends through a single top-level wrapper directory, as many archives ship one. */
+    /**
+     * Resolves the plugin root: descends through single wrapper directories and through the
+     * only child directory that carries a plugin marker (entry module, metadata or refmap).
+     * Archives often wrap the plugin next to a README or an assets folder, so a single
+     * top-level directory is not the only wrapper shape.
+     */
     public static File resolvePluginRoot(File dir) {
         File current = dir;
         for (int i = 0; i < 8; i++) {
             File[] children = current.listFiles();
-            if (children == null || children.length != 1 || !children[0].isDirectory()) {
+            if (children == null || children.length == 0) {
                 break;
             }
-            current = children[0];
+            if (children.length == 1 && children[0].isDirectory()) {
+                current = children[0];
+                continue;
+            }
+            if (hasPluginMarker(current)) {
+                break;
+            }
+            File candidate = null;
+            for (File child : children) {
+                if (child.isDirectory() && hasPluginMarker(child)) {
+                    if (candidate != null) {
+                        // Ambiguous: more than one child looks like a plugin root.
+                        candidate = null;
+                        break;
+                    }
+                    candidate = child;
+                }
+            }
+            if (candidate == null) {
+                break;
+            }
+            current = candidate;
         }
         return current;
+    }
+
+    /** True when the directory itself carries an entry module, metadata or a refmap. */
+    public static boolean hasPluginMarker(File dir) {
+        if (dir == null || !dir.isDirectory()) {
+            return false;
+        }
+        for (String name : MAIN_FILE_NAMES) {
+            if (new File(dir, name).isFile()) {
+                return true;
+            }
+        }
+        return findMetadataFileIn(dir) != null;
+    }
+
+    private static File findMetadataFileIn(File dir) {
+        for (String name : METADATA_FILE_NAMES) {
+            File candidate = new File(dir, name);
+            if (candidate.isFile()) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /** First metadata/refmap file of the plugin root (or of its wrapper directory), or null. */
+    public static File findMetadataFile(File dir) {
+        if (dir == null) {
+            return null;
+        }
+        File direct = findMetadataFileIn(dir);
+        if (direct != null) {
+            return direct;
+        }
+        File root = resolvePluginRoot(dir);
+        return root.equals(dir) ? null : findMetadataFileIn(root);
     }
 
     /**
@@ -266,6 +340,7 @@ public final class PluginArchiveHelper {
             for (String name : MAIN_FILE_NAMES) {
                 File candidate = new File(root, name);
                 if (candidate.isFile()) {
+                    FileLog.d("PluginArchiveHelper: main " + candidate + " found in wrapper of " + dir);
                     return candidate;
                 }
             }
@@ -281,6 +356,7 @@ public final class PluginArchiveHelper {
         List<File> pythonFiles = new ArrayList<>();
         collectPythonFiles(dir, pythonFiles, 0);
         if (pythonFiles.isEmpty()) {
+            FileLog.d("PluginArchiveHelper: no Python module in " + dir);
             return null;
         }
         Collections.sort(pythonFiles, (a, b) -> {
@@ -291,10 +367,11 @@ public final class PluginArchiveHelper {
             int bySize = Long.compare(b.length(), a.length());
             return bySize != 0 ? bySize : a.getAbsolutePath().compareTo(b.getAbsolutePath());
         });
+        FileLog.d("PluginArchiveHelper: fallback main " + pythonFiles.get(0) + " in " + dir);
         return pythonFiles.get(0);
     }
 
-    /** Reads the {@code main:} pointer of a refmap file (YAML or JSON), or null. */
+    /** Reads the entry-module pointer of a refmap file (YAML or JSON), or null. */
     private static File readRefmapMain(File dir) {
         if (dir == null) {
             return null;
@@ -303,6 +380,7 @@ public final class PluginArchiveHelper {
         if (children == null) {
             return null;
         }
+        java.util.Arrays.sort(children, (a, b) -> a.getName().compareTo(b.getName()));
         for (File child : children) {
             String name = child.getName().toLowerCase(Locale.ROOT);
             if (!child.isFile() || !(name.equals("refmap.yaml") || name.equals("refmap.yml") || name.equals("refmap.json"))) {
@@ -311,17 +389,69 @@ public final class PluginArchiveHelper {
             try {
                 String text = new String(java.nio.file.Files.readAllBytes(child.toPath()),
                         java.nio.charset.StandardCharsets.UTF_8);
-                java.util.regex.Matcher matcher = java.util.regex.Pattern
-                        .compile("(?m)^\\s*\"?main\"?\\s*:\\s*[\"']?([^\"'\\r\\n#]+)")
-                        .matcher(text);
-                if (matcher.find()) {
-                    File main = new File(dir, matcher.group(1).trim());
-                    if (main.isFile()) {
-                        return main;
+                String pointer = readRefmapPointer(name, text);
+                if (pointer == null) {
+                    FileLog.d("PluginArchiveHelper: no entry pointer in " + child);
+                    continue;
+                }
+                File main = resolveRefmapEntry(dir, pointer);
+                if (main != null) {
+                    FileLog.d("PluginArchiveHelper: " + child.getName() + " entry '" + pointer + "' -> " + main);
+                    return main;
+                }
+                FileLog.e("PluginArchiveHelper: refmap entry '" + pointer + "' does not exist in " + dir);
+            } catch (Throwable t) {
+                FileLog.e("PluginArchiveHelper: cannot read " + child, t);
+            }
+        }
+        return null;
+    }
+
+    private static String readRefmapPointer(String fileName, String text) {
+        if (fileName.endsWith(".json")) {
+            try {
+                org.json.JSONObject json = new org.json.JSONObject(text);
+                for (String key : new String[]{"main", "entry", "entrypoint", "entry_point", "module"}) {
+                    String value = json.optString(key, null);
+                    if (value != null && !value.trim().isEmpty()) {
+                        return value.trim();
                     }
                 }
             } catch (Throwable t) {
-                FileLog.e("PluginArchiveHelper: cannot read " + child, t);
+                FileLog.e("PluginArchiveHelper: invalid refmap JSON", t);
+            }
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("(?m)^\\s*\"?(main|entry|entrypoint|entry_point|module)\"?\\s*:\\s*[\"']?([^\"'\\r\\n#]+)")
+                .matcher(text);
+        return matcher.find() ? matcher.group(2).trim() : null;
+    }
+
+    private static File resolveRefmapEntry(File dir, String pointer) {
+        if (pointer == null || pointer.isEmpty()) {
+            return null;
+        }
+        String normalized = pointer.trim().replace('\\', '/');
+        while (normalized.startsWith("./")) {
+            normalized = normalized.substring(2);
+        }
+        List<String> candidates = new ArrayList<>();
+        candidates.add(normalized);
+        candidates.add(normalized + ".py");
+        String dotted = normalized.replace('.', '/');
+        if (!dotted.equals(normalized)) {
+            candidates.add(dotted);
+            candidates.add(dotted + ".py");
+            candidates.add(dotted + "/__init__.py");
+        }
+        candidates.add(normalized + "/__init__.py");
+        for (String candidate : candidates) {
+            File file = new File(dir, candidate);
+            if (file.isFile()) {
+                return file;
+            }
+            if (file.isDirectory() && new File(file, "__init__.py").isFile()) {
+                return new File(file, "__init__.py");
             }
         }
         return null;
@@ -552,6 +682,7 @@ public final class PluginArchiveHelper {
             return read == 4 && magic[0] == 'P' && magic[1] == 'K'
                     && (magic[2] == 3 || magic[2] == 5) && (magic[3] == 4 || magic[3] == 6);
         } catch (Throwable t) {
+            FileLog.e("PluginArchiveHelper: cannot read archive header of " + file, t);
             return false;
         }
     }

@@ -44,6 +44,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -72,7 +73,6 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
-import org.telegram.ui.ActionBar.ThemeColors;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.BottomPagesView;
 import org.telegram.ui.Components.LayoutHelper;
@@ -94,6 +94,16 @@ import javax.microedition.khronos.opengles.GL10;
 public class IntroActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     private final static int ICON_WIDTH_DP = 200, ICON_HEIGHT_DP = 150;
 
+    // Page 0 keeps the Hihigram branding; the following pages cycle the NXF marks.
+    private static final int[] INTRO_LOGO_RESOURCES = {
+            R.mipmap.ic_launcher_hihigram_round,
+            R.mipmap.ic_launcher_nxf_loop,
+            R.mipmap.ic_launcher_nxf_duet,
+            R.mipmap.ic_launcher_nxf_canary,
+            R.mipmap.ic_launcher_nxf_swallow,
+            R.mipmap.ic_launcher_nxf_type
+    };
+
     private final Object pagerHeaderTag = new Object(),
             pagerMessageTag = new Object();
 
@@ -114,6 +124,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private boolean justCreated = false;
     private boolean startPressed = false;
     private Drawable logoDrawable;
+    private ImageView introLogoView;
+    private Bitmap[] introLogoBitmaps;
+    private int introLogoIndex = -1;
+    private int introLogoSize;
     private CharSequence[] titles;
     private String[] messages;
     private int currentViewPagerPage;
@@ -286,6 +300,15 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             }
         });
 
+        // Circular Hihigram/NXF logo drawn above the animated intro. Its image follows the
+        // current page and its alpha pulses with the view pager scroll offset.
+        introLogoView = new ImageView(context);
+        introLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        introLogoView.setContentDescription(LocaleController.getString(R.string.AppName));
+        introLogoSize = dp(130);
+        frameLayout2.addView(introLogoView, LayoutHelper.createFrame(130, 130, Gravity.CENTER));
+        updateIntroLogo(0);
+
         viewPager = new ViewPager(context);
         viewPager.setAdapter(new IntroAdapter());
         viewPager.setPageMargin(0);
@@ -295,6 +318,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 bottomPages.setPageOffset(position, positionOffset);
+                updateIntroLogo(position + positionOffset);
 
                 float width = viewPager.getMeasuredWidth();
                 if (width == 0) {
@@ -307,6 +331,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageSelected(int i) {
                 currentViewPagerPage = i;
+                updateIntroLogo(i);
             }
 
             @Override
@@ -786,17 +811,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
-            // Nagram XF-style animated intro, but with the Hihigram icon as the logo texture.
-            loadTexture(R.mipmap.ic_launcher_hihigram, 21);
-            loadTexture(v -> {
-                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                paint.setColor(ThemeColors.TELEGRAM_COLOR); // It's logo color, it should not be colored by the theme
-                int size = dp(ICON_HEIGHT_DP);
-                Bitmap bm = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-                Canvas c = new Canvas(bm);
-                c.drawCircle(size / 2f, size / 2f, size / 2f, paint);
-                return bm;
-            }, 22);
+            // The Hihigram logo is rendered by the pulsing overlay above the TextureView, so the
+            // GL intro keeps only its background animation and the logo shapes stay invisible.
+            loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 21);
+            loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 22);
             loadTexture(telegramMaskProvider, 23);
 
             updateTelegramTextures();
@@ -1005,6 +1023,52 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 messageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             }
         } else Intro.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+    }
+
+    private void updateIntroLogo(float pageOffset) {
+        if (introLogoView == null) {
+            return;
+        }
+        int page = Math.round(pageOffset);
+        if (page < 0) {
+            page = 0;
+        } else if (page >= INTRO_LOGO_RESOURCES.length) {
+            page = INTRO_LOGO_RESOURCES.length - 1;
+        }
+        setIntroLogo(page);
+        // Pulse driven by the pager offset: solid on a page, fully transparent halfway
+        // through a swipe, solid again on the next page.
+        introLogoView.setAlpha(Math.abs((float) Math.cos(Math.PI * pageOffset)));
+    }
+
+    private void setIntroLogo(int page) {
+        if (introLogoView == null || page == introLogoIndex) {
+            return;
+        }
+        introLogoIndex = page;
+        if (introLogoBitmaps == null) {
+            introLogoBitmaps = new Bitmap[INTRO_LOGO_RESOURCES.length];
+        }
+        if (introLogoBitmaps[page] == null) {
+            introLogoBitmaps[page] = renderCircularIcon(INTRO_LOGO_RESOURCES[page], introLogoSize);
+        }
+        introLogoView.setImageBitmap(introLogoBitmaps[page]);
+    }
+
+    // Adaptive icons are XML drawables, so they are rasterized with Drawable.draw(Canvas)
+    // (never BitmapFactory) and cropped to a circle with an antialiased DST_IN mask.
+    private Bitmap renderCircularIcon(int resId, int size) {
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        Drawable drawable = introLogoView.getContext().getResources().getDrawable(resId);
+        if (drawable != null) {
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+        }
+        Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, maskPaint);
+        return bitmap;
     }
 
     private int glTexturesColor;

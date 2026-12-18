@@ -60,11 +60,12 @@ class MenuItemType:
 
 class MenuItemData(dict):
     def __init__(self, menu_type, text, on_click, item_id=None, icon=None,
-                 subtext=None, condition=None, priority=0):
+                 subtext=None, condition=None, priority=0, on_long_click=None):
         super().__init__()
         self["menu_type"] = menu_type
         self["text"] = text
         self["on_click"] = on_click
+        self["on_long_click"] = on_long_click
         self["item_id"] = item_id
         self["icon"] = icon
         self["subtext"] = subtext

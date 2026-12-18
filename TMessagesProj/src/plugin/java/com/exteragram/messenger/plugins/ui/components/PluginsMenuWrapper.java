@@ -108,6 +108,15 @@ public class PluginsMenuWrapper {
                 closeMenu();
                 item.executeClick(contextData);
             });
+            if (item.onLongClickCallback != null) {
+                subItem.setOnLongClickListener(v -> {
+                    boolean handled = item.executeLongClick(contextData);
+                    if (handled) {
+                        closeMenu();
+                    }
+                    return handled;
+                });
+            }
 
             int itemHeight = ITEM_HEIGHT;
             if (!TextUtils.isEmpty(item.subtext)) {

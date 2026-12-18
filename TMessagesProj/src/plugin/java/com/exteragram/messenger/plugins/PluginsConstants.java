@@ -77,6 +77,7 @@ public final class PluginsConstants {
         public static final String ITEM_ID = "item_id";
         public static final String MENU_TYPE = "menu_type";
         public static final String ON_CLICK = "on_click";
+        public static final String ON_LONG_CLICK = "on_long_click";
         public static final String PRIORITY = "priority";
         public static final String SUBTEXT = "subtext";
         public static final String TEXT = "text";

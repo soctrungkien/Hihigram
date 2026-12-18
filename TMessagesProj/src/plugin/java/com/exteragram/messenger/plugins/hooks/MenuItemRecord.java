@@ -25,6 +25,7 @@ public class MenuItemRecord {
     public final String menuType;
     public final String text;
     public final PyObject onClickCallback;
+    public final PyObject onLongClickCallback;
     public final String itemId;
     public final String iconName;
     public final int iconResId;
@@ -79,6 +80,7 @@ public class MenuItemRecord {
         this.menuType = PyObjectUtils.getString(object, PluginsConstants.MenuItemProperties.MENU_TYPE, null, true);
         this.text = PyObjectUtils.getString(object, PluginsConstants.MenuItemProperties.TEXT, null, true);
         this.onClickCallback = object.callAttr("get", PluginsConstants.MenuItemProperties.ON_CLICK);
+        this.onLongClickCallback = object.callAttr("get", PluginsConstants.MenuItemProperties.ON_LONG_CLICK);
         String itemIdValue = PyObjectUtils.getString(object, PluginsConstants.MenuItemProperties.ITEM_ID, null, true);
         this.itemId = TextUtils.isEmpty(itemIdValue) ? UUID.randomUUID().toString() : itemIdValue;
         this.iconName = PyObjectUtils.getString(object, PluginsConstants.MenuItemProperties.ICON, null, true);
@@ -104,12 +106,25 @@ public class MenuItemRecord {
     }
 
     public void executeClick(Object contextData) {
+        execute(onClickCallback, contextData);
+    }
+
+    /** Returns true when the plugin handled the long press. */
+    public boolean executeLongClick(Object contextData) {
+        if (onLongClickCallback == null) {
+            return false;
+        }
+        execute(onLongClickCallback, contextData);
+        return true;
+    }
+
+    private void execute(PyObject callback, Object contextData) {
         if (removed || !PluginsController.getInstance().isPluginActive(pluginId)) {
             return;
         }
         try {
-            if (onClickCallback != null) {
-                PyObject result = onClickCallback.call(contextData);
+            if (callback != null) {
+                PyObject result = callback.call(contextData);
                 if (result != null) {
                     result.close();
                 }

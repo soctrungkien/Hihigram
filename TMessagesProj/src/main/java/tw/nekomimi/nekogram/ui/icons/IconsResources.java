@@ -21,6 +21,10 @@ public class IconsResources extends Resources {
 
     @Override
     public Drawable getDrawable(int id) throws NotFoundException {
+        Drawable fromPack = fromPack(id, 0);
+        if (fromPack != null) {
+            return fromPack;
+        }
         try {
             return super.getDrawable(getConversion(id), null);
         } catch (NotFoundException e) {
@@ -30,6 +34,10 @@ public class IconsResources extends Resources {
 
     @Override
     public Drawable getDrawable(int id, @Nullable Theme theme) throws NotFoundException {
+        Drawable fromPack = fromPack(id, 0);
+        if (fromPack != null) {
+            return fromPack;
+        }
         try {
             return super.getDrawable(getConversion(id), theme);
         } catch (NotFoundException e) {
@@ -40,6 +48,10 @@ public class IconsResources extends Resources {
     @Nullable
     @Override
     public Drawable getDrawableForDensity(int id, int density, @Nullable Theme theme) {
+        Drawable fromPack = fromPack(id, density);
+        if (fromPack != null) {
+            return fromPack;
+        }
         try {
             return super.getDrawableForDensity(getConversion(id), density, theme);
         } catch (NotFoundException e) {
@@ -50,10 +62,22 @@ public class IconsResources extends Resources {
     @Nullable
     @Override
     public Drawable getDrawableForDensity(int id, int density) throws NotFoundException {
+        Drawable fromPack = fromPack(id, density);
+        if (fromPack != null) {
+            return fromPack;
+        }
         try {
             return super.getDrawableForDensity(getConversion(id), density, null);
         } catch (NotFoundException e) {
             return super.getDrawableForDensity(id, density, null);
+        }
+    }
+
+    private Drawable fromPack(int id, int density) {
+        try {
+            return IconPackManager.getInstance().getDrawable(getResourceEntryName(id), density);
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 

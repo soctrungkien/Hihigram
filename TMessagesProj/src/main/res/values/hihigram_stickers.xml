@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramStickerManager">Sticker Pack Manager</string>
+    <string name="HihigramStickerManagerCredit">Sticker Pack Manager · @palas_si</string>
+    <string name="StickersAddSticker">Add sticker</string>
+    <string name="CloneStickerPack">Clone pack</string>
+    <string name="StickersCreate">Create</string>
+    <string name="StickerPackName">Pack name</string>
+    <string name="StickerPackShortName">Link name (short name)</string>
+    <string name="StickerPackCreate">Create sticker pack</string>
+    <string name="StickerPackCloned">Sticker pack cloned</string>
+    <string name="StickersImporting">Importing stickers…</string>
+
+    <string name="HihigramIconPacks">Icon packs</string>
+    <string name="HihigramIconPackImport">Import .icons</string>
+    <string name="HihigramIconPackInvalid">This file is not a valid .icons pack.</string>
+</resources>

@@ -90,6 +90,7 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
             getString(R.string.IconReplacementSolar),
             getString(R.string.IconReplacementRemix),
     }, null));
+    private final AbstractConfigCell iconPacksRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("IconPacks", getString(R.string.HihigramIconPacks), null, R.drawable.msg_settings, true, () -> presentFragment(new tw.nekomimi.nekogram.ui.icons.IconPacksActivity())));
     private final AbstractConfigCell switchStyleRow = cellGroup.appendCell(new ConfigCellSelectBox("SwitchStyle", NaConfig.INSTANCE.getSwitchStyle(), new String[]{
             getString(R.string.Default),
             getString(R.string.StyleMaterialDesign3),

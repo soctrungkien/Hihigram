@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramStickerManager">Quản lý bộ sticker</string>
+    <string name="HihigramStickerManagerCredit">Sticker Pack Manager · @palas_si</string>
+    <string name="StickersAddSticker">Thêm sticker</string>
+    <string name="CloneStickerPack">Nhân bản bộ</string>
+    <string name="StickersCreate">Tạo</string>
+    <string name="StickerPackName">Tên bộ</string>
+    <string name="StickerPackShortName">Tên liên kết (short name)</string>
+    <string name="StickerPackCreate">Tạo bộ sticker</string>
+    <string name="StickerPackCloned">Đã nhân bản bộ sticker</string>
+    <string name="StickersImporting">Đang nhập sticker…</string>
+    <string name="Stickers_one">%1$d sticker</string>
+    <string name="Stickers_other">%1$d sticker</string>
+
+    <string name="HihigramIconPacks">Bộ icon</string>
+    <string name="HihigramIconPackImport">Nhập .icons</string>
+    <string name="HihigramIconPackInvalid">Tệp này không phải bộ .icons hợp lệ.</string>
+</resources>

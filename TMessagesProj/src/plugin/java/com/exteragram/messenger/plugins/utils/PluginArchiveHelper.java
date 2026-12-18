@@ -270,6 +270,14 @@ public final class PluginArchiveHelper {
                 }
             }
         }
+        // Structured .elyx/.eaf archives point at their entry module from refmap.
+        File refMain = readRefmapMain(dir);
+        if (refMain == null && !root.equals(dir)) {
+            refMain = readRefmapMain(root);
+        }
+        if (refMain != null) {
+            return refMain;
+        }
         List<File> pythonFiles = new ArrayList<>();
         collectPythonFiles(dir, pythonFiles, 0);
         if (pythonFiles.isEmpty()) {
@@ -284,6 +292,39 @@ public final class PluginArchiveHelper {
             return bySize != 0 ? bySize : a.getAbsolutePath().compareTo(b.getAbsolutePath());
         });
         return pythonFiles.get(0);
+    }
+
+    /** Reads the {@code main:} pointer of a refmap file (YAML or JSON), or null. */
+    private static File readRefmapMain(File dir) {
+        if (dir == null) {
+            return null;
+        }
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return null;
+        }
+        for (File child : children) {
+            String name = child.getName().toLowerCase(Locale.ROOT);
+            if (!child.isFile() || !(name.equals("refmap.yaml") || name.equals("refmap.yml") || name.equals("refmap.json"))) {
+                continue;
+            }
+            try {
+                String text = new String(java.nio.file.Files.readAllBytes(child.toPath()),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                java.util.regex.Matcher matcher = java.util.regex.Pattern
+                        .compile("(?m)^\\s*\"?main\"?\\s*:\\s*[\"']?([^\"'\\r\\n#]+)")
+                        .matcher(text);
+                if (matcher.find()) {
+                    File main = new File(dir, matcher.group(1).trim());
+                    if (main.isFile()) {
+                        return main;
+                    }
+                }
+            } catch (Throwable t) {
+                FileLog.e("PluginArchiveHelper: cannot read " + child, t);
+            }
+        }
+        return null;
     }
 
     private static void collectPythonFiles(File dir, List<File> out, int depth) {

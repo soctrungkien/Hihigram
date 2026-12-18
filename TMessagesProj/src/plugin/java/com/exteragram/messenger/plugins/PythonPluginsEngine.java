@@ -2544,6 +2544,42 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 break;
             }
         }
+        if (result.isEmpty()) {
+            // Structured Elyx archives declare metadata in YAML.
+            for (String name : new String[]{"metainfo.yaml", "metainfo.yml"}) {
+                File metainfo = new File(dir, name);
+                if (!metainfo.isFile()) {
+                    continue;
+                }
+                try {
+                    for (String line : java.nio.file.Files.readAllLines(metainfo.toPath(), StandardCharsets.UTF_8)) {
+                        String trimmed = line.trim();
+                        if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("-")) {
+                            continue;
+                        }
+                        int colon = trimmed.indexOf(':');
+                        if (colon <= 0) {
+                            continue;
+                        }
+                        String key = trimmed.substring(0, colon).trim();
+                        String value = trimmed.substring(colon + 1).trim();
+                        if (value.isEmpty() || value.startsWith("|") || value.startsWith(">")) {
+                            continue;
+                        }
+                        if (value.length() >= 2 && (value.startsWith("\"") && value.endsWith("\"")
+                                || value.startsWith("'") && value.endsWith("'"))) {
+                            value = value.substring(1, value.length() - 1);
+                        }
+                        result.put(metadataKey(key), value);
+                    }
+                } catch (Throwable t) {
+                    FileLog.e("Failed to parse " + name + " of " + dir, t);
+                }
+                if (!result.isEmpty()) {
+                    break;
+                }
+            }
+        }
         File ini = new File(dir, "plugin.ini");
         if (result.isEmpty() && ini.isFile()) {
             try {

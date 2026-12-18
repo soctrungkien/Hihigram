@@ -76,6 +76,8 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
     private ActionBarMenuItem searchItem;
     private ActionBarMenuItem installItem;
     private ActionBarMenuItem infoItem;
+    private ActionBarMenuItem translateItem;
+    private android.animation.ObjectAnimator translateLoadingAnimator;
     private boolean searching;
     private String query;
     private boolean isSwitchingEngineState;
@@ -163,13 +165,13 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
                 presentFragment(new PluginCatalogActivity(PluginCatalogController.DEFAULT_REPOSITORY_ID));
             }
         });
-        ActionBarMenuItem translateItem = menu.addItem(5, NaConfig.INSTANCE.getPluginListTranslation().Bool()
+        translateItem = menu.addItem(5, NaConfig.INSTANCE.getPluginListTranslation().Bool()
                 ? R.drawable.msg_translate_filled_solar : R.drawable.ic_translate);
         translateItem.setContentDescription(LocaleController.getString(R.string.HihigramPluginListTranslation));
         translateItem.setOnClickListener(v -> {
             boolean enabled = !NaConfig.INSTANCE.getPluginListTranslation().Bool();
             NaConfig.INSTANCE.getPluginListTranslation().setConfigBool(enabled);
-            translateItem.setIcon(enabled ? R.drawable.msg_translate_filled_solar : R.drawable.ic_translate);
+            setTranslateLoading();
             listView.adapter.update(true);
         });
 
@@ -403,6 +405,44 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
         if (searchItem instanceof SimpleActionBarMenuItem) {
             ((SimpleActionBarMenuItem) searchItem).setShown(visible, animated);
         }
+    }
+
+    /** Spins the translate icon while the list re-binds its translated texts. */
+    private void setTranslateLoading() {
+        if (translateItem == null) {
+            return;
+        }
+        org.telegram.ui.Components.RLottieImageView iconView = translateItem.getIconView();
+        translateItem.setIcon(R.drawable.loading_animation);
+        if (iconView == null) {
+            AndroidUtilities.runOnUIThread(this::finishTranslateLoading, 700);
+            return;
+        }
+        if (translateLoadingAnimator != null) {
+            translateLoadingAnimator.cancel();
+        }
+        translateLoadingAnimator = android.animation.ObjectAnimator.ofFloat(iconView, View.ROTATION, 0f, 360f);
+        translateLoadingAnimator.setDuration(700);
+        translateLoadingAnimator.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        translateLoadingAnimator.setInterpolator(new android.view.animation.LinearInterpolator());
+        translateLoadingAnimator.start();
+        AndroidUtilities.runOnUIThread(this::finishTranslateLoading, 700);
+    }
+
+    private void finishTranslateLoading() {
+        if (translateLoadingAnimator != null) {
+            translateLoadingAnimator.cancel();
+            translateLoadingAnimator = null;
+        }
+        if (translateItem == null) {
+            return;
+        }
+        org.telegram.ui.Components.RLottieImageView iconView = translateItem.getIconView();
+        if (iconView != null) {
+            iconView.setRotation(0f);
+        }
+        translateItem.setIcon(NaConfig.INSTANCE.getPluginListTranslation().Bool()
+                ? R.drawable.msg_translate_filled_solar : R.drawable.ic_translate);
     }
 
     @Override

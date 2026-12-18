@@ -19,17 +19,17 @@
     <string name="HihigramStickerOpenManager">Mở trình quản lý bộ sticker</string>
     <string name="HihigramStickerOpenManagerInfo">Xem, sắp xếp, sửa và xoá các bộ của bạn</string>
     <string name="HihigramStickerCreatePack">Tạo bộ sticker mới</string>
-    <string name="HihigramStickerCreatePackInfo">Tạo bộ sticker hoặc bộ emoji chỉ trong một thao tác</string>
+    <string name="HihigramStickerCreatePackInfo">Tạo bộ sticker/emoji chỉ trong một thao tác</string>
     <string name="HihigramStickerGlobalSearch">Tìm kiếm toàn cầu và bộ của người khác</string>
-    <string name="HihigramStickerGlobalSearchInfo">Tìm sticker, xem bộ của người khác và thêm sticker vào bộ của bạn</string>
+    <string name="HihigramStickerGlobalSearchInfo">Tìm kiếm sticker, xem bộ của người khác và thêm sticker vào bộ của bạn</string>
     <string name="HihigramStickerBulkAdd">Thêm sticker hàng loạt</string>
     <string name="HihigramStickerBulkAddInfo">Chọn một bộ và tải lên nhiều ảnh hoặc video từ thiết bị</string>
 
     <string name="HihigramStickerSectionGeneral">Cài đặt chung</string>
     <string name="HihigramStickerAutoEmoji">Tự động chọn emoji</string>
-    <string name="HihigramStickerAutoEmojiInfo">Tự dùng emoji của bộ hoặc emoji dự phòng khi thêm sticker mới</string>
+    <string name="HihigramStickerAutoEmojiInfo">Tự động chọn emoji khi thêm sticker mới</string>
     <string name="HihigramStickerFallbackEmoji">Emoji dự phòng</string>
-    <string name="HihigramStickerFallbackEmojiInfo">Dùng khi tắt tự động chọn hoặc không nhận diện được emoji</string>
+    <string name="HihigramStickerFallbackEmojiInfo">Dùng khi tắt tự động chọn hoặc không nhận diện được đối tượng</string>
     <string name="HihigramStickerEmojiHint">Emoji</string>
     <string name="HihigramStickerPhotoSelection">Chọn ảnh</string>
     <string name="HihigramStickerPickerTelegram">Thư viện Telegram</string>
@@ -40,20 +40,11 @@
     <string name="HihigramStickerLongVideoSpeed">Luôn tua nhanh còn 3 giây</string>
     <string name="HihigramStickerLongVideoAsk">Hỏi mỗi lần</string>
 
-    <string name="HihigramStickerSectionCommands">Lệnh trong chat</string>
-    <string name="HihigramStickerEnableCommands">Bật lệnh trong chat</string>
-    <string name="HihigramStickerEnableCommandsInfo">Cho phép quản lý bộ sticker bằng lệnh (.spm, .spm add, .spm new)</string>
-    <string name="HihigramStickerCommandPrefix">Tiền tố lệnh</string>
-    <string name="HihigramStickerCommandHelp">Trợ giúp lệnh</string>
-    <string name="HihigramStickerCommandHelpInfo">Xem danh sách lệnh khả dụng</string>
-    <string name="HihigramStickerCommandsHelpTitle">Lệnh của Sticker Pack Manager</string>
-    <string name="HihigramStickerCommandsHelpBody">%1$s — mở trình quản lý bộ sticker\n%1$s add — thêm ảnh/video/GIF/sticker (trả lời một tin nhắn)\n%1$s clone — nhân bản bộ sticker (trả lời một sticker)\n%1$s new [tên] — tạo bộ sticker mới\n%1$s search [từ khoá] — tìm kiếm sticker và bộ trên toàn cầu\n%1$s open [liên kết] — mở bộ sticker của người khác\n%1$s help — hiện trợ giúp này</string>
-
     <string name="HihigramStickerSectionCache">Bộ nhớ đệm và tiện ích</string>
     <string name="HihigramStickerRecentFirst">Bộ dùng gần đây lên đầu</string>
     <string name="HihigramStickerRecentFirstInfo">Đưa các bộ sticker vừa dùng lên đầu danh sách</string>
     <string name="HihigramStickerSkipDuplicates">Bỏ qua trùng lặp</string>
-    <string name="HihigramStickerSkipDuplicatesInfo">Bỏ qua các tệp giống nhau khi thêm hàng loạt</string>
+    <string name="HihigramStickerSkipDuplicatesInfo">Bỏ qua các ảnh giống nhau về hình ảnh khi thêm hàng loạt</string>
     <string name="HihigramStickerAutoRefresh">Làm mới bộ nhớ đệm sticker</string>
     <string name="HihigramStickerAutoRefreshInfo">Đồng bộ thay đổi vào danh sách sticker cục bộ</string>
     <string name="HihigramStickerClearCache">Xoá bộ nhớ đệm cục bộ</string>

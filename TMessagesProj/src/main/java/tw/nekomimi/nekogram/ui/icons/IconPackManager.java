@@ -2,13 +2,17 @@ package tw.nekomimi.nekogram.ui.icons;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.LruCache;
+import android.util.Xml;
 
 import org.json.JSONObject;
+import org.xmlpull.v1.XmlPullParser;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
@@ -19,6 +23,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -30,10 +35,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
@@ -48,6 +56,13 @@ import java.util.zip.ZipInputStream;
  * or null so the caller can continue with the builtin set and the original.
  *
  * <p>Built-in icon packs are not touched by this class.
+ *
+ * <p>Metadata follows the exteraless schema: {@code packName}/{@code packId},
+ * {@code author}, {@code version} and an {@code icons} object mapping drawable
+ * resource entry names (without extension) to paths relative to the pack root.
+ * Paths are resolved leniently (case, path suffix, file name, density folders)
+ * because packs in the wild are built with different folder layouts. Raster
+ * images, SVG and Android XML drawables are supported.
  */
 public final class IconPackManager {
 
@@ -97,6 +112,21 @@ public final class IconPackManager {
     /** All packs, active ones first, for pickers. */
     private final List<Pack> allPacks = new ArrayList<>();
     private final LruCache<String, Bitmap> bitmapCache;
+    /** Decoded XML/vector drawables, keyed like {@link #bitmapCache}. */
+    private final LruCache<String, Drawable.ConstantState> drawableCache;
+    /** XML keys currently being inflated on this thread, guards self-referencing drawables. */
+    private static final ThreadLocal<Set<String>> INFLATING = new ThreadLocal<Set<String>>() {
+        @Override
+        protected Set<String> initialValue() {
+            return new HashSet<>();
+        }
+    };
+    /** packId|relativePath -> resolved file; null results are cached too. */
+    private final Map<String, File> resolvedFiles = new HashMap<>();
+    /** packId -> lowercase relative path -> file, built lazily on the first miss. */
+    private final Map<String, Map<String, File>> packIndexes = new HashMap<>();
+    /** Problems already written to the log, so a frequently drawn icon logs once. */
+    private final Set<String> loggedProblems = new HashSet<>();
     private boolean loaded;
 
     private IconPackManager() {
@@ -107,6 +137,7 @@ public final class IconPackManager {
                 return Math.max(1, value.getByteCount() / 1024);
             }
         };
+        drawableCache = new LruCache<>(128);
     }
 
     public static IconPackManager getInstance() {
@@ -165,10 +196,20 @@ public final class IconPackManager {
         activePacks.clear();
         allPacks.clear();
         bitmapCache.evictAll();
-        loaded = true;
+        drawableCache.evictAll();
+        resolvedFiles.clear();
+        packIndexes.clear();
+        loggedProblems.clear();
 
         File root = getPacksDirectory();
-        if (root != null && root.isDirectory()) {
+        if (root == null) {
+            // No application context yet: do not cache an empty result, retry later.
+            loaded = false;
+            return;
+        }
+        loaded = true;
+
+        if (root.isDirectory()) {
             File[] dirs = root.listFiles();
             if (dirs != null) {
                 for (File dir : dirs) {
@@ -287,19 +328,26 @@ public final class IconPackManager {
         String author = json.optString("author", json.optString("packAuthor", "")).trim();
         String version = json.optString("version", json.optString("packVersion", "1.0")).trim();
         Map<String, String> icons = new LinkedHashMap<>();
+        int skipped = 0;
         JSONObject iconsJson = json.optJSONObject("icons");
         if (iconsJson != null) {
             java.util.Iterator<String> keys = iconsJson.keys();
             while (keys.hasNext()) {
                 String key = keys.next();
                 if (!isValidResourceName(key)) {
+                    skipped++;
                     continue;
                 }
                 String relative = normalizeRelativePath(iconsJson.optString(key, null));
                 if (relative != null) {
                     icons.put(key, relative);
+                } else {
+                    skipped++;
                 }
             }
+        }
+        if (skipped > 0) {
+            FileLog.d("IconPackManager: pack '" + name + "' skipped " + skipped + " unusable icon entries");
         }
         return new Pack(id, name, author, version, icons, dir);
     }
@@ -362,6 +410,7 @@ public final class IconPackManager {
             return result;
         }
         int previewSize = Math.max(1, targetSize);
+        int skipped = 0;
         try (ZipFile zip = new ZipFile(archive)) {
             for (Map.Entry<String, String> entry : pack.icons.entrySet()) {
                 if (result.size() >= maxCount) {
@@ -369,6 +418,7 @@ public final class IconPackManager {
                 }
                 ZipEntry zipEntry = findEntry(zip, entry.getValue());
                 if (zipEntry == null || zipEntry.isDirectory()) {
+                    skipped++;
                     continue;
                 }
                 try {
@@ -376,19 +426,42 @@ public final class IconPackManager {
                     if (bitmap != null) {
                         bitmap.setDensity(AndroidUtilities.displayMetrics.densityDpi);
                         result.add(bitmap);
+                    } else {
+                        skipped++;
                     }
                 } catch (Throwable ignored) {
                     // A broken icon must not hide the rest of the preview.
+                    skipped++;
                 }
             }
         } catch (Throwable e) {
             FileLog.e("IconPackManager: cannot read preview from " + archive, e);
+        }
+        if (skipped > 0) {
+            FileLog.d("IconPackManager: preview of '" + pack.id + "' skipped " + skipped + " icons");
         }
         return result;
     }
 
     private static Bitmap decodeEntry(ZipFile zip, ZipEntry entry, int targetSize) throws IOException {
         String entryName = entry.getName().toLowerCase(Locale.ROOT);
+        if (entryName.endsWith(".xml")) {
+            byte[] data;
+            try (InputStream in = zip.getInputStream(entry)) {
+                data = readStreamBytes(in, MAX_SINGLE_FILE);
+            }
+            Drawable drawable = inflateXmlDrawable(data,
+                    ApplicationLoader.applicationContext.getResources());
+            if (drawable == null) {
+                return null;
+            }
+            int size = Math.max(1, targetSize);
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+            return bitmap;
+        }
         if (entryName.endsWith(".svg")) {
             try (InputStream in = zip.getInputStream(entry)) {
                 return SvgHelper.getBitmap(in, targetSize, targetSize, false);
@@ -434,22 +507,38 @@ public final class IconPackManager {
     }
 
     private static ZipEntry findEntry(ZipFile zip, String path) {
-        if (path == null) {
+        if (path == null || path.isEmpty()) {
             return null;
         }
         ZipEntry direct = zip.getEntry(path);
         if (direct != null) {
             return direct;
         }
-        String suffix = "/" + path;
+        String normalized = path.replace('\\', '/').toLowerCase(Locale.ROOT);
+        String suffix = "/" + normalized;
+        String baseName = fileNameOf(normalized);
+        ZipEntry suffixMatch = null;
+        ZipEntry baseMatch = null;
+        int bestLength = Integer.MAX_VALUE;
         Enumeration<? extends ZipEntry> entries = zip.entries();
         while (entries.hasMoreElements()) {
             ZipEntry entry = entries.nextElement();
-            if (!entry.isDirectory() && entry.getName().endsWith(suffix)) {
+            if (entry.isDirectory()) {
+                continue;
+            }
+            String name = entry.getName().replace('\\', '/').toLowerCase(Locale.ROOT);
+            if (name.equals(normalized)) {
                 return entry;
             }
+            if (name.endsWith(suffix) && name.length() < bestLength) {
+                bestLength = name.length();
+                suffixMatch = entry;
+            }
+            if (baseMatch == null && fileNameOf(name).equals(baseName)) {
+                baseMatch = entry;
+            }
         }
-        return null;
+        return suffixMatch != null ? suffixMatch : baseMatch;
     }
 
     // ---- Install / delete ----
@@ -556,6 +645,35 @@ public final class IconPackManager {
 
     // ---- Drawable resolution (user pack layer only) ----
 
+    /**
+     * exteraGram resource names that packs commonly use for an icon this app names
+     * differently. Reverse of the alias table in exteraless' IconPackManager; direct
+     * keys always win.
+     */
+    private static final Map<String, String> RESOURCE_ALIASES = new HashMap<>();
+
+    static {
+        RESOURCE_ALIASES.put("outline_header_search", "ic_ab_search");
+        RESOURCE_ALIASES.put("filled_profile_message_24", "message");
+        RESOURCE_ALIASES.put("filled_profile_mute_24", "mute");
+        RESOURCE_ALIASES.put("filled_profile_unmute_24", "unmute");
+        RESOURCE_ALIASES.put("filled_profile_video_24", "video");
+        RESOURCE_ALIASES.put("filled_profile_stop_24", "block");
+        RESOURCE_ALIASES.put("filled_profile_member_24", "join");
+        RESOURCE_ALIASES.put("filled_profile_story", "story");
+        RESOURCE_ALIASES.put("msg_bot", "msg_bots");
+    }
+
+    /** Pack entry for a resource name (aliases included), or null. */
+    private static String findIconPath(Pack pack, String resourceName) {
+        String relative = pack.icons.get(resourceName);
+        if (relative != null) {
+            return relative;
+        }
+        String alias = RESOURCE_ALIASES.get(resourceName);
+        return alias == null ? null : pack.icons.get(alias);
+    }
+
     /** True if an active pack contains a replacement for this resource name. */
     public boolean hasIcon(String resourceName) {
         if (resourceName == null || isBlacklisted(resourceName)) {
@@ -564,7 +682,7 @@ public final class IconPackManager {
         ensureLoaded();
         synchronized (this) {
             for (Pack pack : activePacks) {
-                if (pack.icons.containsKey(resourceName)) {
+                if (findIconPath(pack, resourceName) != null) {
                     return true;
                 }
             }
@@ -612,14 +730,21 @@ public final class IconPackManager {
     }
 
     public Drawable getDrawable(String resourceName, int density) {
-        return getDrawable(resourceName, density, 0, 0);
+        return getDrawable(null, resourceName, density, 0, 0);
+    }
+
+    public Drawable getDrawable(String resourceName, int density, int targetWidth, int targetHeight) {
+        return getDrawable(null, resourceName, density, targetWidth, targetHeight);
     }
 
     /**
      * Returns the replacement drawable from the highest-priority active pack, or null
      * when no pack has this icon (the caller then tries the builtin set and the original).
+     *
+     * @param resources resources used to build the result, may be null
      */
-    public Drawable getDrawable(String resourceName, int density, int targetWidth, int targetHeight) {
+    public Drawable getDrawable(Resources resources, String resourceName, int density,
+                                int targetWidth, int targetHeight) {
         if (resourceName == null || isBlacklisted(resourceName) || ApplicationLoader.applicationContext == null) {
             return null;
         }
@@ -629,29 +754,185 @@ public final class IconPackManager {
             packs = new ArrayList<>(activePacks);
         }
         int densityToUse = density > 0 ? density : AndroidUtilities.displayMetrics.densityDpi;
+        if (densityToUse <= 0) {
+            densityToUse = 160;
+        }
         for (Pack pack : packs) {
-            String relative = pack.icons.get(resourceName);
+            String relative = findIconPath(pack, resourceName);
             if (relative == null) {
                 continue;
             }
-            File file = resolveFile(pack.dir, relative);
+            File file = resolveFile(pack, relative, densityToUse);
             if (file == null) {
+                logProblemOnce(pack.id + '|' + relative + "|missing",
+                        "icon '" + resourceName + "' of pack '" + pack.id
+                                + "' is listed in metadata but no file matches '" + relative + "'");
                 continue;
             }
-            Bitmap bitmap = loadBitmap(pack.id, relative, file, densityToUse, targetWidth, targetHeight);
-            if (bitmap != null) {
-                return new BitmapDrawable(ApplicationLoader.applicationContext.getResources(), bitmap);
+            Drawable drawable = loadDrawable(pack.id, relative, file, densityToUse,
+                    targetWidth, targetHeight, resources);
+            if (drawable != null) {
+                return drawable;
             }
+            String extension = extensionOf(file.getName());
+            boolean supported = extension.equals("svg") || extension.equals("xml")
+                    || isRasterExtension(extension);
+            logProblemOnce(pack.id + '|' + relative + "|decode",
+                    supported
+                            ? "icon '" + resourceName + "' of pack '" + pack.id
+                                    + "' cannot be decoded from " + file
+                            : "icon '" + resourceName + "' of pack '" + pack.id
+                                    + "' has unsupported format '." + extension + "' (" + file + ")");
         }
         return null;
     }
 
-    private static File resolveFile(File root, String relative) {
-        if (root == null || relative == null || relative.isEmpty()) {
+    /**
+     * Resolves a metadata path against the installed pack directory. Exact matches are
+     * used as-is; otherwise the pack is indexed once and matched case-insensitively, by
+     * path suffix and finally by file name, so a pack built with different folder names,
+     * casing or density folders still works. Results (including misses) are cached until
+     * the next {@link #reload()}.
+     */
+    private File resolveFile(Pack pack, String relative, int density) {
+        if (pack == null || relative == null || relative.isEmpty()) {
             return null;
         }
-        File file = new File(root, relative);
-        return file.isFile() ? file : null;
+        String cacheKey = pack.id + '|' + relative + '|' + density;
+        synchronized (this) {
+            if (resolvedFiles.containsKey(cacheKey)) {
+                return resolvedFiles.get(cacheKey);
+            }
+        }
+        File result = null;
+        File root = pack.dir;
+        if (root != null && root.isDirectory()) {
+            File exact = new File(root, relative);
+            if (exact.isFile()) {
+                result = exact;
+            } else {
+                Map<String, File> index = getPackIndex(pack);
+                String lower = relative.toLowerCase(Locale.ROOT);
+                result = index.get(lower);
+                if (result == null) {
+                    result = bestMatch(index, lower, density, false);
+                }
+                if (result == null) {
+                    result = bestMatch(index, lower, density, true);
+                }
+            }
+        }
+        synchronized (this) {
+            resolvedFiles.put(cacheKey, result);
+        }
+        return result;
+    }
+
+    /** Picks the closest path among suffix (or basename) matches, preferring the right density. */
+    private static File bestMatch(Map<String, File> index, String lowerRelative, int density,
+                                  boolean byBasename) {
+        String suffix = "/" + lowerRelative;
+        String baseName = fileNameOf(lowerRelative);
+        File best = null;
+        int bestScore = Integer.MAX_VALUE;
+        int bestLength = Integer.MAX_VALUE;
+        for (Map.Entry<String, File> entry : index.entrySet()) {
+            String path = entry.getKey();
+            boolean matches = byBasename
+                    ? fileNameOf(path).equals(baseName)
+                    : path.endsWith(suffix);
+            if (!matches) {
+                continue;
+            }
+            int score = densityScore(path, density);
+            int length = path.length();
+            if (score < bestScore || (score == bestScore && length < bestLength)) {
+                bestScore = score;
+                bestLength = length;
+                best = entry.getValue();
+            }
+        }
+        return best;
+    }
+
+    private static String fileNameOf(String path) {
+        int slash = path.lastIndexOf('/');
+        return slash < 0 ? path : path.substring(slash + 1);
+    }
+
+    /** Distance between the density qualifier in a path and the requested density. */
+    private static int densityScore(String path, int density) {
+        int best = Integer.MAX_VALUE;
+        for (String part : path.split("/")) {
+            int dpi = densityOfQualifier(part);
+            if (dpi > 0) {
+                best = Math.min(best, Math.abs(dpi - density));
+            }
+        }
+        // No qualifier means the default density bucket.
+        return best == Integer.MAX_VALUE ? Math.abs(160 - density) : best;
+    }
+
+    private static int densityOfQualifier(String part) {
+        if (part.endsWith("-xxxhdpi")) return 640;
+        if (part.endsWith("-xxhdpi")) return 480;
+        if (part.endsWith("-xhdpi")) return 320;
+        if (part.endsWith("-hdpi") && !part.endsWith("-nodpi")) return 240;
+        if (part.endsWith("-mdpi")) return 160;
+        if (part.endsWith("-ldpi")) return 120;
+        switch (part) {
+            case "xxxhdpi": return 640;
+            case "xxhdpi": return 480;
+            case "xhdpi": return 320;
+            case "hdpi": return 240;
+            case "mdpi": return 160;
+            case "ldpi": return 120;
+        }
+        return 0;
+    }
+
+    /** Lowercase relative path -> file for a pack, built lazily and cached. */
+    private Map<String, File> getPackIndex(Pack pack) {
+        synchronized (this) {
+            Map<String, File> cached = packIndexes.get(pack.id);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        Map<String, File> index = new LinkedHashMap<>();
+        collectPackFiles(pack.dir, "", index, 0);
+        synchronized (this) {
+            packIndexes.put(pack.id, index);
+        }
+        return index;
+    }
+
+    private static void collectPackFiles(File dir, String prefix, Map<String, File> out, int depth) {
+        if (dir == null || depth > 12 || out.size() >= 10000) {
+            return;
+        }
+        File[] children = dir.listFiles();
+        if (children == null) {
+            return;
+        }
+        for (File child : children) {
+            // Non-compliant archives may store '\' as a separator; treat it like '/'.
+            String name = child.getName().replace('\\', '/');
+            if (child.isDirectory()) {
+                collectPackFiles(child, prefix + name + '/', out, depth + 1);
+            } else {
+                out.put((prefix + name).toLowerCase(Locale.ROOT), child);
+            }
+        }
+    }
+
+    private void logProblemOnce(String key, String message) {
+        synchronized (this) {
+            if (!loggedProblems.add(key)) {
+                return;
+            }
+        }
+        FileLog.e("IconPackManager: " + message);
     }
 
     private Bitmap loadBitmap(String packId, String relative, File file, int density,
@@ -677,6 +958,130 @@ public final class IconPackManager {
             }
         }
         return bitmap;
+    }
+
+    private Drawable loadDrawable(String packId, String relative, File file, int density,
+                                  int targetWidth, int targetHeight, Resources resources) {
+        String extension = extensionOf(file.getName());
+        if (extension.equals("xml")) {
+            return loadXmlDrawable(packId, relative, file, density, targetWidth, targetHeight, resources);
+        }
+        if (!extension.equals("svg") && !isRasterExtension(extension)) {
+            return null;
+        }
+        Bitmap bitmap = loadBitmap(packId, relative, file, density, targetWidth, targetHeight);
+        if (bitmap == null) {
+            return null;
+        }
+        Resources target = resources != null ? resources : ApplicationLoader.applicationContext.getResources();
+        return new BitmapDrawable(target, bitmap);
+    }
+
+    /** Android vector/layer-list/selector XML, inflated and cached as a ConstantState. */
+    private Drawable loadXmlDrawable(String packId, String relative, File file, int density,
+                                     int targetWidth, int targetHeight, Resources resources) {
+        String key = packId + '|' + relative + '|' + density + '|' + targetWidth + 'x' + targetHeight;
+        Resources target = resources != null ? resources : ApplicationLoader.applicationContext.getResources();
+        synchronized (this) {
+            Drawable.ConstantState state = drawableCache.get(key);
+            if (state != null) {
+                Drawable cached = state.newDrawable(target);
+                if (cached != null) {
+                    return cached.mutate();
+                }
+            }
+        }
+        // A drawable that references itself would otherwise inflate forever.
+        Set<String> inflating = INFLATING.get();
+        if (!inflating.add(key)) {
+            return null;
+        }
+        Drawable drawable;
+        try {
+            drawable = inflateXmlDrawable(file, target);
+        } finally {
+            inflating.remove(key);
+        }
+        if (drawable == null) {
+            return null;
+        }
+        if (targetWidth > 0 && targetHeight > 0) {
+            drawable.setBounds(0, 0, targetWidth, targetHeight);
+        }
+        Drawable.ConstantState state = drawable.getConstantState();
+        if (state != null && !state.canApplyTheme()) {
+            synchronized (this) {
+                drawableCache.put(key, state);
+            }
+        }
+        return drawable;
+    }
+
+    private static Drawable inflateXmlDrawable(File file, Resources resources) {
+        byte[] data;
+        try {
+            data = readBytes(file, MAX_SINGLE_FILE);
+        } catch (Throwable e) {
+            FileLog.e("IconPackManager: cannot read " + file, e);
+            return null;
+        }
+        return data == null ? null : inflateXmlDrawable(data, resources);
+    }
+
+    /**
+     * Inflates an XML drawable from raw bytes. Handles Android vector drawables on top of
+     * the framework's other XML drawable types; any failure returns null and is logged.
+     */
+    private static Drawable inflateXmlDrawable(byte[] data, Resources resources) {
+        if (data == null || resources == null) {
+            return null;
+        }
+        try {
+            XmlPullParser parser = xmlParser(data);
+            if (parser != null) {
+                return Drawable.createFromXml(resources, parser);
+            }
+        } catch (Throwable e) {
+            FileLog.e("IconPackManager: cannot inflate XML drawable", e);
+        }
+        return null;
+    }
+
+    private static XmlPullParser xmlParser(byte[] data) throws Exception {
+        XmlPullParser parser = Xml.newPullParser();
+        parser.setInput(new ByteArrayInputStream(data), "UTF-8");
+        int type;
+        while ((type = parser.next()) != XmlPullParser.START_TAG
+                && type != XmlPullParser.END_DOCUMENT) {
+            // skip the prolog until the root tag
+        }
+        return type == XmlPullParser.START_TAG ? parser : null;
+    }
+
+    private static byte[] readBytes(File file, long max) throws IOException {
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+        long length = file.length();
+        if (length <= 0 || length > max) {
+            return null;
+        }
+        try (InputStream in = new FileInputStream(file)) {
+            return readStreamBytes(in, max);
+        }
+    }
+
+    private static byte[] readStreamBytes(InputStream in, long max) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            if (out.size() + (long) read > max) {
+                return null;
+            }
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
     }
 
     private static Bitmap decodeSvg(File file, int density, int targetWidth, int targetHeight) {

@@ -9,7 +9,6 @@ import android.widget.FrameLayout;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
@@ -34,10 +33,6 @@ public class StickerPackManagerActivity extends BaseFragment {
     private static final int ID_FALLBACK_EMOJI = 11;
     private static final int ID_PICKER_MODE = 12;
     private static final int ID_VIDEO_LONG_MODE = 13;
-
-    private static final int ID_COMMANDS_ENABLED = 20;
-    private static final int ID_COMMAND_PREFIX = 21;
-    private static final int ID_COMMAND_HELP = 22;
 
     private static final int ID_RECENT_FIRST = 30;
     private static final int ID_SKIP_DUPLICATES = 31;
@@ -84,68 +79,65 @@ public class StickerPackManagerActivity extends BaseFragment {
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
-        items.add(UItem.asShadow(getString(R.string.HihigramStickerManagerInfo)));
-
         items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionQuickActions)));
-        items.add(UItem.asButton(ID_OPEN_MANAGER, R.drawable.msg_sticker,
-                getString(R.string.HihigramStickerOpenManager), getString(R.string.HihigramStickerOpenManagerInfo)));
-        items.add(UItem.asButton(ID_CREATE_PACK, R.drawable.msg_add,
-                getString(R.string.HihigramStickerCreatePack), getString(R.string.HihigramStickerCreatePackInfo)));
-        items.add(UItem.asButton(ID_GLOBAL_SEARCH, R.drawable.msg_search,
-                getString(R.string.HihigramStickerGlobalSearch), getString(R.string.HihigramStickerGlobalSearchInfo)));
-        items.add(UItem.asButton(ID_BULK_ADD, R.drawable.msg_gallery,
-                getString(R.string.HihigramStickerBulkAdd), getString(R.string.HihigramStickerBulkAddInfo)));
+        UItem openManager = actionItem(ID_OPEN_MANAGER, R.drawable.msg_sticker,
+                R.string.HihigramStickerOpenManager, R.string.HihigramStickerOpenManagerInfo);
+        openManager.accent = true;
+        items.add(openManager);
+        items.add(actionItem(ID_CREATE_PACK, R.drawable.msg_add,
+                R.string.HihigramStickerCreatePack, R.string.HihigramStickerCreatePackInfo));
+        items.add(actionItem(ID_GLOBAL_SEARCH, R.drawable.msg_search,
+                R.string.HihigramStickerGlobalSearch, R.string.HihigramStickerGlobalSearchInfo));
+        items.add(actionItem(ID_BULK_ADD, R.drawable.msg_gallery,
+                R.string.HihigramStickerBulkAdd, R.string.HihigramStickerBulkAddInfo));
+
+        items.add(UItem.asShadow(""));
 
         items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionGeneral)));
-
-        UItem autoEmoji = UItem.asSwitch(ID_AUTO_EMOJI, getString(R.string.HihigramStickerAutoEmoji));
-        autoEmoji.checked = StickerPackPrefs.autoEmoji();
-        items.add(autoEmoji);
-        items.add(UItem.asShadow(getString(R.string.HihigramStickerAutoEmojiInfo)));
-
+        items.add(switchItem(ID_AUTO_EMOJI, R.drawable.msg_emoji_smiles,
+                R.string.HihigramStickerAutoEmoji, R.string.HihigramStickerAutoEmojiInfo,
+                StickerPackPrefs.autoEmoji()));
         items.add(UItem.asButton(ID_FALLBACK_EMOJI, R.drawable.msg_emoji_recent,
                 getString(R.string.HihigramStickerFallbackEmoji), StickerPackPrefs.defaultEmoji()));
-        items.add(UItem.asShadow(getString(R.string.HihigramStickerFallbackEmojiInfo)));
-
         items.add(UItem.asButton(ID_PICKER_MODE, R.drawable.msg_gallery,
                 getString(R.string.HihigramStickerPhotoSelection), pickerModeLabel(StickerPackPrefs.pickerMode())));
-
         items.add(UItem.asButton(ID_VIDEO_LONG_MODE, R.drawable.msg_speed,
                 getString(R.string.HihigramStickerLongVideo), videoLongModeLabel(StickerPackPrefs.videoLongMode())));
 
-        items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionCommands)));
-
-        UItem commands = UItem.asSwitch(ID_COMMANDS_ENABLED, getString(R.string.HihigramStickerEnableCommands));
-        commands.checked = StickerPackPrefs.commandsEnabled();
-        items.add(commands);
-        items.add(UItem.asShadow(getString(R.string.HihigramStickerEnableCommandsInfo)));
-
-        items.add(UItem.asButton(ID_COMMAND_PREFIX, R.drawable.msg_edit,
-                getString(R.string.HihigramStickerCommandPrefix), StickerPackPrefs.commandPrefix()));
-        items.add(UItem.asButton(ID_COMMAND_HELP, R.drawable.msg_bot,
-                getString(R.string.HihigramStickerCommandHelp), getString(R.string.HihigramStickerCommandHelpInfo)));
+        items.add(UItem.asShadow(""));
 
         items.add(UItem.asHeader(getString(R.string.HihigramStickerSectionCache)));
-
-        UItem recent = UItem.asSwitch(ID_RECENT_FIRST, getString(R.string.HihigramStickerRecentFirst));
-        recent.checked = StickerPackPrefs.recentFirst();
-        items.add(recent);
-        items.add(UItem.asShadow(getString(R.string.HihigramStickerRecentFirstInfo)));
-
-        UItem duplicates = UItem.asSwitch(ID_SKIP_DUPLICATES, getString(R.string.HihigramStickerSkipDuplicates));
-        duplicates.checked = StickerPackPrefs.skipDuplicates();
-        items.add(duplicates);
-        items.add(UItem.asShadow(getString(R.string.HihigramStickerSkipDuplicatesInfo)));
-
-        UItem refresh = UItem.asSwitch(ID_AUTO_REFRESH, getString(R.string.HihigramStickerAutoRefresh));
-        refresh.checked = StickerPackPrefs.autoRefreshCache();
-        items.add(refresh);
-        items.add(UItem.asShadow(getString(R.string.HihigramStickerAutoRefreshInfo)));
-
-        items.add(UItem.asButton(ID_CLEAR_CACHE, R.drawable.msg_delete,
-                getString(R.string.HihigramStickerClearCache), cacheSubtext()));
+        items.add(switchItem(ID_RECENT_FIRST, R.drawable.msg_pin,
+                R.string.HihigramStickerRecentFirst, R.string.HihigramStickerRecentFirstInfo,
+                StickerPackPrefs.recentFirst()));
+        items.add(switchItem(ID_SKIP_DUPLICATES, R.drawable.msg_photos,
+                R.string.HihigramStickerSkipDuplicates, R.string.HihigramStickerSkipDuplicatesInfo,
+                StickerPackPrefs.skipDuplicates()));
+        items.add(switchItem(ID_AUTO_REFRESH, R.drawable.msg_retry,
+                R.string.HihigramStickerAutoRefresh, R.string.HihigramStickerAutoRefreshInfo,
+                StickerPackPrefs.autoRefreshCache()));
+        UItem clearCache = UItem.asButton(ID_CLEAR_CACHE, R.drawable.msg_delete,
+                getString(R.string.HihigramStickerClearCache));
+        clearCache.subtext = cacheSubtext();
+        items.add(clearCache);
 
         items.add(UItem.asShadow(getString(R.string.HihigramStickerManagerCredit)));
+    }
+
+    private UItem actionItem(int id, int iconResId, int textResId, int subtextResId) {
+        UItem item = UItem.asButton(id, iconResId, getString(textResId));
+        item.subtext = getString(subtextResId);
+        return item;
+    }
+
+    private UItem switchItem(int id, int iconResId, int textResId, int subtextResId, boolean checked) {
+        UItem item = new UItem(UniversalAdapter.VIEW_TYPE_ICON_TEXT_CHECK, false);
+        item.id = id;
+        item.iconResId = iconResId;
+        item.text = getString(textResId);
+        item.subtext = getString(subtextResId);
+        item.checked = checked;
+        return item;
     }
 
     private String cacheSubtext() {
@@ -198,7 +190,8 @@ public class StickerPackManagerActivity extends BaseFragment {
             case ID_FALLBACK_EMOJI:
                 StickerPackDialogs.showTextInput(this,
                         getString(R.string.HihigramStickerFallbackEmoji),
-                        getString(R.string.HihigramStickerEmojiHint),
+                        getString(R.string.EnterValue),
+                        getString(R.string.HihigramStickerFallbackEmojiInfo),
                         StickerPackPrefs.defaultEmoji(),
                         value -> {
                             StickerPackPrefs.setDefaultEmoji(value);
@@ -211,7 +204,7 @@ public class StickerPackManagerActivity extends BaseFragment {
                                 getString(R.string.HihigramStickerPickerTelegram),
                                 getString(R.string.HihigramStickerPickerDevice),
                                 getString(R.string.HihigramStickerPickerFiles)
-                        }, which -> {
+                        }, StickerPackPrefs.pickerMode(), which -> {
                             StickerPackPrefs.setPickerMode(which);
                             updateList();
                         });
@@ -222,27 +215,10 @@ public class StickerPackManagerActivity extends BaseFragment {
                                 getString(R.string.HihigramStickerLongVideoTrim),
                                 getString(R.string.HihigramStickerLongVideoSpeed),
                                 getString(R.string.HihigramStickerLongVideoAsk)
-                        }, which -> {
+                        }, StickerPackPrefs.videoLongMode(), which -> {
                             StickerPackPrefs.setVideoLongMode(which);
                             updateList();
                         });
-                break;
-            case ID_COMMANDS_ENABLED:
-                StickerPackPrefs.setCommandsEnabled(!StickerPackPrefs.commandsEnabled());
-                updateList();
-                break;
-            case ID_COMMAND_PREFIX:
-                StickerPackDialogs.showTextInput(this,
-                        getString(R.string.HihigramStickerCommandPrefix),
-                        ".spm",
-                        StickerPackPrefs.commandPrefix(),
-                        value -> {
-                            StickerPackPrefs.setCommandPrefix(value);
-                            updateList();
-                        });
-                break;
-            case ID_COMMAND_HELP:
-                showCommandsHelp();
                 break;
             case ID_RECENT_FIRST:
                 StickerPackPrefs.setRecentFirst(!StickerPackPrefs.recentFirst());
@@ -269,18 +245,5 @@ public class StickerPackManagerActivity extends BaseFragment {
             default:
                 break;
         }
-    }
-
-    private void showCommandsHelp() {
-        if (getParentActivity() == null) {
-            return;
-        }
-        String prefix = StickerPackPrefs.commandPrefix();
-        String message = LocaleController.formatString(R.string.HihigramStickerCommandsHelpBody, prefix);
-        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), resourceProvider)
-                .setTitle(getString(R.string.HihigramStickerCommandsHelpTitle))
-                .setMessage(message)
-                .setPositiveButton(getString(R.string.GotIt), null);
-        showDialog(builder.create());
     }
 }

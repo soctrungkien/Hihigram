@@ -17,17 +17,17 @@
     <string name="HihigramStickerOpenManager">Open sticker pack manager</string>
     <string name="HihigramStickerOpenManagerInfo">View, sort, edit, and delete your packs</string>
     <string name="HihigramStickerCreatePack">Create a new sticker pack</string>
-    <string name="HihigramStickerCreatePackInfo">Create a sticker or emoji pack in one action</string>
-    <string name="HihigramStickerGlobalSearch">Global search and other packs</string>
-    <string name="HihigramStickerGlobalSearchInfo">Search stickers, browse other people\'s packs, and add stickers to your own</string>
+    <string name="HihigramStickerCreatePackInfo">Create a sticker/emoji pack in one action</string>
+    <string name="HihigramStickerGlobalSearch">Global search and other people\'s packs</string>
+    <string name="HihigramStickerGlobalSearchInfo">Search for stickers, browse other people\'s packs, and add stickers to your own</string>
     <string name="HihigramStickerBulkAdd">Bulk add stickers</string>
     <string name="HihigramStickerBulkAddInfo">Choose a pack and upload a batch of photos or videos from your device</string>
 
     <string name="HihigramStickerSectionGeneral">General settings</string>
     <string name="HihigramStickerAutoEmoji">Automatic emoji selection</string>
-    <string name="HihigramStickerAutoEmojiInfo">Use the pack emoji or the fallback emoji automatically when adding new stickers</string>
+    <string name="HihigramStickerAutoEmojiInfo">Automatically select emoji when adding new stickers</string>
     <string name="HihigramStickerFallbackEmoji">Fallback emoji</string>
-    <string name="HihigramStickerFallbackEmojiInfo">Used when automatic selection is disabled or no emoji is recognized</string>
+    <string name="HihigramStickerFallbackEmojiInfo">Used when automatic selection is disabled or no object is recognized</string>
     <string name="HihigramStickerEmojiHint">Emoji</string>
     <string name="HihigramStickerPhotoSelection">Photo selection</string>
     <string name="HihigramStickerPickerTelegram">Telegram built-in gallery</string>
@@ -38,20 +38,11 @@
     <string name="HihigramStickerLongVideoSpeed">Always speed up to 3s</string>
     <string name="HihigramStickerLongVideoAsk">Ask every time</string>
 
-    <string name="HihigramStickerSectionCommands">Chat commands</string>
-    <string name="HihigramStickerEnableCommands">Enable chat commands</string>
-    <string name="HihigramStickerEnableCommandsInfo">Lets you manage sticker packs with commands (.spm, .spm add, .spm new)</string>
-    <string name="HihigramStickerCommandPrefix">Command prefix</string>
-    <string name="HihigramStickerCommandHelp">Command help</string>
-    <string name="HihigramStickerCommandHelpInfo">Show the list of available commands</string>
-    <string name="HihigramStickerCommandsHelpTitle">Sticker Pack Manager commands</string>
-    <string name="HihigramStickerCommandsHelpBody">%1$s — open the sticker pack manager\n%1$s add — add a photo/video/GIF/sticker (reply to a message)\n%1$s clone — clone a sticker pack (reply to a sticker)\n%1$s new [name] — create a new sticker pack\n%1$s search [query] — search stickers and packs globally\n%1$s open [link] — open another user\'s sticker pack\n%1$s help — show this help</string>
-
     <string name="HihigramStickerSectionCache">Cache and convenience</string>
     <string name="HihigramStickerRecentFirst">Recent packs first</string>
     <string name="HihigramStickerRecentFirstInfo">Moves recently used sticker packs to the top of the list</string>
     <string name="HihigramStickerSkipDuplicates">Skip duplicates</string>
-    <string name="HihigramStickerSkipDuplicatesInfo">Skips identical files when adding in bulk</string>
+    <string name="HihigramStickerSkipDuplicatesInfo">Skips visually identical photos when adding in bulk</string>
     <string name="HihigramStickerAutoRefresh">Refresh sticker cache</string>
     <string name="HihigramStickerAutoRefreshInfo">Sync changes to the local list of sticker packs</string>
     <string name="HihigramStickerClearCache">Clear local cache</string>

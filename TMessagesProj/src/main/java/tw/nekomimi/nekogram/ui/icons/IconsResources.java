@@ -7,8 +7,12 @@ import android.util.LruCache;
 
 import androidx.annotation.Nullable;
 
+import org.telegram.messenger.FileLog;
+
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -24,6 +28,11 @@ import xyz.nextalone.nagram.NaConfig;
  * The chain is resolved once per request. The builtin set is looked up through
  * {@link #getOriginalDrawableForDensity(int, int, Theme)}, which goes straight to
  * {@code Resources}, so a converted icon is never fed back into this chain.
+ *
+ * <p>{@link #wrap(Resources)} lets code that receives an arbitrary Context (a service,
+ * a widget, the application context, a secondary activity) get the same chain instead of
+ * bypassing it. It returns the argument unchanged when it already is an
+ * {@code IconsResources}, so a request is never resolved twice.
  */
 @SuppressLint("UseCompatLoadingForDrawables")
 public class IconsResources extends Resources {
@@ -31,11 +40,47 @@ public class IconsResources extends Resources {
     public static final int ICON_REPLACE_SOLAR = 1;
     public static final int ICON_REPLACE_REMIX = 2;
 
+    /**
+     * One wrapper per base Resources. Weak keys: a wrapper holds no reference to its base,
+     * so an activity's resources can still be collected.
+     */
+    private static final Map<Resources, IconsResources> WRAPPED =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
     private final LruCache<Long, Drawable.ConstantState> constantStates = new LruCache<>(300);
     private final Map<Integer, String> resourceNames = new HashMap<>();
 
     public IconsResources(Resources resources) {
         super(resources.getAssets(), resources.getDisplayMetrics(), resources.getConfiguration());
+    }
+
+    /**
+     * Returns {@code resources} itself if it already applies the icon chain, otherwise a
+     * cached {@link IconsResources} over it. Never returns null for non-null input.
+     */
+    public static Resources wrap(Resources resources) {
+        if (resources == null || resources instanceof IconsResources) {
+            return resources;
+        }
+        try {
+            synchronized (WRAPPED) {
+                IconsResources wrapped = WRAPPED.get(resources);
+                // A cached wrapper keeps the configuration it was built with; rebuild it
+                // when the base resources changed (locale, layout direction, density).
+                if (wrapped != null && !wrapped.getConfiguration().equals(resources.getConfiguration())) {
+                    wrapped = null;
+                }
+                if (wrapped == null) {
+                    wrapped = new IconsResources(resources);
+                    WRAPPED.put(resources, wrapped);
+                }
+                return wrapped;
+            }
+        } catch (Throwable e) {
+            // An unusual Resources implementation must not crash icon loading.
+            FileLog.e("IconsResources: cannot wrap resources", e);
+            return resources;
+        }
     }
 
     @Override
@@ -112,7 +157,7 @@ public class IconsResources extends Resources {
             } catch (Throwable ignored) {
                 // No size hint: the manager falls back to the bitmap's own size.
             }
-            return manager.getDrawable(name, density, width, height);
+            return manager.getDrawable(this, name, density, width, height);
         } catch (Throwable ignored) {
             return null;
         }

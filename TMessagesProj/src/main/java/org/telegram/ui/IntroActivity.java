@@ -94,14 +94,9 @@ import javax.microedition.khronos.opengles.GL10;
 public class IntroActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     private final static int ICON_WIDTH_DP = 200, ICON_HEIGHT_DP = 150;
 
-    // Page 0 keeps the Hihigram branding; the following pages cycle the NXF marks.
+    // A single Hihigram logo: it fades out while swiping so the animated page behind shows.
     private static final int[] INTRO_LOGO_RESOURCES = {
-            R.mipmap.ic_launcher_hihigram_round,
-            R.mipmap.ic_launcher_nxf_loop,
-            R.mipmap.ic_launcher_nxf_duet,
-            R.mipmap.ic_launcher_nxf_canary,
-            R.mipmap.ic_launcher_nxf_swallow,
-            R.mipmap.ic_launcher_nxf_type
+            R.mipmap.ic_launcher_hihigram_round
     };
 
     private final Object pagerHeaderTag = new Object(),
@@ -148,7 +143,8 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         MessagesController.getGlobalMainSettings().edit().putLong("intro_crashed_time", System.currentTimeMillis()).apply();
 
         titles = new CharSequence[]{
-                LocaleController.getString(R.string.AppName),
+                // Always the brand name, whatever the active language/language pack says.
+                "Hihigram",
                 LocaleController.getString(R.string.Page2Title),
                 LocaleController.getString(R.string.Page3Title),
                 LocaleController.getString(R.string.Page5Title),

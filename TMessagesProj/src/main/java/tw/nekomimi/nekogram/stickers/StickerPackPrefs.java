@@ -22,8 +22,6 @@ public final class StickerPackPrefs {
     public static final String KEY_DEFAULT_EMOJI = "default_emoji";
     public static final String KEY_PICKER_MODE = "picker_mode";
     public static final String KEY_VIDEO_LONG_MODE = "video_long_mode";
-    public static final String KEY_COMMANDS_ENABLED = "enable_commands";
-    public static final String KEY_COMMAND_PREFIX = "command_prefix";
     public static final String KEY_RECENT_FIRST = "sort_recent_packs";
     public static final String KEY_SKIP_DUPLICATES = "skip_duplicates";
     public static final String KEY_AUTO_REFRESH = "auto_refresh_cache";
@@ -83,23 +81,6 @@ public final class StickerPackPrefs {
 
     public static void setVideoLongMode(int value) {
         settings().edit().putInt(KEY_VIDEO_LONG_MODE, value).apply();
-    }
-
-    public static boolean commandsEnabled() {
-        return settings().getBoolean(KEY_COMMANDS_ENABLED, true);
-    }
-
-    public static void setCommandsEnabled(boolean value) {
-        settings().edit().putBoolean(KEY_COMMANDS_ENABLED, value).apply();
-    }
-
-    public static String commandPrefix() {
-        String value = settings().getString(KEY_COMMAND_PREFIX, ".spm");
-        return value == null || value.trim().isEmpty() ? ".spm" : value.trim();
-    }
-
-    public static void setCommandPrefix(String value) {
-        settings().edit().putString(KEY_COMMAND_PREFIX, value == null ? "" : value.trim()).apply();
     }
 
     public static boolean recentFirst() {

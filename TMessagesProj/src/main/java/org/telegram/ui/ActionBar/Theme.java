@@ -151,6 +151,7 @@ import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 
 import tw.nekomimi.nekogram.helpers.MonetHelper;
+import tw.nekomimi.nekogram.ui.icons.IconsResources;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
 
@@ -4306,7 +4307,7 @@ public class Theme {
     }
 
     public static Drawable createEmojiIconSelectorDrawable(Context context, int resource, int defaultColor, int pressedColor) {
-        Resources resources = context.getResources();
+        Resources resources = IconsResources.wrap(context.getResources());
         Drawable defaultDrawable = resources.getDrawable(resource).mutate();
         if (defaultColor != 0) {
             defaultDrawable.setColorFilter(new PorterDuffColorFilter(defaultColor, PorterDuff.Mode.MULTIPLY));
@@ -4333,7 +4334,7 @@ public class Theme {
     }
 
     public static Drawable createEditTextDrawable(Context context, int color, int colorActivated) {
-        Resources resources = context.getResources();
+        Resources resources = IconsResources.wrap(context.getResources());
         Drawable defaultDrawable = resources.getDrawable(R.drawable.search_dark).mutate();
         defaultDrawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
         Drawable pressedDrawable = resources.getDrawable(R.drawable.search_dark_activated).mutate();
@@ -4405,7 +4406,7 @@ public class Theme {
             }
             if (dialogs_holidayDrawable == null) {
                 if (getEventType() == 0) {
-                    dialogs_holidayDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.newyear);
+                    dialogs_holidayDrawable = IconsResources.wrap(ApplicationLoader.applicationContext.getResources()).getDrawable(R.drawable.newyear);
                     dialogs_holidayDrawableOffsetX = -dp(3);
                     dialogs_holidayDrawableOffsetY = -dp(-7);
                 }
@@ -4423,7 +4424,7 @@ public class Theme {
     }
 
     public static Drawable createSimpleSelectorDrawable(Context context, int resource, int defaultColor, int pressedColor) {
-        Resources resources = context.getResources();
+        Resources resources = IconsResources.wrap(context.getResources());
         Drawable defaultDrawable = resources.getDrawable(resource).mutate();
         if (defaultColor != 0) {
             defaultDrawable.setColorFilter(new PorterDuffColorFilter(defaultColor, PorterDuff.Mode.MULTIPLY));
@@ -4511,7 +4512,7 @@ public class Theme {
     public static CombinedDrawable createCircleDrawableWithIcon(int size, int iconRes, int stroke) {
         Drawable drawable;
         if (iconRes != 0) {
-            drawable = ApplicationLoader.applicationContext.getResources().getDrawable(iconRes).mutate();
+            drawable = IconsResources.wrap(ApplicationLoader.applicationContext.getResources()).getDrawable(iconRes).mutate();
         } else {
             drawable = null;
         }
@@ -4538,7 +4539,7 @@ public class Theme {
     public static Drawable createRoundRectDrawableWithIcon(int rad, int iconRes) {
         ShapeDrawable defaultDrawable = new ShapeDrawable(new RoundRectShape(new float[]{rad, rad, rad, rad, rad, rad, rad, rad}, null, null));
         defaultDrawable.getPaint().setColor(0xffffffff);
-        Drawable drawable = ApplicationLoader.applicationContext.getResources().getDrawable(iconRes).mutate();
+        Drawable drawable = IconsResources.wrap(ApplicationLoader.applicationContext.getResources()).getDrawable(iconRes).mutate();
         return new CombinedDrawable(defaultDrawable, drawable);
     }
 
@@ -7227,13 +7228,13 @@ public class Theme {
             }
 
 
-            Drawable backDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.preview_back).mutate();
+            Drawable backDrawable = IconsResources.wrap(ApplicationLoader.applicationContext.getResources()).getDrawable(R.drawable.preview_back).mutate();
             setDrawableColor(backDrawable, actionBarIconColor);
-            Drawable otherDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.preview_dots).mutate();
+            Drawable otherDrawable = IconsResources.wrap(ApplicationLoader.applicationContext.getResources()).getDrawable(R.drawable.preview_dots).mutate();
             setDrawableColor(otherDrawable, actionBarIconColor);
-            Drawable emojiDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.preview_smile).mutate();
+            Drawable emojiDrawable = IconsResources.wrap(ApplicationLoader.applicationContext.getResources()).getDrawable(R.drawable.preview_smile).mutate();
             setDrawableColor(emojiDrawable, messageFieldIconColor);
-            Drawable micDrawable = ApplicationLoader.applicationContext.getResources().getDrawable(R.drawable.preview_mic).mutate();
+            Drawable micDrawable = IconsResources.wrap(ApplicationLoader.applicationContext.getResources()).getDrawable(R.drawable.preview_mic).mutate();
             setDrawableColor(micDrawable, messageFieldIconColor);
 
             MessageDrawable[] msgDrawable = new MessageDrawable[2];
@@ -7522,7 +7523,7 @@ public class Theme {
             linkSelectionPaint = new Paint();
             linkSelectionPaint.setPathEffect(LinkPath.getRoundedEffect());
 
-            Resources resources = context.getResources();
+            Resources resources = IconsResources.wrap(context.getResources());
 
             avatarDrawables[0] = resources.getDrawable(R.drawable.chats_saved);
             avatarDrawables[1] = resources.getDrawable(R.drawable.ghost);
@@ -7668,7 +7669,7 @@ public class Theme {
         createCommonResources(context);
         createCommonDialogResources(context);
         if (dialogs_namePaint == null) {
-            Resources resources = context.getResources();
+            Resources resources = IconsResources.wrap(context.getResources());
 
             dialogs_namePaint = new TextPaint[2];
             dialogs_nameEncryptedPaint = new TextPaint[2];
@@ -8034,7 +8035,9 @@ public class Theme {
 
         if (!fontsOnly && chat_msgInDrawable == null) {
 
-            Resources resources = context.getResources();
+            Resources resources = context != null
+                    ? IconsResources.wrap(context.getResources())
+                    : IconsResources.wrap(ApplicationLoader.applicationContext.getResources());
 
             chat_msgNoSoundDrawable = resources.getDrawable(R.drawable.video_muted);
             chat_livePhoto = resources.getDrawable(R.drawable.media_live_on).mutate();
@@ -8201,8 +8204,8 @@ public class Theme {
             chat_locationDrawable[0] = resources.getDrawable(R.drawable.msg_location).mutate();
             chat_locationDrawable[1] = resources.getDrawable(R.drawable.msg_location).mutate();
 
-            chat_composeShadowDrawable = context.getResources().getDrawable(R.drawable.compose_panel_shadow).mutate();
-            chat_composeShadowRoundDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
+            chat_composeShadowDrawable = resources.getDrawable(R.drawable.compose_panel_shadow).mutate();
+            chat_composeShadowRoundDrawable = resources.getDrawable(R.drawable.sheet_shadow_round).mutate();
 
             chat_roundVideoShadow = new RoundVideoShadow();
 
@@ -8765,7 +8768,7 @@ public class Theme {
         if (profile_verifiedDrawable == null) {
             profile_aboutTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
 
-            Resources resources = context.getResources();
+            Resources resources = IconsResources.wrap(context.getResources());
 
             profile_verifiedDrawable = resources.getDrawable(R.drawable.verified_area).mutate();
             profile_verifiedCheckDrawable = resources.getDrawable(R.drawable.verified_check).mutate();
@@ -8820,7 +8823,13 @@ public class Theme {
         if (context == null) {
             return null;
         }
-        Drawable drawable = context.getResources().getDrawable(resId).mutate();
+        Drawable drawable;
+        try {
+            // wrap() is a no-op when the context already resolves through IconsResources.
+            drawable = IconsResources.wrap(context.getResources()).getDrawable(resId).mutate();
+        } catch (Throwable e) {
+            drawable = context.getResources().getDrawable(resId).mutate();
+        }
         drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
         return drawable;
     }

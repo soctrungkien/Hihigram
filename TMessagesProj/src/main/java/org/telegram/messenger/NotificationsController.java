@@ -5370,8 +5370,8 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             if (NaConfig.INSTANCE.getNotificationQuickReaction().Bool() && lastMessageObject != null && !lastMessageObject.isReactionPush) {
-                String reaction = MediaDataController.getInstance(currentAccount).getDoubleTapReaction();
-                if (reaction != null && !reaction.isEmpty() && !reaction.startsWith("animated_")) {
+                String reaction = getQuickReactionEmoji();
+                if (reaction != null) {
                     Intent reactionIntent = new Intent(ApplicationLoader.applicationContext, NotificationCallbackReceiver.class);
                     reactionIntent.putExtra("currentAccount", currentAccount);
                     reactionIntent.putExtra("did", dialog_id);
@@ -5400,6 +5400,28 @@ public class NotificationsController extends BaseController implements Notificat
 
     private boolean isSilentMessage(MessageObject messageObject) {
         return messageObject.messageOwner.silent || messageObject.isReactionPush;
+    }
+
+    /**
+     * Emoji used by the "react from notification" action. The reactions map may not be
+     * loaded yet in the notification process, so fall back to the saved preference
+     * instead of hiding the action entirely. Animated (custom) reactions are skipped:
+     * the notification action can only render a text emoji.
+     */
+    private String getQuickReactionEmoji() {
+        try {
+            String reaction = MediaDataController.getInstance(currentAccount).getDoubleTapReaction();
+            if (reaction != null && !reaction.isEmpty() && !reaction.startsWith("animated_")) {
+                return reaction;
+            }
+            String saved = MessagesController.getEmojiSettings(currentAccount).getString("reaction_on_double_tap", null);
+            if (saved != null && !saved.isEmpty() && !saved.startsWith("animated_")) {
+                return saved;
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+        return null;
     }
 
     @SuppressLint("NewApi")
@@ -6303,6 +6325,25 @@ public class NotificationsController extends BaseController implements Notificat
                 }
                 if (!waitingForPasscode && !dialogKey.story && (lastMessageObject == null || !lastMessageObject.isStoryReactionPush)) {
                     builder.addAction(readAction);
+                }
+            }
+            // The quick reaction must live on the per-chat notification too: on modern
+            // Android the summary is often just a group summary that is never shown alone.
+            if (!waitingForPasscode && !dialogKey.story && lastMessageObject != null
+                    && !lastMessageObject.isReactionPush
+                    && !DialogObject.isEncryptedDialog(dialogId)
+                    && NaConfig.INSTANCE.getNotificationQuickReaction().Bool()) {
+                String reaction = getQuickReactionEmoji();
+                if (reaction != null) {
+                    Intent reactionIntent = new Intent(ApplicationLoader.applicationContext, NotificationCallbackReceiver.class);
+                    reactionIntent.setAction("org.telegram.messenger.ACTION_QUICK_REACTION");
+                    reactionIntent.putExtra("currentAccount", currentAccount);
+                    reactionIntent.putExtra("did", dialogId);
+                    reactionIntent.putExtra("mid", lastMessageObject.getId());
+                    reactionIntent.putExtra("reaction", reaction);
+                    builder.addAction(R.drawable.msg2_reactions2, reaction,
+                            PendingIntent.getBroadcast(ApplicationLoader.applicationContext, internalId, reactionIntent,
+                                    PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
                 }
             }
             if (sortedDialogs.size() == 1 && !TextUtils.isEmpty(summary) && !dialogKey.story) {

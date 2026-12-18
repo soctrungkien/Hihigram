@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.EditText;
 import android.widget.TextView;
 
@@ -26,6 +27,7 @@ import com.exteragram.messenger.preferences.BasePreferencesActivity;
 import com.exteragram.messenger.plugins.ui.components.EmptyPluginsView;
 import com.exteragram.messenger.plugins.ui.components.PluginCell;
 import com.exteragram.messenger.plugins.ui.components.PluginCellDelegate;
+import com.exteragram.messenger.plugins.ui.components.PluginTranslateButton;
 import com.exteragram.messenger.plugins.utils.PluginsWatchdog;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -46,6 +48,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 
@@ -77,7 +80,11 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
     private ActionBarMenuItem installItem;
     private ActionBarMenuItem infoItem;
     private ActionBarMenuItem translateItem;
-    private android.animation.ObjectAnimator translateLoadingAnimator;
+    private PluginTranslateButton translateButton;
+    private boolean translateRebindPending;
+    private ViewTreeObserver.OnPreDrawListener translateRebindListener;
+    private final Set<PluginSettingsTranslation> translateSessions = new HashSet<>();
+    private final PluginSettingsTranslation.Listener translateSessionListener = failed -> updateTranslateButton();
     private boolean searching;
     private String query;
     private boolean isSwitchingEngineState;
@@ -165,15 +172,14 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
                 presentFragment(new PluginCatalogActivity(PluginCatalogController.DEFAULT_REPOSITORY_ID));
             }
         });
-        translateItem = menu.addItem(5, NaConfig.INSTANCE.getPluginListTranslation().Bool()
-                ? R.drawable.msg_translate : R.drawable.msg_translate);
+        translateItem = menu.addItem(5, 0);
         translateItem.setContentDescription(LocaleController.getString(R.string.HihigramPluginListTranslation));
-        translateItem.setOnClickListener(v -> {
-            boolean enabled = !NaConfig.INSTANCE.getPluginListTranslation().Bool();
-            NaConfig.INSTANCE.getPluginListTranslation().setConfigBool(enabled);
-            setTranslateLoading();
-            listView.adapter.update(true);
-        });
+        // the item only hosts the button: its own icon view would duplicate the drawing
+        translateItem.getIconView().setVisibility(View.GONE);
+        translateButton = new PluginTranslateButton(context, getResourceProvider());
+        translateItem.addView(translateButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        translateItem.setOnClickListener(v -> togglePluginListTranslation());
+        updateTranslateButton();
 
         ActionBarMenuItem otherItem = menu.addItem(4, R.drawable.ic_ab_other);
         otherItem.addSubItem(MENU_EXPORT_PLUGINS, R.drawable.msg_shareout, LocaleController.getString(R.string.HihigramPluginsExportAll));
@@ -407,42 +413,129 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
         }
     }
 
-    /** Spins the translate icon while the list re-binds its translated texts. */
-    private void setTranslateLoading() {
-        if (translateItem == null) {
-            return;
+    /** Toggles the list translation and keeps the header entry in sync with it. */
+    private void togglePluginListTranslation() {
+        final boolean enabled = !NaConfig.INSTANCE.getPluginListTranslation().Bool();
+        NaConfig.INSTANCE.getPluginListTranslation().setConfigBool(enabled);
+        if (enabled) {
+            // observe first: the rows request their translations while the adapter rebinds
+            observeTranslateSessions();
+            translateRebindPending = true;
+            updateTranslateButton();
+            if (listView != null) {
+                rebindPluginList();
+                waitForListRebind();
+            } else {
+                translateRebindPending = false;
+                updateTranslateButton();
+            }
+        } else {
+            cancelRebindWait();
+            translateRebindPending = false;
+            stopObservingTranslateSessions();
+            updateTranslateButton();
+            rebindPluginList();
         }
-        org.telegram.ui.Components.RLottieImageView iconView = translateItem.getIconView();
-        translateItem.setIcon(R.drawable.loading_animation);
-        if (iconView == null) {
-            AndroidUtilities.runOnUIThread(this::finishTranslateLoading, 700);
-            return;
-        }
-        if (translateLoadingAnimator != null) {
-            translateLoadingAnimator.cancel();
-        }
-        translateLoadingAnimator = android.animation.ObjectAnimator.ofFloat(iconView, View.ROTATION, 0f, 360f);
-        translateLoadingAnimator.setDuration(700);
-        translateLoadingAnimator.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-        translateLoadingAnimator.setInterpolator(new android.view.animation.LinearInterpolator());
-        translateLoadingAnimator.start();
-        AndroidUtilities.runOnUIThread(this::finishTranslateLoading, 700);
     }
 
-    private void finishTranslateLoading() {
-        if (translateLoadingAnimator != null) {
-            translateLoadingAnimator.cancel();
-            translateLoadingAnimator = null;
-        }
-        if (translateItem == null) {
+    /**
+     * Re-binds the rows so they pick up the translation setting. The diff of the adapter sees no
+     * change (the plugin objects and their flags stay the same), so the update alone would leave
+     * the bound cells with the old setting.
+     */
+    private void rebindPluginList() {
+        if (listView == null) {
             return;
         }
-        org.telegram.ui.Components.RLottieImageView iconView = translateItem.getIconView();
-        if (iconView != null) {
-            iconView.setRotation(0f);
+        listView.adapter.update(true);
+        listView.adapter.notifyDataSetChanged();
+    }
+
+    /**
+     * Reflects the list translation on the header entry: the translate icon while it is off, the
+     * undo icon while it is on, and the spinner while the list is rebinding or a batch is in flight.
+     */
+    private void updateTranslateButton() {
+        if (translateButton == null) {
+            return;
         }
-        translateItem.setIcon(NaConfig.INSTANCE.getPluginListTranslation().Bool()
-                ? R.drawable.msg_translate : R.drawable.msg_translate);
+        final boolean enabled = NaConfig.INSTANCE.getPluginListTranslation().Bool();
+        final boolean loading = enabled && (translateRebindPending || isAnyTranslateSessionLoading());
+        translateButton.setState(enabled, loading);
+        if (translateItem != null) {
+            final int description = loading ? R.string.Loading
+                    : enabled ? R.string.PluginsSettingsShowOriginal
+                    : R.string.HihigramPluginListTranslation;
+            translateItem.setContentDescription(LocaleController.getString(description));
+        }
+    }
+
+    private boolean isAnyTranslateSessionLoading() {
+        for (PluginSettingsTranslation session : translateSessions) {
+            if (session.isLoading()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Listens to the translation sessions of the rows, so the spinner follows their batches. */
+    private void observeTranslateSessions() {
+        for (Plugin plugin : PluginsController.getInstance().plugins.values()) {
+            final PluginSettingsTranslation session = PluginSettingsTranslation.of(plugin.getId());
+            if (translateSessions.add(session)) {
+                session.addListener(translateSessionListener);
+            }
+        }
+    }
+
+    private void stopObservingTranslateSessions() {
+        for (PluginSettingsTranslation session : translateSessions) {
+            session.removeListener(translateSessionListener);
+        }
+        translateSessions.clear();
+    }
+
+    /** Ends the rebind loading state after the next layout pass, which binds the rows. */
+    private void waitForListRebind() {
+        cancelRebindWait();
+        if (listView == null) {
+            translateRebindPending = false;
+            updateTranslateButton();
+            return;
+        }
+        translateRebindListener = new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                final ViewTreeObserver observer = listView != null ? listView.getViewTreeObserver() : null;
+                if (observer != null && observer.isAlive()) {
+                    observer.removeOnPreDrawListener(this);
+                }
+                translateRebindListener = null;
+                if (listView != null) {
+                    // the rows are bound now: keep the spinner only while a batch is really in flight
+                    listView.post(() -> {
+                        translateRebindPending = false;
+                        updateTranslateButton();
+                    });
+                } else {
+                    translateRebindPending = false;
+                    updateTranslateButton();
+                }
+                return true;
+            }
+        };
+        listView.getViewTreeObserver().addOnPreDrawListener(translateRebindListener);
+    }
+
+    private void cancelRebindWait() {
+        if (translateRebindListener != null && listView != null) {
+            final ViewTreeObserver observer = listView.getViewTreeObserver();
+            if (observer.isAlive()) {
+                observer.removeOnPreDrawListener(translateRebindListener);
+            }
+        }
+        translateRebindListener = null;
     }
 
     @Override
@@ -946,6 +1039,8 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
 
     @Override
     public void onFragmentDestroy() {
+        cancelRebindWait();
+        stopObservingTranslateSessions();
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.pluginsUpdated);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.reloadInterface);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.pluginIsNotResponding);
@@ -956,6 +1051,11 @@ public class PluginsActivity extends BasePreferencesActivity implements Notifica
     public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.pluginsUpdated) {
             updateSearchVisibility(true);
+            if (NaConfig.INSTANCE.getPluginListTranslation().Bool()) {
+                // new plugins bring new translation sessions the spinner has to follow
+                observeTranslateSessions();
+                updateTranslateButton();
+            }
             listView.adapter.update(true);
         } else if (id == NotificationCenter.reloadInterface) {
             listView.invalidateViews();

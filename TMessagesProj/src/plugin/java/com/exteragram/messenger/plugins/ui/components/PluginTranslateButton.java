@@ -38,6 +38,10 @@ public class PluginTranslateButton extends View implements NotificationCenter.No
     private final AnimatedFloat iconTransition = new AnimatedFloat(1f, this, 0, ICON_TRANSITION_MS, CubicBezierInterpolator.EASE_OUT_QUINT);
 
     private PluginSettingsTranslation translation;
+    /** Explicit state used when the screen has no {@link PluginSettingsTranslation} session. */
+    private boolean standalone;
+    private boolean standaloneEnabled;
+    private boolean standaloneLoading;
     private boolean loading;
     private boolean resetState;
     private boolean showingOriginalIcon;
@@ -70,18 +74,40 @@ public class PluginTranslateButton extends View implements NotificationCenter.No
 
     public void setTranslation(PluginSettingsTranslation translation) {
         this.translation = translation;
+        this.standalone = false;
+        updateState();
+    }
+
+    /**
+     * Drives the button from an explicit state, for screens that toggle a page-wide translation
+     * without owning a {@link PluginSettingsTranslation} session. Takes the button out of the
+     * session-driven mode used by the settings screens.
+     */
+    public void setState(boolean enabled, boolean loading) {
+        this.translation = null;
+        this.standalone = true;
+        this.standaloneEnabled = enabled;
+        this.standaloneLoading = loading;
         updateState();
     }
 
     public void updateState() {
-        final boolean enabled = translation != null && translation.getEnabled();
-        loading = enabled && translation.isLoading();
+        final boolean enabled = isTranslationEnabled();
+        loading = enabled && isTranslationLoading();
         resetState = enabled && !loading;
         if (!loading && showingOriginalIcon != resetState) {
             showingOriginalIcon = resetState;
             iconTransition.force(isAttachedToWindow() ? 0f : 1f);
         }
         invalidate();
+    }
+
+    private boolean isTranslationEnabled() {
+        return standalone ? standaloneEnabled : (translation != null && translation.getEnabled());
+    }
+
+    private boolean isTranslationLoading() {
+        return standalone ? standaloneLoading : (translation != null && translation.isLoading());
     }
 
     public boolean isLoading() {

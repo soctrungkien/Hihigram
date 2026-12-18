@@ -16,6 +16,7 @@ package com.exteragram.messenger.badges;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -38,7 +39,11 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.tgnet.TLRPC;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -66,6 +71,10 @@ public final class ApiBadgeController {
     public static final ApiBadgeController INSTANCE = new ApiBadgeController();
 
     private static final String ENDPOINT = "https://project-33dtd.vercel.app/api/tg-badge?check=";
+    private static final String BADGE_IMAGE_URL = "https://raw.githubusercontent.com/soctrungkien/Hihigram/refs/heads/main/badge.png";
+    private static final String BADGE_ASSET = "badge.png";
+    /** Every bind tries to refresh the picture; failures keep the cached/bundled copy. */
+    private static final long IMAGE_RETRY_DELAY_MS = 10_000L;
     private static final String PREFS_NAME = "hihigram_api_badge";
     private static final String PREFS_KEY_PREFIX = "badge_";
     private static final String LOG_TAG = "HihigramBadge: ";
@@ -93,6 +102,10 @@ public final class ApiBadgeController {
     private final Set<Long> inFlight = ConcurrentHashMap.newKeySet();
     /** Ids already answered by the service during this process, so the UI does not re-request on every bind. */
     private final Set<Long> fetched = ConcurrentHashMap.newKeySet();
+
+    private volatile boolean imageRefreshing;
+    private volatile long lastImageAttempt;
+    private volatile Bitmap downloadedBadgeBitmap;
 
     private Bitmap badgeBitmap;
     private int badgeBitmapSize;
@@ -279,6 +292,133 @@ public final class ApiBadgeController {
         }
     }
 
+    private static File badgeCacheFile() {
+        Context context = ApplicationLoader.applicationContext;
+        return context == null ? null : new File(context.getCacheDir(), "hihigram_badge.png");
+    }
+
+    /** Bundled copy used before the first successful download and whenever the network fails. */
+    private static byte[] bundledBadgeBytes() {
+        Context context = ApplicationLoader.applicationContext;
+        if (context == null) {
+            return null;
+        }
+        try (InputStream in = context.getAssets().open(BADGE_ASSET)) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = in.read(buffer)) != -1) {
+                out.write(buffer, 0, read);
+            }
+            return out.toByteArray();
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    private static File ensureBadgeCacheFile() {
+        File file = badgeCacheFile();
+        if (file == null) {
+            return null;
+        }
+        if (!file.exists()) {
+            byte[] bundled = bundledBadgeBytes();
+            if (bundled != null) {
+                try (OutputStream out = new FileOutputStream(file)) {
+                    out.write(bundled);
+                } catch (Throwable e) {
+                    FileLog.e(LOG_TAG + "cannot seed badge cache", e);
+                }
+            }
+        }
+        return file;
+    }
+
+    /** Tries to refresh the badge picture; the cached copy is always kept on failure. */
+    private void refreshBadgeImage() {
+        long now = System.currentTimeMillis();
+        if (imageRefreshing || now - lastImageAttempt < IMAGE_RETRY_DELAY_MS) {
+            return;
+        }
+        imageRefreshing = true;
+        lastImageAttempt = now;
+        Request request = new Request.Builder().url(BADGE_IMAGE_URL).get().build();
+        ExteraHttpClient.INSTANCE.getClient().newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                imageRefreshing = false;
+                FileLog.d(LOG_TAG + "badge image download failed, using cache");
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                imageRefreshing = false;
+                try {
+                    if (!response.isSuccessful()) {
+                        return;
+                    }
+                    ResponseBody body = response.body();
+                    if (body == null) {
+                        return;
+                    }
+                    byte[] bytes = body.bytes();
+                    File target = badgeCacheFile();
+                    if (target == null) {
+                        return;
+                    }
+                    File temp = new File(target.getParentFile(), "hihigram_badge.png.tmp");
+                    try (OutputStream out = new FileOutputStream(temp)) {
+                        out.write(bytes);
+                    }
+                    if (!temp.renameTo(target)) {
+                        //noinspection ResultOfMethodCallIgnored
+                        target.delete();
+                        //noinspection ResultOfMethodCallIgnored
+                        temp.renameTo(target);
+                    }
+                    Bitmap decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                    if (decoded != null) {
+                        downloadedBadgeBitmap = decoded;
+                        badgeBitmap = null;
+                    }
+                    refreshUi();
+                } catch (Throwable e) {
+                    FileLog.e(LOG_TAG + "cannot store badge image", e);
+                } finally {
+                    response.close();
+                }
+            }
+        });
+    }
+
+    private Bitmap loadDownloadedBadge(int size) {
+        Bitmap cached = downloadedBadgeBitmap;
+        if (cached == null) {
+            File file = ensureBadgeCacheFile();
+            if (file != null && file.exists()) {
+                try {
+                    cached = BitmapFactory.decodeFile(file.getAbsolutePath());
+                } catch (Throwable e) {
+                    cached = null;
+                }
+            }
+        }
+        if (cached == null) {
+            byte[] bundled = bundledBadgeBytes();
+            if (bundled != null) {
+                cached = BitmapFactory.decodeByteArray(bundled, 0, bundled.length);
+            }
+        }
+        if (cached == null) {
+            return null;
+        }
+        downloadedBadgeBitmap = cached;
+        if (cached.getWidth() == size && cached.getHeight() == size) {
+            return cached;
+        }
+        return Bitmap.createScaledBitmap(cached, size, size, true);
+    }
+
     /**
      * Returns the badge drawable when this peer should carry one. The first call only starts
      * the asynchronous check; a later UI refresh shows the badge once the answer arrives.
@@ -293,6 +433,7 @@ public final class ApiBadgeController {
             return null;
         }
         check(userId);
+        refreshBadgeImage();
         if (!hasBadge(userId)) {
             FileLog.d(LOG_TAG + "user " + userId + " has=false (pending or not listed)");
             return null;
@@ -325,9 +466,12 @@ public final class ApiBadgeController {
             return new BitmapDrawable(context.getResources(), badgeBitmap);
         }
 
-        Bitmap bitmap = BADGE_STYLE == STYLE_LOGO
-                ? renderLogo(context, size)
-                : renderTick(context, size, color, checkColor);
+        Bitmap bitmap = BADGE_STYLE == STYLE_LOGO ? loadDownloadedBadge(size) : null;
+        if (bitmap == null) {
+            bitmap = BADGE_STYLE == STYLE_LOGO
+                    ? renderLogo(context, size)
+                    : renderTick(context, size, color, checkColor);
+        }
         if (bitmap == null) {
             bitmap = renderFallbackTick(size, color, checkColor);
         }

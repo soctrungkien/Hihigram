@@ -1590,7 +1590,9 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         PyObject module = importlibUtil.callAttr("module_from_spec", spec);
         module.put("__plugin_id__", pluginId);
         modules.callAttr("__setitem__", moduleName, module);
-        PyObject loader = spec.callAttr("loader");
+        // get(), not callAttr(): "loader" is an attribute holding a SourceFileLoader object,
+        // and callAttr() would try to call it ("'SourceFileLoader' object is not callable").
+        PyObject loader = spec.get("loader");
         loader.callAttr("exec_module", module);
         return module;
     }

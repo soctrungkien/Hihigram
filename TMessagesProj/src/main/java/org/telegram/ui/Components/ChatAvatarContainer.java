@@ -1166,6 +1166,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     public void setTitle(CharSequence value, boolean scam, boolean fake, boolean verified, boolean premium, TLRPC.EmojiStatus emojiStatus, boolean animated, boolean scrollable) {
         clearOptionalBadgeSlots();
+        titleTextView.setRightDrawable3(null);
         apiBadgeDrawable = null;
         profileBadge = null;
         profileBadgeDrawable.set((Drawable) null, false);
@@ -1261,6 +1262,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             titleTextView.setRightDrawable2(null);
             rightDrawable2ContentDescription = null;
         }
+        if (titleTextView.getRightDrawable3() == profileBadgeDrawable
+                || apiBadgeDrawable != null && titleTextView.getRightDrawable3() == apiBadgeDrawable) {
+            titleTextView.setRightDrawable3(null);
+        }
     }
 
     private void placeOptionalBadges() {
@@ -1275,9 +1280,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
 
     private void placeOptionalBadge(Drawable badge, String description) {
         if (badge == apiBadgeDrawable && titleTextView.getRightDrawable() != null && titleTextView.getRightDrawable2() != null) {
-            // Verified tick owns slot 2 and premium/emoji owns slot 1: make room for the badge.
-            titleTextView.setRightDrawable(null);
-            rightDrawableContentDescription = null;
+            // Keep Telegram's verified tick and premium/emoji status; the badge uses slot 3.
+            titleTextView.setRightDrawable3(badge);
+            return;
         }
         if (titleTextView.getRightDrawable() == null) {
             titleTextView.setRightDrawable(badge);

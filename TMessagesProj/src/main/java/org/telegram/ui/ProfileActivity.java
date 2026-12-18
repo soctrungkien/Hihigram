@@ -12775,9 +12775,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private void placeProfileBadge(Drawable badge, String description, boolean important) {
         if (badge == null) return;
         if (important && nameTextView.getRightDrawable() != null && nameTextView.getRightDrawable2() != null) {
-            // The Hihigram badge takes precedence over premium/emoji status.
-            nameTextView.setRightDrawable(null);
-            nameTextViewRightDrawableContentDescription = null;
+            // Keep verified tick and premium/emoji; the badge draws in the third slot.
+            nameTextView.setRightDrawable3(badge);
+            return;
         }
         if (nameTextView.getRightDrawable() == null) {
             nameTextView.setRightDrawable(badge);
@@ -13100,6 +13100,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             {
                 nameTextView.setText(newString);
+                nameTextView.setRightDrawable3(null);
                 if (simpleActionBar != null) {
                     simpleActionBar.setTitle(newString);
                 }

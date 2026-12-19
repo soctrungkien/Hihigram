@@ -6,6 +6,7 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.ColorFilter;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.LruCache;
@@ -726,8 +727,11 @@ public final class IconPackManager {
                 || name.startsWith("intro_")
                 || name.startsWith("minibubble_")
                 || name.startsWith("book_")
-                || name.startsWith("call_")
-                || name.startsWith("groupsintro")
+                // "call_" and "msg_" cover almost every ordinary Telegram icon that packs
+                // replace (call_answer, msg_check, msg_forward, ...). Rejecting the whole
+                // family made common UI icons keep the stock glyph and, when the pack was
+                // the only source, appear to vanish. Only real masks/dynamic types stay
+                // blacklisted below.
                 || name.startsWith("profile_level")
                 || name.startsWith("widget_")
                 || name.startsWith("zoom_slide")
@@ -753,7 +757,12 @@ public final class IconPackManager {
      */
     public Drawable getDrawable(Resources resources, String resourceName, int density,
                                 int targetWidth, int targetHeight) {
-        if (resourceName == null || isBlacklisted(resourceName) || ApplicationLoader.applicationContext == null) {
+        if (resourceName == null || ApplicationLoader.applicationContext == null) {
+            return null;
+        }
+        if (isBlacklisted(resourceName)) {
+            logProblemOnce("blacklist|" + resourceName,
+                    "pack replacement for '" + resourceName + "' was rejected by the blacklist");
             return null;
         }
         ensureLoaded();
@@ -785,6 +794,13 @@ public final class IconPackManager {
             Drawable drawable = loadDrawable(pack.id, relative, file, densityToUse,
                     targetWidth, targetHeight, resources);
             if (drawable != null) {
+                int iw = drawable.getIntrinsicWidth();
+                int ih = drawable.getIntrinsicHeight();
+                if (iw <= 0 || ih <= 0) {
+                    logProblemOnce(pack.id + '|' + relative + "|size",
+                            "pack drawable for '" + resourceName + "' has suspicious intrinsic size "
+                                    + iw + "x" + ih + "; icon may render blank");
+                }
                 return drawable;
             }
             String extension = extensionOf(file.getName());
@@ -924,29 +940,84 @@ public final class IconPackManager {
         FileLog.e("IconPackManager: " + message);
     }
 
-    private Bitmap loadBitmap(String packId, String relative, File file, int density,
+    private Bitmap loadBitmap(String packId, String relative, File file, int density, int targetDensity,
                               int targetWidth, int targetHeight) {
         String extension = extensionOf(file.getName());
         if (!extension.equals("svg") && !isRasterExtension(extension)) {
             return null;
         }
-        String key = packId + '|' + relative + '|' + density + '|' + targetWidth + 'x' + targetHeight;
+        // The requested density bucket is part of the key, and so is the density of the
+        // Resources that will own the BitmapDrawable: a bitmap tagged with one density but
+        // drawn through another is scaled again and can measure almost zero (blank icon).
+        String key = packId + '|' + relative + '|' + density + '|' + targetDensity
+                + '|' + targetWidth + 'x' + targetHeight;
         synchronized (this) {
             Bitmap cached = bitmapCache.get(key);
             if (cached != null && !cached.isRecycled()) {
-                return cached;
+                if (cached.getWidth() > 0 && cached.getHeight() > 0) {
+                    return cached;
+                }
+                logProblemOnce(packId + '|' + relative + "|cached-size",
+                        "cached bitmap for '" + relative + "' has zero size; discarding");
+                bitmapCache.remove(key);
             }
         }
+        // Sizing must follow the target Resources' density, not the caller's bucket: the
+        // default size for SVG/raster with no explicit hint is in dp and has to match the
+        // density of the drawable that will render it.
         Bitmap bitmap = extension.equals("svg")
-                ? decodeSvg(file, density, targetWidth, targetHeight)
-                : decodeRaster(file, density, targetWidth, targetHeight);
-        if (bitmap != null) {
-            bitmap.setDensity(density);
-            synchronized (this) {
-                bitmapCache.put(key, bitmap);
-            }
+                ? decodeSvg(file, targetDensity, targetWidth, targetHeight)
+                : decodeRaster(file, targetDensity, targetWidth, targetHeight);
+        if (bitmap == null || bitmap.isRecycled()) {
+            // Use a distinct key from the caller's "|decode" diagnostic so the caller's
+            // message (which includes the resource name) is still emitted.
+            logProblemOnce(packId + '|' + relative + "|decode-bitmap",
+                    "icon '" + relative + "' decoded to a null or recycled bitmap");
+            return null;
+        }
+        if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) {
+            logProblemOnce(packId + '|' + relative + "|decode-size",
+                    "icon '" + relative + "' decoded to " + bitmap.getWidth() + "x"
+                            + bitmap.getHeight() + "; refusing to return a blank drawable");
+            return null;
+        }
+        if (isFullyTransparent(bitmap)) {
+            // A completely transparent decode would replace a visible icon with nothing.
+            // Keep the original icon instead of leaving a hole in the UI.
+            logProblemOnce(packId + '|' + relative + "|transparent",
+                    "icon '" + relative + "' decoded to a fully transparent bitmap; keeping the original icon");
+            return null;
+        }
+        // The bitmap is decoded at the original drawable's intrinsic pixel size. Tag it
+        // with the SAME density as the Resources used by BitmapDrawable so Android does not
+        // rescale it (a mismatch here is what made replaced icons render tiny or blank).
+        bitmap.setDensity(targetDensity);
+        synchronized (this) {
+            bitmapCache.put(key, bitmap);
         }
         return bitmap;
+    }
+
+    /** Samples the bitmap on a grid; true only when every sampled pixel is fully transparent. */
+    private static boolean isFullyTransparent(Bitmap bitmap) {
+        if (bitmap == null || bitmap.isRecycled()) {
+            return true;
+        }
+        final int width = bitmap.getWidth();
+        final int height = bitmap.getHeight();
+        if (width <= 0 || height <= 0) {
+            return true;
+        }
+        final int stepX = Math.max(1, width / 16);
+        final int stepY = Math.max(1, height / 16);
+        for (int y = 0; y < height; y += stepY) {
+            for (int x = 0; x < width; x += stepX) {
+                if ((bitmap.getPixel(x, y) >>> 24) != 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     private Drawable loadDrawable(String packId, String relative, File file, int density,
@@ -958,12 +1029,18 @@ public final class IconPackManager {
         if (!extension.equals("svg") && !isRasterExtension(extension)) {
             return null;
         }
-        Bitmap bitmap = loadBitmap(packId, relative, file, density, targetWidth, targetHeight);
+        Resources target = resources != null ? resources : ApplicationLoader.applicationContext.getResources();
+        int targetDensity = densityOf(target);
+        Bitmap bitmap = loadBitmap(packId, relative, file, density, targetDensity, targetWidth, targetHeight);
         if (bitmap == null) {
             return null;
         }
-        Resources target = resources != null ? resources : ApplicationLoader.applicationContext.getResources();
-        return new BitmapDrawable(target, bitmap);
+        BitmapDrawable drawable = new BitmapDrawable(target, bitmap);
+        // Pin the drawable's target density to the same value as the bitmap so its intrinsic
+        // size is exactly the decoded (original) pixel size and it can never be scaled to a
+        // near-zero/blank icon by a density mismatch.
+        drawable.setTargetDensity(targetDensity);
+        return ensureVisibleSize(drawable, packId, relative, targetWidth, targetHeight, targetDensity);
     }
 
     /** Android vector/layer-list/selector XML, inflated and cached as a ConstantState. */
@@ -979,7 +1056,8 @@ public final class IconPackManager {
             if (state != null) {
                 Drawable cached = instantiateState(state, target);
                 if (cached != null) {
-                    return cached;
+                    return ensureVisibleSize(cached, packId, relative, targetWidth, targetHeight,
+                            densityOf(target));
                 }
                 drawableCache.remove(key);
             }
@@ -1000,9 +1078,6 @@ public final class IconPackManager {
         if (drawable == null) {
             return null;
         }
-        if (targetWidth > 0 && targetHeight > 0) {
-            drawable.setBounds(0, 0, targetWidth, targetHeight);
-        }
         Drawable.ConstantState state = drawable.getConstantState();
         if (state != null && !state.canApplyTheme()) {
             // Cache a pristine template; each caller gets its own mutated instance below.
@@ -1011,16 +1086,159 @@ public final class IconPackManager {
             }
         }
         Drawable result = drawable.mutate();
-        return result != null ? result : drawable;
+        if (result == null) {
+            result = drawable;
+        }
+        return ensureVisibleSize(result, packId, relative, targetWidth, targetHeight,
+                densityOf(target));
     }
 
     private static Drawable instantiateState(Drawable.ConstantState state, Resources resources) {
         try {
             Drawable drawable = state.newDrawable(resources);
-            return drawable == null ? null : drawable.mutate();
+            if (drawable == null) {
+                return null;
+            }
+            Drawable mutated = drawable.mutate();
+            return mutated != null ? mutated : drawable;
         } catch (Throwable e) {
             FileLog.e("IconPackManager: cannot instantiate cached XML drawable state", e);
             return null;
+        }
+    }
+
+    private static int densityOf(Resources resources) {
+        int density = resources == null ? 0 : resources.getDisplayMetrics().densityDpi;
+        if (density <= 0 && AndroidUtilities.displayMetrics != null) {
+            density = AndroidUtilities.displayMetrics.densityDpi;
+        }
+        return density > 0 ? density : 160;
+    }
+
+    /**
+     * A replacement must occupy the same bounds as the drawable it replaces. Vector/selector
+     * XML from packs frequently has no intrinsic size, which makes an ImageView measure zero
+     * and render nothing. Give such drawables explicit bounds and a fixed intrinsic size so
+     * they can never disappear.
+     */
+    private Drawable ensureVisibleSize(Drawable drawable, String packId, String relative,
+                                       int targetWidth, int targetHeight, int targetDensity) {
+        if (drawable == null) {
+            return null;
+        }
+        int defaultSize = Math.max(1, Math.round(24 * targetDensity / 160f));
+        int width = targetWidth > 0 ? targetWidth : defaultSize;
+        int height = targetHeight > 0 ? targetHeight : defaultSize;
+        if (width > 0 && height > 0) {
+            drawable.setBounds(0, 0, width, height);
+        }
+        int intrinsicWidth = drawable.getIntrinsicWidth();
+        int intrinsicHeight = drawable.getIntrinsicHeight();
+        if (intrinsicWidth <= 0 || intrinsicHeight <= 0) {
+            logProblemOnce(packId + '|' + relative + "|size",
+                    "icon '" + relative + "' has no intrinsic size (" + intrinsicWidth + "x"
+                            + intrinsicHeight + "); forcing " + width + "x" + height + " bounds");
+            return new SizedDrawable(drawable, width, height);
+        }
+        return drawable;
+    }
+
+    /** Wraps a sizeless pack drawable with fixed intrinsic bounds; delegates all drawing. */
+    private static final class SizedDrawable extends Drawable {
+        private Drawable delegate;
+        private final int width;
+        private final int height;
+
+        SizedDrawable(Drawable delegate, int width, int height) {
+            this.delegate = delegate;
+            this.width = Math.max(1, width);
+            this.height = Math.max(1, height);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            delegate.draw(canvas);
+        }
+
+        @Override
+        public void setBounds(int left, int top, int right, int bottom) {
+            super.setBounds(left, top, right, bottom);
+            delegate.setBounds(left, top, right, bottom);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            delegate.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            delegate.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return delegate.getOpacity();
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return width;
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return height;
+        }
+
+        @Override
+        public boolean setState(int[] stateSet) {
+            return delegate.setState(stateSet);
+        }
+
+        @Override
+        public int[] getState() {
+            return delegate.getState();
+        }
+
+        @Override
+        public boolean isStateful() {
+            return delegate.isStateful();
+        }
+
+        @Override
+        protected boolean onLevelChange(int level) {
+            return super.onLevelChange(level) | delegate.setLevel(level);
+        }
+
+        @Override
+        public boolean setVisible(boolean visible, boolean restart) {
+            return super.setVisible(visible, restart) | delegate.setVisible(visible, restart);
+        }
+
+        @Override
+        public void jumpToCurrentState() {
+            delegate.jumpToCurrentState();
+        }
+
+        @Override
+        public void setAutoMirrored(boolean mirrored) {
+            delegate.setAutoMirrored(mirrored);
+        }
+
+        @Override
+        public boolean isAutoMirrored() {
+            return delegate.isAutoMirrored();
+        }
+
+        @Override
+        public Drawable mutate() {
+            Drawable mutated = delegate.mutate();
+            if (mutated != null && mutated != delegate) {
+                delegate = mutated;
+                delegate.setBounds(getBounds());
+            }
+            return this;
         }
     }
 

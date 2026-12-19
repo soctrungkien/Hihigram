@@ -117,10 +117,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private boolean justCreated = false;
     private boolean startPressed = false;
     private Drawable logoDrawable;
-    private ImageView introLogoView;
-    private Bitmap[] introLogoBitmaps;
-    private int introLogoIndex = -1;
-    private int introLogoSize;
     private CharSequence[] titles;
     private String[] messages;
     private int currentViewPagerPage;
@@ -294,15 +290,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             }
         });
 
-        // A single circular Hihigram logo from assets/logo.png, drawn above the animated
-        // intro. Its alpha pulses with the view pager scroll offset (solid at rest,
-        // transparent mid-swipe, solid again on the next page).
-        introLogoView = new ImageView(context);
-        introLogoView.setScaleType(ImageView.ScaleType.FIT_XY);
-        introLogoView.setContentDescription(LocaleController.getString(R.string.AppName));
-        introLogoSize = dp(130);
-        frameLayout2.addView(introLogoView, LayoutHelper.createFrame(130, 130, Gravity.CENTER));
-        updateIntroLogo(0);
+        // The Hihigram logo is drawn by the animated GL intro from assets/logo.png.
 
         viewPager = new ViewPager(context);
         viewPager.setAdapter(new IntroAdapter());
@@ -313,7 +301,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 bottomPages.setPageOffset(position, positionOffset);
-                updateIntroLogo(position + positionOffset);
 
                 float width = viewPager.getMeasuredWidth();
                 if (width == 0) {
@@ -326,7 +313,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageSelected(int i) {
                 currentViewPagerPage = i;
-                updateIntroLogo(i);
             }
 
             @Override
@@ -673,17 +659,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         private float maxRefreshRate;
         private long lastDrawFrame;
 
-        private final GenericProvider<Void, Bitmap> telegramMaskProvider = v -> {
-            int size = dp(ICON_HEIGHT_DP);
-            Bitmap bm = Bitmap.createBitmap(dp(ICON_WIDTH_DP), size, Bitmap.Config.ARGB_8888);
-            Canvas c = new Canvas(bm);
-            c.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-            Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
-            c.drawCircle(bm.getWidth() / 2f, bm.getHeight() / 2f, size / 2f, paint);
-            return bm;
-        };
-
         public EGLThread(SurfaceTexture surface) {
             super("EGLThread");
             surfaceTexture = surface;
@@ -806,11 +781,12 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
-            // The Hihigram logo is rendered by the pulsing overlay above the TextureView, so the
-            // GL intro keeps only its background animation and the logo shapes stay invisible.
-            loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 21);
+            // Only one visible texture: the Hihigram logo from assets/logo.png. The
+            // sphere (22) and circular mask (23) stay transparent so the native intro
+            // has nothing extra to draw behind or over the logo.
+            loadTexture(v -> loadIntroLogoBitmap(), 21);
             loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 22);
-            loadTexture(telegramMaskProvider, 23);
+            loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 23);
 
             updateTelegramTextures();
             updatePowerfulTextures();
@@ -1004,7 +980,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                     eglThread.loadTexture(R.drawable.intro_powerful_mask, 17, Theme.getColor(Theme.key_windowBackgroundWhite), true);
                     eglThread.updatePowerfulTextures();
 
-                    eglThread.loadTexture(eglThread.telegramMaskProvider, 23, true);
                     eglThread.updateTelegramTextures();
 
                     Intro.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
@@ -1020,55 +995,19 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         } else Intro.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
     }
 
-    private void updateIntroLogo(float pageOffset) {
-        if (introLogoView == null) {
-            return;
-        }
-        setIntroLogo();
-        // Pulse driven by the pager offset: solid at rest on a page, fully transparent
-        // halfway through a swipe, solid again on the next page. One logo throughout.
-        introLogoView.setAlpha(Math.abs((float) Math.cos(Math.PI * pageOffset)));
-    }
-
-    private void setIntroLogo() {
-        if (introLogoView == null || introLogoIndex == 0) {
-            return;
-        }
-        introLogoIndex = 0;
-        if (introLogoBitmaps == null) {
-            introLogoBitmaps = new Bitmap[1];
-        }
-        if (introLogoBitmaps[0] == null) {
-            introLogoBitmaps[0] = loadCircularLogo(introLogoSize);
-        }
-        introLogoView.setImageBitmap(introLogoBitmaps[0]);
-    }
-
-    // Decode assets/logo.png (a plain PNG, not an adaptive icon) and crop it to a circle
-    // with an antialiased DST_IN mask, independent of the system icon shape.
-    private Bitmap loadCircularLogo(int size) {
-        Bitmap source = null;
+    /** Decodes assets/logo.png for the animated GL intro logo texture. */
+    private Bitmap loadIntroLogoBitmap() {
         try {
-            android.content.res.AssetManager assets = ApplicationLoader.applicationContext.getAssets();
-            java.io.InputStream in = assets.open(INTRO_LOGO_ASSET);
-            source = android.graphics.BitmapFactory.decodeStream(in);
+            java.io.InputStream in = ApplicationLoader.applicationContext.getAssets().open(INTRO_LOGO_ASSET);
+            Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(in);
             in.close();
+            if (bitmap != null) {
+                return bitmap;
+            }
         } catch (Throwable e) {
             FileLog.e(e);
         }
-        if (source == null) {
-            return null;
-        }
-        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(out);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        android.graphics.RectF dst = new android.graphics.RectF(0, 0, size, size);
-        canvas.drawBitmap(source, null, dst, paint);
-        Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        canvas.drawCircle(size / 2f, size / 2f, size / 2f, maskPaint);
-        source.recycle();
-        return out;
+        return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
     }
 
     private int glTexturesColor;
@@ -1151,7 +1090,6 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 eglThread.loadTexture(R.drawable.intro_powerful_mask, 17, color, true);
                 eglThread.updatePowerfulTextures();
 
-                eglThread.loadTexture(eglThread.telegramMaskProvider, 23, true);
                 eglThread.updateTelegramTextures();
 
                 Intro.setBackgroundColor(color);

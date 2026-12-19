@@ -89,6 +89,20 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     private static final java.util.regex.Pattern VERSION_REQUIREMENT_PATTERN =
             java.util.regex.Pattern.compile("^\\s*(>=|<=|==|!=|>|<)?\\s*v?(\\d+(?:\\.\\d+)*)\\s*$");
 
+    // Plugin-class discovery. Kinds are ordered by how strongly the class satisfies the SDK
+    // contract; duck-typed classes are accepted only when no SDK/Elyx class is available.
+    private static final int PLUGIN_CLASS_KIND_DUCK = 0;
+    private static final int PLUGIN_CLASS_KIND_ELYX = 1;
+    private static final int PLUGIN_CLASS_KIND_BASE = 2;
+    private static final String[] PLUGIN_LIFECYCLE_METHODS = {
+            "on_plugin_load", "on_plugin_enable", "on_app_event", "on_plugin_unload",
+            "get_settings", "create_settings"
+    };
+    private static final String[] INTERNAL_PYTHON_MODULES = {
+            "elyxcore", "elyx", "base_plugin", "chaquopy", "java", "android",
+            "legacy_plugin_adapter"
+    };
+
     private static final String[] SDK_REQUIRED_MODULES = {"_sdk_version", "base_plugin", "plugin_settings"};
     private static final long MAX_SDK_VERSION_BYTES = 65536;
     // Keep staging and metadata reads within the same limit as PluginAnalyzer snapshots.
@@ -1424,7 +1438,8 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             if (pluginClass == null) {
                 throw new Exception("Could not find a plugin class in " + pluginId + ".py.");
             }
-            PyObject instance = pluginClass.call();
+            PyObject instance = instantiatePluginClass(pluginClass, isElyxPluginClass(pluginClass, python),
+                    pluginId, target, python, "File plugin " + pluginId + ": ");
             if (legacy) {
                 try {
                     instance = getPython().getModule("legacy_plugin_adapter").callAttr("wrap", instance, pluginId);
@@ -1506,17 +1521,39 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 }
             }
             if (pluginClass == null) {
+                // __init__.py may export a ready instance (`plugin = MyPlugin()`) or a
+                // factory (`create_plugin()`) instead of a class; use it before failing.
+                PyObject prebuilt = findPluginInstance(module, pluginId, dir, python);
+                if (prebuilt != null) {
+                    registerElyxPluginRoot(pluginId, dir, prebuilt);
+                    applyPluginMetadata(prebuilt, plugin);
+                    pluginInstances.put(pluginId, prebuilt);
+                    return;
+                }
                 throw new Exception("Could not find a plugin class in " + mainFile.getName() + ".");
             }
             PyObject instance;
-            boolean elyx = isElyxPluginClass(pluginClass, python);
-            if (elyx) {
-                PyObject elyxEngine = python.getModule("elyxcore._plugin_engine")
-                        .callAttr("ElyxEngine").callAttr("getInstance");
-                instance = pluginClass.call(pluginId, dir.getAbsolutePath());
-                instance.callAttr("init", elyxEngine, dir.getAbsolutePath());
+            // "elyx" is only true for a real ElyxPlugin subclass: only those accept init(engine, path).
+            // "needsIdPath" also covers duck-typed classes whose __init__ requires (id, path).
+            boolean elyx = isTrueElyxPluginClass(pluginClass, python);
+            boolean needsIdPath = isElyxPluginClass(pluginClass, python);
+            if (needsIdPath) {
+                instance = instantiatePluginClass(pluginClass, true, pluginId, dir, python,
+                        "Directory plugin " + pluginId + ": ");
+                if (elyx) {
+                    try {
+                        PyObject elyxEngine = python.getModule("elyxcore._plugin_engine")
+                                .callAttr("ElyxEngine").callAttr("getInstance");
+                        if (instance.containsKey("init")) {
+                            instance.callAttr("init", elyxEngine, dir.getAbsolutePath());
+                        }
+                    } catch (Throwable t) {
+                        FileLog.e("Elyx init failed for " + pluginId + " (" + describePyClass(pluginClass) + ")", t);
+                    }
+                }
             } else {
-                instance = pluginClass.call();
+                instance = instantiatePluginClass(pluginClass, false, pluginId, dir, python,
+                        "Directory plugin " + pluginId + ": ");
                 if (legacy) {
                     try {
                         instance = python.getModule("legacy_plugin_adapter").callAttr("wrap", instance, pluginId);
@@ -1525,11 +1562,98 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     }
                 }
             }
-            registerElyxPluginRoot(pluginId, dir, elyx ? instance : createElyxEnvironmentPlaceholder(pluginId, dir));
+            registerElyxPluginRoot(pluginId, dir, needsIdPath ? instance : createElyxEnvironmentPlaceholder(pluginId, dir));
             applyPluginMetadata(instance, plugin);
             pluginInstances.put(pluginId, instance);
         } catch (PyException e) {
             throw new Exception("Failed to import plugin module: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Last-resort discovery for plugins whose {@code __init__.py} exports an instance or a
+     * factory instead of a class. Only objects that really are (or create) a plugin runtime
+     * object are accepted; arbitrary module values are ignored.
+     */
+    private PyObject findPluginInstance(PyObject module, String pluginId, File dir, Python python) {
+        if (module == null || python == null) {
+            return null;
+        }
+        String tag = "Plugin instance discovery [" + pluginId + "]: ";
+        PyObject builtins = python.getBuiltins();
+        PyObject typeClass = builtins.get(PluginsConstants.Settings.TYPE);
+        try {
+            PyObject dict = module.get("__dict__");
+            if (dict != null) {
+                for (Map.Entry<PyObject, PyObject> entry : dict.asMap().entrySet()) {
+                    PyObject value = entry.getValue();
+                    if (value == null) {
+                        continue;
+                    }
+                    try {
+                        if (builtins.callAttr("isinstance", value, typeClass).toBoolean()) {
+                            continue; // classes are handled by findPluginClass
+                        }
+                    } catch (Throwable ignored) {
+                        continue;
+                    }
+                    if (isPluginRuntimeObject(value, python, tag)) {
+                        FileLog.d(tag + "using module-level instance '" + pyToString(entry.getKey()) + "'");
+                        return value;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(tag + "cannot scan module instances", t);
+        }
+        String[] factories = {"create_plugin", "get_plugin", "plugin_factory", "make_plugin"};
+        for (String factoryName : factories) {
+            PyObject factory = module.get(factoryName);
+            if (factory == null) {
+                continue;
+            }
+            try {
+                if (!builtins.callAttr("callable", factory).toBoolean()) {
+                    continue;
+                }
+                PyObject created = null;
+                try {
+                    created = factory.call(dir.getAbsolutePath());
+                } catch (Throwable ignored) {
+                    // try the no-arg form below
+                }
+                if (created == null) {
+                    created = factory.call();
+                }
+                if (created != null && isPluginRuntimeObject(created, python, tag)) {
+                    FileLog.d(tag + "factory '" + factoryName + "' created a plugin instance");
+                    return created;
+                }
+            } catch (Throwable t) {
+                FileLog.e(tag + "factory '" + factoryName + "' failed", t);
+            }
+        }
+        return null;
+    }
+
+    private boolean isPluginRuntimeObject(PyObject value, Python python, String tag) {
+        if (value == null || python == null) {
+            return false;
+        }
+        try {
+            PyObject builtins = python.getBuiltins();
+            if (builtins.callAttr("isinstance", value, builtins.get(PluginsConstants.Settings.TYPE)).toBoolean()) {
+                return false;
+            }
+            if (basePluginClass != null
+                    && builtins.callAttr("isinstance", value, basePluginClass).toBoolean()) {
+                return true;
+            }
+            PyObject elyxClass = loadElyxPluginClass(python, tag);
+            return elyxClass != null
+                    && builtins.callAttr("isinstance", value, elyxClass).toBoolean();
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -1549,7 +1673,20 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         instance.put("error_message", (Object) null);
     }
 
-    private static boolean isElyxPluginClass(PyObject pluginClass, Python python) {
+    /**
+     * Whether the class must be constructed with (pluginId, path) instead of no args. True for real
+     * ElyxPlugin subclasses and for duck-typed classes whose __init__ needs at least two positional
+     * arguments. The signature check is best-effort; instantiation itself has a safe retry chain.
+     */
+    private boolean isElyxPluginClass(PyObject pluginClass, Python python) {
+        if (pluginClass == null || python == null) {
+            return false;
+        }
+        return isTrueElyxPluginClass(pluginClass, python) || classRequiresIdAndPath(pluginClass, python);
+    }
+
+    /** True only for actual elyxcore._plugin.ElyxPlugin subclasses (they accept init(engine, path)). */
+    private static boolean isTrueElyxPluginClass(PyObject pluginClass, Python python) {
         if (pluginClass == null || python == null) {
             return false;
         }
@@ -1560,6 +1697,109 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** Inspects the Python constructor. Returns true when it requires (pluginId, path). */
+    private static boolean classRequiresIdAndPath(PyObject cls, Python python) {
+        if (cls == null || python == null) {
+            return false;
+        }
+        try {
+            PyObject inspect = python.getModule("inspect");
+            PyObject signature = inspect.callAttr("signature", cls);
+            PyObject parameters = signature.get("parameters");
+            if (parameters == null) {
+                return false;
+            }
+            PyObject parameter = inspect.get("Parameter");
+            PyObject empty = parameter.get("empty");
+            PyObject positionalOnly = parameter.get("POSITIONAL_ONLY");
+            PyObject positionalOrKeyword = parameter.get("POSITIONAL_OR_KEYWORD");
+            int required = 0;
+            int index = 0;
+            for (Map.Entry<PyObject, PyObject> entry : parameters.asMap().entrySet()) {
+                if (index++ == 0) {
+                    continue; // self / cls
+                }
+                PyObject param = entry.getValue();
+                PyObject kind = param.get("kind");
+                boolean positional = (positionalOnly != null && pyIdentity(kind, python) == pyIdentity(positionalOnly, python))
+                        || (positionalOrKeyword != null && pyIdentity(kind, python) == pyIdentity(positionalOrKeyword, python));
+                if (!positional) {
+                    continue;
+                }
+                PyObject defaultValue = param.get("default");
+                if (defaultValue == null || pyIdentity(defaultValue, python) == pyIdentity(empty, python)) {
+                    required++;
+                }
+            }
+            FileLog.d("Plugin constructor " + describePyClass(cls) + " requires " + required
+                    + " positional argument(s) beyond self");
+            return required >= 2;
+        } catch (Throwable t) {
+            FileLog.e("Could not inspect constructor of " + describePyClass(cls), t);
+            return false;
+        }
+    }
+
+    /**
+     * Constructs a plugin instance. Introspection decides the first form, but a TypeError always
+     * falls through to the other forms so an unusual __init__ cannot abort activation.
+     */
+    private PyObject instantiatePluginClass(PyObject pluginClass, boolean preferArgs, String pluginId,
+                                            File dir, Python python, String tag) throws Exception {
+        String path = dir != null ? dir.getAbsolutePath() : "";
+        String cls = describePyClass(pluginClass);
+        if (preferArgs) {
+            try {
+                FileLog.d(tag + "Instantiating " + cls + " with (pluginId, path)");
+                return pluginClass.call(pluginId, path);
+            } catch (Throwable first) {
+                if (!isTypeError(first)) {
+                    throw wrapInstantiationError(first);
+                }
+                FileLog.e(tag + "(pluginId, path) failed for " + cls + "; trying no-arg", first);
+                try {
+                    return pluginClass.call();
+                } catch (Throwable second) {
+                    if (!isTypeError(second)) {
+                        throw wrapInstantiationError(second);
+                    }
+                    FileLog.e(tag + "no-arg failed for " + cls + "; trying (pluginId)", second);
+                    return pluginClass.call(pluginId);
+                }
+            }
+        }
+        try {
+            FileLog.d(tag + "Instantiating " + cls + " with no args");
+            return pluginClass.call();
+        } catch (Throwable first) {
+            if (!isTypeError(first)) {
+                throw wrapInstantiationError(first);
+            }
+            FileLog.e(tag + "no-arg failed for " + cls + "; trying (pluginId, path)", first);
+            try {
+                return pluginClass.call(pluginId, path);
+            } catch (Throwable second) {
+                if (!isTypeError(second)) {
+                    throw wrapInstantiationError(second);
+                }
+                FileLog.e(tag + "(pluginId, path) failed for " + cls + "; trying (pluginId)", second);
+                return pluginClass.call(pluginId);
+            }
+        }
+    }
+
+    private static boolean isTypeError(Throwable t) {
+        if (t == null) {
+            return false;
+        }
+        String message = t.getMessage() != null ? t.getMessage() : t.toString();
+        return message != null && message.contains("TypeError");
+    }
+
+    private static Exception wrapInstantiationError(Throwable t) {
+        return t instanceof Exception ? (Exception) t : new RuntimeException(t);
     }
 
     /**
@@ -1677,34 +1917,50 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
     /**
      * Finds the class the host should instantiate for a plugin module.
      *
-     * <p>The SDK helper only accepts classes physically declared in the module, so it rejects the
-     * two layouts used by exteraless plugins: an {@code __init__.py} that re-exports the real class
-     * ({@code from .main import X} / {@code X as Y}) and a class whose name differs from the file
-     * name. We keep the SDK result when it is valid, then fall back to a constrained scan of the
-     * module namespace. Only subclasses of {@link #basePluginClass} that belong to this plugin's
-     * own module/package are eligible, so an imported SDK class such as {@code ElyxPlugin} can
-     * never be instantiated by accident.</p>
+     * <p>exteraless/Elyx plugins ship layouts the SDK helper alone cannot see: a plain class with
+     * lifecycle methods, an ElyxPlugin subclass that is not a BasePlugin, an {@code __init__.py}
+     * that re-exports the class from a differently named submodule, and classes only reachable
+     * through {@code __all__} or a lazy module attribute. Discovery therefore runs in stages:</p>
+     * <ol>
+     *   <li>SDK {@code BasePlugin._findPluginClass} (most-derived class declared in the module);</li>
+     *   <li>scan the module namespace, {@code __all__} and every imported submodule of the plugin
+     *       package for BasePlugin subclasses, ElyxPlugin subclasses and duck-typed classes;</li>
+     *   <li>explicit metadata hint, then name matches, then most-derived/lifecycle fallback.</li>
+     * </ol>
+     * SDK/internal classes are never candidates, so importing e.g. {@code ElyxPlugin} can never
+     * make the host instantiate it by accident. Every stage logs what was found and why a class
+     * was accepted or rejected, so the caller's "Could not find a plugin class" error is explainable.
      */
     private PyObject findPluginClass(PyObject module, String pluginId, File mainFile,
                                      Map<String, String> metadata) {
         Python python = getPython();
-        if (module == null || python == null || basePluginClass == null) {
-            FileLog.e("BasePlugin class is not loaded, cannot find plugin class in "
-                    + (module != null ? module.get("__name__") : "null"));
+        String moduleName = module != null ? pyToString(module.get("__name__")) : null;
+        String tag = "Plugin class discovery [" + (pluginId != null ? pluginId : moduleName) + "]: ";
+        if (module == null || python == null) {
+            FileLog.e(tag + "No module or Python runtime available; cannot discover a plugin class");
             return null;
         }
-        String moduleName = pyToString(module.get("__name__"));
-        String tag = "Plugin class discovery [" + (pluginId != null ? pluginId : moduleName) + "]: ";
+        if (basePluginClass == null) {
+            FileLog.d(tag + "BasePlugin is not loaded; continuing with Elyx/duck-typed discovery only");
+        }
+        PyObject builtins = python.getBuiltins();
+        PyObject typeClass = builtins.get(PluginsConstants.Settings.TYPE);
+        PyObject elyxClass = loadElyxPluginClass(python, tag);
 
         // 1. Preferred: the SDK helper (most-derived class declared in this module itself).
         try {
-            if (basePluginClass.containsKey("_findPluginClass")) {
+            if (basePluginClass != null && basePluginClass.containsKey("_findPluginClass")) {
                 PyObject sdkClass = basePluginClass.callAttr("_findPluginClass", module);
-                if (isUsablePluginClass(sdkClass, python)) {
+                if (sdkClass == null) {
+                    FileLog.d(tag + "SDK found no declared plugin class; scanning re-exports/submodules");
+                } else if (isInternalClass(sdkClass, elyxClass, builtins, python, tag)) {
+                    FileLog.d(tag + "SDK returned internal class " + describePyClass(sdkClass) + "; ignoring it");
+                } else if (isUsablePluginClass(sdkClass, python)) {
                     FileLog.d(tag + "SDK selected " + describePyClass(sdkClass) + " (declared in this module)");
                     return sdkClass;
+                } else {
+                    FileLog.d(tag + "SDK returned " + describePyClass(sdkClass) + " which is not usable");
                 }
-                FileLog.d(tag + "SDK found no declared plugin class; scanning re-exports and aliases");
             } else {
                 FileLog.d(tag + "SDK has no _findPluginClass; scanning module namespace");
             }
@@ -1712,52 +1968,28 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             FileLog.e(tag + "SDK _findPluginClass failed; scanning module namespace", t);
         }
 
-        // 2. Collect every BasePlugin subclass visible from the module namespace, including
-        //    re-exports (from .main import X / X as Y) and names exported through __all__.
+        // 2. Collect candidates from the main module, its __all__, and every imported submodule
+        //    of this plugin (the class may be re-exported from a differently named submodule).
         final List<PyObject> candidates = new ArrayList<>();
         final Map<Long, List<String>> names = new java.util.LinkedHashMap<>();
         final Set<Long> seen = new java.util.HashSet<>();
-        try {
-            PyObject builtins = python.getBuiltins();
-            PyObject typeClass = builtins.get(PluginsConstants.Settings.TYPE);
-            PyObject dict = module.get("__dict__");
-            if (dict == null) {
-                FileLog.e(tag + "module __dict__ is missing");
-                return null;
-            }
-            Map<PyObject, PyObject> namespace = dict.asMap();
-            Set<String> namespaceNames = new java.util.HashSet<>();
-            for (Map.Entry<PyObject, PyObject> entry : namespace.entrySet()) {
-                String attributeName = pyToString(entry.getKey());
-                if (attributeName != null) {
-                    namespaceNames.add(attributeName);
-                }
-                considerPluginClassCandidate(entry.getValue(), attributeName, moduleName, pluginId,
-                        builtins, typeClass, python, candidates, names, seen, tag);
-            }
-            PyObject all = module.get("__all__");
-            if (all != null) {
-                for (PyObject export : all.asList()) {
-                    String exportName = pyToString(export);
-                    if (exportName == null || namespaceNames.contains(exportName)) {
-                        continue;
-                    }
-                    // __all__ may name a lazily resolved attribute (module __getattr__).
-                    try {
-                        considerPluginClassCandidate(module.get(exportName), exportName, moduleName,
-                                pluginId, builtins, typeClass, python, candidates, names, seen, tag);
-                    } catch (Throwable t) {
-                        FileLog.e(tag + "Could not resolve __all__ entry " + exportName, t);
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            FileLog.e(tag + "Failed to scan module namespace", t);
+        final Map<Long, Integer> kinds = new HashMap<>();
+        final Map<Long, Integer> lifecycleCounts = new HashMap<>();
+        final Map<String, PyObject> modules = new LinkedHashMap<>();
+        enqueueModule(modules, module, moduleName, tag);
+        collectImportedSubmodules(modules, pluginId, moduleName, python, tag);
+        for (Map.Entry<String, PyObject> moduleEntry : modules.entrySet()) {
+            scanModule(moduleEntry.getValue(), moduleEntry.getKey(), pluginId, builtins, typeClass,
+                    elyxClass, python, candidates, names, seen, kinds, lifecycleCounts, tag);
         }
         if (candidates.isEmpty()) {
-            FileLog.e(tag + "No BasePlugin subclass found in " + moduleName + " or its re-exports");
+            FileLog.e(tag + "No plugin class found in " + moduleName + " after scanning " + modules.size()
+                    + " module(s) and their __all__ entries: no BasePlugin subclass, ElyxPlugin subclass"
+                    + " or duck-typed plugin class passed validation. Modules: " + modules.keySet());
             return null;
         }
+        FileLog.d(tag + "Collected " + candidates.size() + " candidate(s) from " + modules.size()
+                + " module(s): " + describeCandidates(candidates, kinds, lifecycleCounts, python));
 
         // 3. An explicit class/entry hint in metadata wins over heuristics.
         String hint = metadataClassHint(metadata);
@@ -1782,8 +2014,13 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         //    leading dotted path ("package.HeaderlyM3e").
         List<String> expectedNames = new ArrayList<>();
         addExpectedName(expectedNames, pluginId);
-        addExpectedName(expectedNames, fileModuleName(mainFile));
+        String mainName = fileModuleName(mainFile);
+        addExpectedName(expectedNames, mainName);
         addExpectedName(expectedNames, moduleName);
+        // externaleSS archives conventionally keep the entry class in main.py / Main.py, while
+        // structured plugins may use __init__.py; accept "main" as a last, low-priority hint.
+        addExpectedName(expectedNames, "main");
+        FileLog.d(tag + "Name match candidates: " + expectedNames);
         for (String expected : expectedNames) {
             List<PyObject> matches = new ArrayList<>();
             for (PyObject candidate : candidates) {
@@ -1800,9 +2037,8 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             }
         }
 
-        // 5. No name matched: accept a unique BasePlugin subclass. A plugin may declare an
-        //    intermediate base plus one implementation; pick the most derived one, but refuse to
-        //    guess when several unrelated implementations remain.
+        // 5. No name matched: keep the most-derived classes. A plugin may declare an intermediate
+        //    base plus one implementation; equally derived classes stay ambiguous and are refused.
         List<PyObject> mostDerived = new ArrayList<>();
         for (PyObject candidate : candidates) {
             boolean hasDerivedSibling = false;
@@ -1823,62 +2059,341 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             }
         }
         List<PyObject> finalCandidates = mostDerived.isEmpty() ? candidates : mostDerived;
+        FileLog.d(tag + "Most-derived fallback pool (" + finalCandidates.size() + "): "
+                + describeCandidates(finalCandidates, kinds, lifecycleCounts, python));
+
+        // Prefer an actual BasePlugin candidate over duck-typed ones. When only non-SDK classes
+        // remain, prefer the one exposing the most lifecycle methods (Elyx/duck-typed plugins).
+        boolean hasBasePlugin = false;
+        int bestLifecycle = -1;
+        for (PyObject candidate : finalCandidates) {
+            Integer kind = kinds.get(pyIdentity(candidate, python));
+            Integer lifecycle = lifecycleCounts.get(pyIdentity(candidate, python));
+            if (kind != null && kind == PLUGIN_CLASS_KIND_BASE) {
+                hasBasePlugin = true;
+            } else if (lifecycle != null && lifecycle > bestLifecycle) {
+                bestLifecycle = lifecycle;
+            }
+        }
+        if (!hasBasePlugin && bestLifecycle > 0) {
+            List<PyObject> richest = new ArrayList<>();
+            for (PyObject candidate : finalCandidates) {
+                Integer lifecycle = lifecycleCounts.get(pyIdentity(candidate, python));
+                if (lifecycle != null && lifecycle == bestLifecycle) {
+                    richest.add(candidate);
+                }
+            }
+            FileLog.d(tag + "Lifecycle preference (" + bestLifecycle + " methods) narrowed to "
+                    + describeCandidates(richest, kinds, lifecycleCounts, python));
+            finalCandidates = richest;
+        }
         if (finalCandidates.size() == 1) {
-            FileLog.d(tag + "Unique subclass fallback selected " + describePyClass(finalCandidates.get(0)));
+            FileLog.d(tag + "Fallback selected " + describePyClass(finalCandidates.get(0)));
             return finalCandidates.get(0);
         }
-        StringBuilder rejected = new StringBuilder();
-        for (PyObject candidate : finalCandidates) {
-            if (rejected.length() > 0) {
-                rejected.append(", ");
-            }
-            rejected.append(describePyClass(candidate));
-        }
-        FileLog.e(tag + "Ambiguous plugin classes (" + rejected + ") in " + moduleName
+        FileLog.e(tag + "Ambiguous plugin classes (" + describeCandidates(finalCandidates, kinds,
+                lifecycleCounts, python) + ") in " + moduleName
                 + "; refusing to instantiate an arbitrary class");
         return null;
     }
 
-    /** Adds a candidate only when it is a BasePlugin subclass defined by this plugin itself. */
-    private void considerPluginClassCandidate(PyObject value, String attributeName, String moduleName,
-                                              String pluginId, PyObject builtins, PyObject typeClass,
-                                              Python python, List<PyObject> candidates,
-                                              Map<Long, List<String>> names, Set<Long> seen, String tag) {
+    /** Loads the Elyx base class once so every candidate can be checked against it. */
+    private PyObject loadElyxPluginClass(Python python, String tag) {
+        try {
+            PyObject elyxClass = python.getModule("elyxcore._plugin").get("ElyxPlugin");
+            if (elyxClass == null) {
+                FileLog.d(tag + "elyxcore._plugin.ElyxPlugin is not available; Elyx checks skipped");
+            }
+            return elyxClass;
+        } catch (Throwable t) {
+            FileLog.e(tag + "Could not load ElyxPlugin for subclass checks", t);
+            return null;
+        }
+    }
+
+    /** Adds the module to the scan queue, keyed by its Python __name__. */
+    private static void enqueueModule(Map<String, PyObject> modules, PyObject module,
+                                      String fallbackName, String tag) {
+        if (module == null) {
+            return;
+        }
+        String name = pyToString(module.get("__name__"));
+        if (TextUtils.isEmpty(name)) {
+            name = fallbackName;
+        }
+        if (TextUtils.isEmpty(name)) {
+            name = "module@" + System.identityHashCode(module);
+        }
+        if (!modules.containsKey(name)) {
+            modules.put(name, module);
+            FileLog.d(tag + "Queued module " + name + " for scanning");
+        }
+    }
+
+    /**
+     * __init__.py frequently re-exports the real class from a submodule. Every submodule imported
+     * under elyx_plugins.&lt;id&gt; is registered in sys.modules, so enumerate that prefix here.
+     */
+    private static void collectImportedSubmodules(Map<String, PyObject> modules, String pluginId,
+                                                  String moduleName, Python python, String tag) {
+        try {
+            PyObject sysModules = python.getModule("sys").get("modules");
+            if (sysModules == null) {
+                return;
+            }
+            String prefix = !TextUtils.isEmpty(moduleName) ? moduleName + "." : null;
+            String legacyPrefix = !TextUtils.isEmpty(pluginId) ? pluginId + "." : null;
+            PyObject moduleType = python.getModule("types").get("ModuleType");
+            int added = 0;
+            for (Map.Entry<PyObject, PyObject> entry : sysModules.asMap().entrySet()) {
+                String key = pyToString(entry.getKey());
+                boolean belongs = (prefix != null && key != null && key.startsWith(prefix))
+                        || (legacyPrefix != null && key != null && key.startsWith(legacyPrefix));
+                if (!belongs) {
+                    continue;
+                }
+                PyObject value = entry.getValue();
+                if (value == null || !python.getBuiltins().callAttr("isinstance", value, moduleType).toBoolean()) {
+                    continue;
+                }
+                if (!modules.containsKey(key)) {
+                    modules.put(key, value);
+                    added++;
+                    FileLog.d(tag + "Queued imported submodule " + key);
+                }
+                if (added >= 64) {
+                    FileLog.d(tag + "Submodule scan limit (64) reached for " + moduleName);
+                    break;
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(tag + "Failed to enumerate imported submodules of " + moduleName, t);
+        }
+    }
+
+    /** Scans one module's namespace plus any names resolved lazily through __all__/__getattr__. */
+    private void scanModule(PyObject module, String moduleName, String pluginId, PyObject builtins,
+                            PyObject typeClass, PyObject elyxClass, Python python,
+                            List<PyObject> candidates, Map<Long, List<String>> names, Set<Long> seen,
+                            Map<Long, Integer> kinds, Map<Long, Integer> lifecycleCounts, String tag) {
+        try {
+            PyObject dict = module.get("__dict__");
+            if (dict == null) {
+                FileLog.d(tag + "Module " + moduleName + " has no __dict__; skipping");
+                return;
+            }
+            Map<PyObject, PyObject> namespace = dict.asMap();
+            Set<String> namespaceNames = new java.util.HashSet<>();
+            for (Map.Entry<PyObject, PyObject> entry : namespace.entrySet()) {
+                String attributeName = pyToString(entry.getKey());
+                if (attributeName != null) {
+                    namespaceNames.add(attributeName);
+                }
+                considerCandidate(entry.getValue(), attributeName, moduleName, pluginId, builtins,
+                        typeClass, elyxClass, python, candidates, names, seen, kinds, lifecycleCounts, tag);
+            }
+            PyObject all = module.get("__all__");
+            if (all != null) {
+                for (PyObject export : all.asList()) {
+                    String exportName = pyToString(export);
+                    if (exportName == null || namespaceNames.contains(exportName)) {
+                        continue;
+                    }
+                    // __all__ may name a lazily resolved attribute provided by module __getattr__.
+                    try {
+                        considerCandidate(module.get(exportName), exportName, moduleName, pluginId,
+                                builtins, typeClass, elyxClass, python, candidates, names, seen,
+                                kinds, lifecycleCounts, tag);
+                    } catch (Throwable t) {
+                        FileLog.e(tag + "Could not resolve __all__ entry " + exportName + " in "
+                                + moduleName, t);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            FileLog.e(tag + "Failed to scan module " + moduleName, t);
+        }
+    }
+
+    /**
+     * Accepts SDK subclasses, ElyxPlugin subclasses and duck-typed plugin classes, but only when
+     * they are defined by this plugin and are not SDK/internal classes.
+     */
+    private void considerCandidate(PyObject value, String attributeName, String moduleName,
+                                   String pluginId, PyObject builtins, PyObject typeClass,
+                                   PyObject elyxClass, Python python, List<PyObject> candidates,
+                                   Map<Long, List<String>> names, Set<Long> seen,
+                                   Map<Long, Integer> kinds, Map<Long, Integer> lifecycleCounts,
+                                   String tag) {
         if (value == null) {
             return;
         }
+        long id;
         try {
             if (!builtins.callAttr("isinstance", value, typeClass).toBoolean()) {
                 return;
             }
-            if (!builtins.callAttr("issubclass", value, basePluginClass).toBoolean()) {
-                FileLog.d(tag + "Rejected " + attributeName + ": not a BasePlugin subclass");
-                return;
-            }
+            id = pyIdentity(value, python);
         } catch (Throwable t) {
-            // Not a class at all (or introspection failed) — not a plugin class.
-            return;
+            return; // not a class at all
         }
-        long id = pyIdentity(value, python);
-        if (id == pyIdentity(basePluginClass, python)) {
-            FileLog.d(tag + "Rejected " + attributeName + ": BasePlugin itself");
+        if (isInternalClass(value, elyxClass, builtins, python, tag)) {
+            FileLog.d(tag + "Rejected " + attributeName + " (" + describePyClass(value)
+                    + "): internal/SDK class");
             return;
         }
         String definingModule = pyToString(value.get("__module__"));
         if (!belongsToPlugin(definingModule, moduleName, pluginId)) {
             FileLog.d(tag + "Rejected " + attributeName + " (" + describePyClass(value)
-                    + "): defined in an external module " + definingModule);
+                    + "): defined outside the plugin package (" + definingModule + ")");
             return;
         }
+
+        int kind = -1;
+        try {
+            if (basePluginClass != null && builtins.callAttr("issubclass", value, basePluginClass).toBoolean()) {
+                kind = PLUGIN_CLASS_KIND_BASE;
+            }
+        } catch (Throwable ignored) {
+        }
+        boolean elyxSubclass = false;
+        try {
+            if (elyxClass != null && builtins.callAttr("issubclass", value, elyxClass).toBoolean()) {
+                elyxSubclass = true;
+                if (kind < PLUGIN_CLASS_KIND_ELYX) {
+                    kind = PLUGIN_CLASS_KIND_ELYX;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        int lifecycle = lifecycleMethodCount(value, python);
+        if (kind < 0 && (elyxSubclass || lifecycle > 0 || hasPluginIdentity(value, python))) {
+            kind = PLUGIN_CLASS_KIND_DUCK;
+        }
+        if (kind < 0) {
+            FileLog.d(tag + "Rejected " + attributeName + " (" + describePyClass(value)
+                    + "): not a BasePlugin/ElyxPlugin subclass and no lifecycle methods or plugin metadata");
+            return;
+        }
+
         if (seen.add(id)) {
             candidates.add(value);
             names.put(id, new ArrayList<String>());
-            FileLog.d(tag + "Candidate " + attributeName + " -> " + describePyClass(value));
+            kinds.put(id, kind);
+            lifecycleCounts.put(id, lifecycle);
+            FileLog.d(tag + "Candidate " + attributeName + " -> " + describePyClass(value)
+                    + " [kind=" + kindName(kind) + ", lifecycleMethods=" + lifecycle
+                    + ", definedIn=" + definingModule + "]");
+        } else {
+            // The same class may be reachable through several aliases; keep the strongest
+            // classification seen for it (aliases can expose different MRO/lifecycle views).
+            Integer previousKind = kinds.get(id);
+            if (previousKind != null && kind > previousKind) {
+                kinds.put(id, kind);
+            }
+            Integer previousLifecycle = lifecycleCounts.get(id);
+            if (previousLifecycle != null && lifecycle > previousLifecycle) {
+                lifecycleCounts.put(id, lifecycle);
+            }
         }
         List<String> aliases = names.get(id);
         if (aliases != null && attributeName != null && !aliases.contains(attributeName)) {
             aliases.add(attributeName);
         }
+    }
+
+    /** Counts the lifecycle methods a (possibly duck-typed) class exposes. */
+    private static int lifecycleMethodCount(PyObject cls, Python python) {
+        int count = 0;
+        for (String method : PLUGIN_LIFECYCLE_METHODS) {
+            try {
+                if (python.getBuiltins().callAttr("hasattr", cls, method).toBoolean()) {
+                    count++;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return count;
+    }
+
+    /** Duck-typed classes often declare plugin_id/id and name as class attributes. */
+    private static boolean hasPluginIdentity(PyObject cls, Python python) {
+        try {
+            PyObject builtins = python.getBuiltins();
+            boolean hasId = builtins.callAttr("hasattr", cls, "plugin_id").toBoolean()
+                    || builtins.callAttr("hasattr", cls, "id").toBoolean();
+            return hasId && builtins.callAttr("hasattr", cls, "name").toBoolean();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Never hand SDK/internal classes to the host, even if a plugin re-exports them. */
+    private boolean isInternalClass(PyObject cls, PyObject elyxClass, PyObject builtins, Python python,
+                                    String tag) {
+        if (cls == null) {
+            return true;
+        }
+        try {
+            if (!builtins.callAttr("isinstance", cls, builtins.get(PluginsConstants.Settings.TYPE)).toBoolean()) {
+                return true;
+            }
+        } catch (Throwable t) {
+            return true;
+        }
+        long id = pyIdentity(cls, python);
+        if (basePluginClass != null && id == pyIdentity(basePluginClass, python)) {
+            return true;
+        }
+        if (elyxClass != null && id == pyIdentity(elyxClass, python)) {
+            return true;
+        }
+        String definingModule = pyToString(cls.get("__module__"));
+        return isForbiddenModule(definingModule);
+    }
+
+    private static boolean isForbiddenModule(String definingModule) {
+        if (TextUtils.isEmpty(definingModule)) {
+            return false;
+        }
+        String name = definingModule.trim();
+        for (String prefix : INTERNAL_PYTHON_MODULES) {
+            if (name.equals(prefix) || name.startsWith(prefix + ".")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String kindName(int kind) {
+        switch (kind) {
+            case PLUGIN_CLASS_KIND_BASE:
+                return "BasePlugin";
+            case PLUGIN_CLASS_KIND_ELYX:
+                return "ElyxPlugin";
+            case PLUGIN_CLASS_KIND_DUCK:
+                return "duck-typed";
+            default:
+                return "unknown";
+        }
+    }
+
+    private static String describeCandidates(List<PyObject> candidates, Map<Long, Integer> kinds,
+                                             Map<Long, Integer> lifecycleCounts, Python python) {
+        StringBuilder result = new StringBuilder();
+        for (PyObject candidate : candidates) {
+            if (result.length() > 0) {
+                result.append(", ");
+            }
+            long id = pyIdentity(candidate, python);
+            Integer kind = kinds.get(id);
+            Integer lifecycle = lifecycleCounts.get(id);
+            result.append(describePyClass(candidate)).append('{')
+                    .append(kindName(kind == null ? -1 : kind))
+                    .append(", lifecycle=").append(lifecycle == null ? 0 : lifecycle)
+                    .append('}');
+        }
+        return result.toString();
     }
 
     private boolean isUsablePluginClass(PyObject cls, Python python) {

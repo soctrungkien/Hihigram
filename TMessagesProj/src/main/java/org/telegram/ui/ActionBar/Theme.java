@@ -4308,11 +4308,26 @@ public class Theme {
 
     public static Drawable createEmojiIconSelectorDrawable(Context context, int resource, int defaultColor, int pressedColor) {
         Resources resources = IconsResources.wrap(context.getResources());
-        Drawable defaultDrawable = resources.getDrawable(resource).mutate();
+        Drawable defaultDrawable = resources.getDrawable(resource);
+        if (defaultDrawable == null) {
+            defaultDrawable = context.getResources().getDrawable(resource);
+        }
+        if (defaultDrawable == null) {
+            FileLog.e("Theme: no drawable for selector " + resource + "; icon would be blank");
+            return null;
+        }
+        defaultDrawable = defaultDrawable.mutate();
         if (defaultColor != 0) {
             defaultDrawable.setColorFilter(new PorterDuffColorFilter(defaultColor, PorterDuff.Mode.MULTIPLY));
         }
-        Drawable pressedDrawable = resources.getDrawable(resource).mutate();
+        Drawable pressedDrawable = resources.getDrawable(resource);
+        if (pressedDrawable == null) {
+            pressedDrawable = context.getResources().getDrawable(resource);
+        }
+        if (pressedDrawable == null) {
+            pressedDrawable = defaultDrawable;
+        }
+        pressedDrawable = pressedDrawable.mutate();
         if (pressedColor != 0) {
             pressedDrawable.setColorFilter(new PorterDuffColorFilter(pressedColor, PorterDuff.Mode.MULTIPLY));
         }
@@ -4335,9 +4350,24 @@ public class Theme {
 
     public static Drawable createEditTextDrawable(Context context, int color, int colorActivated) {
         Resources resources = IconsResources.wrap(context.getResources());
-        Drawable defaultDrawable = resources.getDrawable(R.drawable.search_dark).mutate();
+        Drawable defaultDrawable = resources.getDrawable(R.drawable.search_dark);
+        if (defaultDrawable == null) {
+            defaultDrawable = context.getResources().getDrawable(R.drawable.search_dark);
+        }
+        if (defaultDrawable == null) {
+            FileLog.e("Theme: no drawable for search field; icon would be blank");
+            return null;
+        }
+        defaultDrawable = defaultDrawable.mutate();
         defaultDrawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
-        Drawable pressedDrawable = resources.getDrawable(R.drawable.search_dark_activated).mutate();
+        Drawable pressedDrawable = resources.getDrawable(R.drawable.search_dark_activated);
+        if (pressedDrawable == null) {
+            pressedDrawable = context.getResources().getDrawable(R.drawable.search_dark_activated);
+        }
+        if (pressedDrawable == null) {
+            pressedDrawable = defaultDrawable;
+        }
+        pressedDrawable = pressedDrawable.mutate();
         pressedDrawable.setColorFilter(new PorterDuffColorFilter(colorActivated, PorterDuff.Mode.MULTIPLY));
         StateListDrawable stateListDrawable = new StateListDrawable() {
             @Override
@@ -4425,11 +4455,26 @@ public class Theme {
 
     public static Drawable createSimpleSelectorDrawable(Context context, int resource, int defaultColor, int pressedColor) {
         Resources resources = IconsResources.wrap(context.getResources());
-        Drawable defaultDrawable = resources.getDrawable(resource).mutate();
+        Drawable defaultDrawable = resources.getDrawable(resource);
+        if (defaultDrawable == null) {
+            defaultDrawable = context.getResources().getDrawable(resource);
+        }
+        if (defaultDrawable == null) {
+            FileLog.e("Theme: no drawable for selector " + resource + "; icon would be blank");
+            return null;
+        }
+        defaultDrawable = defaultDrawable.mutate();
         if (defaultColor != 0) {
             defaultDrawable.setColorFilter(new PorterDuffColorFilter(defaultColor, PorterDuff.Mode.MULTIPLY));
         }
-        Drawable pressedDrawable = resources.getDrawable(resource).mutate();
+        Drawable pressedDrawable = resources.getDrawable(resource);
+        if (pressedDrawable == null) {
+            pressedDrawable = context.getResources().getDrawable(resource);
+        }
+        if (pressedDrawable == null) {
+            pressedDrawable = defaultDrawable;
+        }
+        pressedDrawable = pressedDrawable.mutate();
         if (pressedColor != 0) {
             pressedDrawable.setColorFilter(new PorterDuffColorFilter(pressedColor, PorterDuff.Mode.MULTIPLY));
         }
@@ -8850,6 +8895,32 @@ public class Theme {
             return null;
         }
         drawable = drawable.mutate();
+        if (drawable == null) {
+            FileLog.e("Theme: drawable for resId " + resId + " could not be mutated; icon would be blank");
+            return null;
+        }
+        // A wrapped resource must never hand out a drawable backed by a recycled bitmap.
+        if (drawable instanceof BitmapDrawable) {
+            Bitmap bitmap = ((BitmapDrawable) drawable).getBitmap();
+            if (bitmap == null || bitmap.isRecycled()) {
+                FileLog.e("Theme: drawable for resId " + resId + " wraps a recycled bitmap; reloading original");
+                drawable = null;
+                try {
+                    if (resources != null) {
+                        drawable = resources.getDrawable(resId);
+                    }
+                } catch (Throwable e) {
+                    FileLog.e("Theme: cannot reload original drawable for resId " + resId, e);
+                }
+                if (drawable == null) {
+                    return null;
+                }
+                drawable = drawable.mutate();
+                if (drawable == null) {
+                    return null;
+                }
+            }
+        }
         drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
         return drawable;
     }

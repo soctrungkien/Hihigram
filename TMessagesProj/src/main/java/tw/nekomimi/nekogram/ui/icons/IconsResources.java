@@ -3,6 +3,7 @@ package tw.nekomimi.nekogram.ui.icons;
 import android.annotation.SuppressLint;
 import android.content.res.Configuration;
 import android.content.res.Resources;
+import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.util.LruCache;
 
@@ -177,22 +178,50 @@ public class IconsResources extends Resources {
             if (!manager.hasIcon(name)) {
                 return null;
             }
+            if (IconPackManager.isBlacklisted(name)) {
+                logProblemOnce("pack-blacklist|" + name, "pack declares '" + name
+                        + "' but it is blacklisted; keeping the original drawable");
+                return null;
+            }
             // Size the replacement like the icon it overlays (builtin variant if selected).
-            int width = 0;
-            int height = 0;
+            // A missing hint must never become a 0x0 request: that is what makes a pack
+            // bitmap render tiny/blank in the host ImageView. Fall back to density 0 and
+            // finally to a 24dp default instead.
+            Drawable base = null;
             try {
-                Drawable base = getOriginalDrawableForDensity(mapped, density, theme);
-                if (base != null) {
-                    width = base.getIntrinsicWidth();
-                    height = base.getIntrinsicHeight();
-                }
+                base = getOriginalDrawableForDensity(mapped, density, theme);
             } catch (Throwable ignored) {
-                // No size hint: the manager falls back to the bitmap's own size.
+            }
+            if (base == null && mapped != id) {
+                try {
+                    base = getOriginalDrawableForDensity(id, density, theme);
+                } catch (Throwable ignored) {
+                }
+            }
+            int width = base != null ? base.getIntrinsicWidth() : 0;
+            int height = base != null ? base.getIntrinsicHeight() : 0;
+            int defaultSize = Math.max(1, Math.round(24 * getDisplayMetrics().density));
+            if (width <= 0) {
+                width = base != null && base.getBounds().width() > 0 ? base.getBounds().width() : defaultSize;
+            }
+            if (height <= 0) {
+                height = base != null && base.getBounds().height() > 0 ? base.getBounds().height() : defaultSize;
+            }
+            if (isUnsafeToReplace(base)) {
+                // Replacing an animated or stretchable drawable with a static bitmap breaks
+                // its contract (and often renders nothing): keep the original.
+                logProblemOnce("pack-type|" + name, "pack declares '" + name
+                        + "' but the original is an animated/nine-patch drawable; keeping it");
+                return null;
             }
             Drawable replacement = manager.getDrawable(this, name, density, width, height);
             if (replacement == null) {
                 logProblemOnce("pack|" + name, "pack declares '" + name
                         + "' but no drawable could be loaded; falling through to builtin/original");
+            } else if (replacement.getIntrinsicWidth() <= 0 || replacement.getIntrinsicHeight() <= 0) {
+                logProblemOnce("pack-size|" + name, "pack drawable for '" + name
+                        + "' has suspicious size " + replacement.getIntrinsicWidth() + "x"
+                        + replacement.getIntrinsicHeight() + "; icon may render blank");
             }
             return replacement;
         } catch (Throwable e) {
@@ -200,6 +229,17 @@ public class IconsResources extends Resources {
                     "cannot resolve pack icon '" + name + "' (id=" + hex(id) + ")", e);
             return null;
         }
+    }
+
+    private static boolean isUnsafeToReplace(Drawable drawable) {
+        if (drawable == null) {
+            return false;
+        }
+        return drawable instanceof android.graphics.drawable.AnimationDrawable
+                || drawable instanceof android.graphics.drawable.AnimatedStateListDrawable
+                || drawable instanceof android.graphics.drawable.NinePatchDrawable
+                || (android.os.Build.VERSION.SDK_INT >= 21
+                        && drawable instanceof android.graphics.drawable.AnimatedVectorDrawable);
     }
 
     private void logProblemOnce(String key, String message) {
@@ -257,7 +297,16 @@ public class IconsResources extends Resources {
             constantStates.remove(key);
         }
         Drawable drawable = super.getDrawableForDensity(id, density, theme);
+        if (drawable == null && density != 0) {
+            // A resource often exists only in the default bucket. Android returns null for a
+            // missing density-specific entry; callers then set ImageView.setImageDrawable(null)
+            // and the icon vanishes. Always fall back to the density-0 lookup via super
+            // (super.* never re-enters this wrapper's resolution chain).
+            drawable = super.getDrawableForDensity(id, 0, theme);
+        }
         if (drawable == null) {
+            logProblemOnce("original|" + id, "no drawable at all for '" + nameOf(id)
+                    + "' (id=" + hex(id) + "); the icon will be blank");
             return null;
         }
         Drawable.ConstantState loaded = drawable.getConstantState();
@@ -275,8 +324,26 @@ public class IconsResources extends Resources {
     private Drawable newStateDrawable(Drawable.ConstantState state, @Nullable Theme theme) {
         try {
             Drawable drawable = theme == null ? state.newDrawable(this) : state.newDrawable(this, theme);
+            if (drawable == null) {
+                return null;
+            }
+            // A state instantiated without valid bounds renders nothing; reject it so the
+            // caller re-loads a fresh drawable instead of handing out a blank one.
+            if (drawable.getIntrinsicWidth() <= 0 && drawable.getBounds().width() <= 0) {
+                return null;
+            }
             // Never hand out the shared instance: callers apply colour filters and bounds.
-            return drawable == null ? null : drawable.mutate();
+            Drawable mutated = drawable.mutate();
+            if (mutated == null) {
+                return null;
+            }
+            if (mutated instanceof android.graphics.drawable.BitmapDrawable) {
+                Bitmap bitmap = ((android.graphics.drawable.BitmapDrawable) mutated).getBitmap();
+                if (bitmap == null || bitmap.isRecycled()) {
+                    return null;
+                }
+            }
+            return mutated;
         } catch (Throwable e) {
             FileLog.e("IconsResources: cannot instantiate cached drawable state", e);
             return null;

@@ -506,39 +506,47 @@ public final class IconPackManager {
         }
     }
 
+    /**
+     * Locates one metadata path inside an archive. Fallbacks are intentionally strict:
+     * exact path, then case-insensitive full path, then same-basename ONLY when the whole
+     * archive contains exactly one such file. Picking arbitrarily among several candidates
+     * (a mask next to the real icon, or the same name in different directories) produced
+     * blank and wrongly-themed icons.
+     */
     private static ZipEntry findEntry(ZipFile zip, String path) {
         if (path == null || path.isEmpty()) {
             return null;
         }
         ZipEntry direct = zip.getEntry(path);
-        if (direct != null) {
-            return direct;
+        if (direct != null && !direct.isDirectory()) {
+            return isBlacklistedFile(direct.getName()) ? null : direct;
         }
-        String normalized = path.replace('\\', '/').toLowerCase(Locale.ROOT);
-        String suffix = "/" + normalized;
-        String baseName = fileNameOf(normalized);
-        ZipEntry suffixMatch = null;
+        String normalized = normalizeLookupPath(path);
         ZipEntry baseMatch = null;
-        int bestLength = Integer.MAX_VALUE;
+        int baseMatches = 0;
         Enumeration<? extends ZipEntry> entries = zip.entries();
         while (entries.hasMoreElements()) {
             ZipEntry entry = entries.nextElement();
             if (entry.isDirectory()) {
                 continue;
             }
-            String name = entry.getName().replace('\\', '/').toLowerCase(Locale.ROOT);
+            String name = normalizeLookupPath(entry.getName());
             if (name.equals(normalized)) {
-                return entry;
+                return isBlacklistedFile(entry.getName()) ? null : entry;
             }
-            if (name.endsWith(suffix) && name.length() < bestLength) {
-                bestLength = name.length();
-                suffixMatch = entry;
-            }
-            if (baseMatch == null && fileNameOf(name).equals(baseName)) {
+            if (fileNameOf(name).equals(fileNameOf(normalized)) && !isBlacklistedFile(entry.getName())) {
                 baseMatch = entry;
+                baseMatches++;
             }
         }
-        return suffixMatch != null ? suffixMatch : baseMatch;
+        if (baseMatches == 1) {
+            return baseMatch;
+        }
+        if (baseMatches > 1) {
+            FileLog.e("IconPackManager: ambiguous preview path '" + path
+                    + "' matches " + baseMatches + " files; not substituting");
+        }
+        return null;
     }
 
     // ---- Install / delete ----
@@ -762,6 +770,11 @@ public final class IconPackManager {
             if (relative == null) {
                 continue;
             }
+            if (!pack.icons.containsKey(resourceName)) {
+                logProblemOnce("alias|" + resourceName + '|' + pack.id,
+                        "no direct pack entry for '" + resourceName + "'; using alias '"
+                                + RESOURCE_ALIASES.get(resourceName) + "' of pack '" + pack.id + "'");
+            }
             File file = resolveFile(pack, relative, densityToUse);
             if (file == null) {
                 logProblemOnce(pack.id + '|' + relative + "|missing",
@@ -788,11 +801,12 @@ public final class IconPackManager {
     }
 
     /**
-     * Resolves a metadata path against the installed pack directory. Exact matches are
-     * used as-is; otherwise the pack is indexed once and matched case-insensitively, by
-     * path suffix and finally by file name, so a pack built with different folder names,
-     * casing or density folders still works. Results (including misses) are cached until
-     * the next {@link #reload()}.
+     * Resolves a metadata path against the installed pack directory. The priority is
+     * strict: exact path, then case-insensitive full path, then same-basename ONLY when the
+     * whole pack contains exactly one such file. Arbitrary suffix/basename substitution
+     * across directories used to pick masks or same-named files with a different meaning,
+     * which is a major cause of missing/blank icons. Results (including misses) are cached
+     * until the next {@link #reload()}.
      */
     private File resolveFile(Pack pack, String relative, int density) {
         if (pack == null || relative == null || relative.isEmpty()) {
@@ -808,17 +822,32 @@ public final class IconPackManager {
         File root = pack.dir;
         if (root != null && root.isDirectory()) {
             File exact = new File(root, relative);
-            if (exact.isFile()) {
+            if (exact.isFile() && !isBlacklistedFile(exact)) {
                 result = exact;
             } else {
                 Map<String, File> index = getPackIndex(pack);
-                String lower = relative.toLowerCase(Locale.ROOT);
-                result = index.get(lower);
-                if (result == null) {
-                    result = bestMatch(index, lower, density, false);
-                }
-                if (result == null) {
-                    result = bestMatch(index, lower, density, true);
+                String lower = normalizeLookupPath(relative);
+                File caseInsensitive = index.get(lower);
+                if (caseInsensitive != null && !isBlacklistedFile(caseInsensitive)) {
+                    result = caseInsensitive;
+                } else {
+                    String baseName = fileNameOf(lower);
+                    File baseMatch = null;
+                    int baseMatches = 0;
+                    for (Map.Entry<String, File> entry : index.entrySet()) {
+                        if (fileNameOf(entry.getKey()).equals(baseName)
+                                && !isBlacklistedFile(entry.getValue())) {
+                            baseMatch = entry.getValue();
+                            baseMatches++;
+                        }
+                    }
+                    if (baseMatches == 1) {
+                        result = baseMatch;
+                    } else if (baseMatches > 1) {
+                        logProblemOnce(pack.id + '|' + relative + "|ambiguous",
+                                "icon path '" + relative + "' of pack '" + pack.id
+                                        + "' matches " + baseMatches + " files by name; not substituting");
+                    }
                 }
             }
         }
@@ -828,31 +857,8 @@ public final class IconPackManager {
         return result;
     }
 
-    /** Picks the closest path among suffix (or basename) matches, preferring the right density. */
-    private static File bestMatch(Map<String, File> index, String lowerRelative, int density,
-                                  boolean byBasename) {
-        String suffix = "/" + lowerRelative;
-        String baseName = fileNameOf(lowerRelative);
-        File best = null;
-        int bestScore = Integer.MAX_VALUE;
-        int bestLength = Integer.MAX_VALUE;
-        for (Map.Entry<String, File> entry : index.entrySet()) {
-            String path = entry.getKey();
-            boolean matches = byBasename
-                    ? fileNameOf(path).equals(baseName)
-                    : path.endsWith(suffix);
-            if (!matches) {
-                continue;
-            }
-            int score = densityScore(path, density);
-            int length = path.length();
-            if (score < bestScore || (score == bestScore && length < bestLength)) {
-                bestScore = score;
-                bestLength = length;
-                best = entry.getValue();
-            }
-        }
-        return best;
+    private static String normalizeLookupPath(String path) {
+        return path.replace('\\', '/').toLowerCase(Locale.ROOT);
     }
 
     private static String fileNameOf(String path) {
@@ -860,35 +866,18 @@ public final class IconPackManager {
         return slash < 0 ? path : path.substring(slash + 1);
     }
 
-    /** Distance between the density qualifier in a path and the requested density. */
-    private static int densityScore(String path, int density) {
-        int best = Integer.MAX_VALUE;
-        for (String part : path.split("/")) {
-            int dpi = densityOfQualifier(part);
-            if (dpi > 0) {
-                best = Math.min(best, Math.abs(dpi - density));
-            }
-        }
-        // No qualifier means the default density bucket.
-        return best == Integer.MAX_VALUE ? Math.abs(160 - density) : best;
+    /** Never let a pack replace a resource that must keep its concrete drawable type. */
+    private static boolean isBlacklistedFile(File file) {
+        return file != null && isBlacklistedFile(file.getName());
     }
 
-    private static int densityOfQualifier(String part) {
-        if (part.endsWith("-xxxhdpi")) return 640;
-        if (part.endsWith("-xxhdpi")) return 480;
-        if (part.endsWith("-xhdpi")) return 320;
-        if (part.endsWith("-hdpi") && !part.endsWith("-nodpi")) return 240;
-        if (part.endsWith("-mdpi")) return 160;
-        if (part.endsWith("-ldpi")) return 120;
-        switch (part) {
-            case "xxxhdpi": return 640;
-            case "xxhdpi": return 480;
-            case "xhdpi": return 320;
-            case "hdpi": return 240;
-            case "mdpi": return 160;
-            case "ldpi": return 120;
+    private static boolean isBlacklistedFile(String fileName) {
+        if (fileName == null) {
+            return false;
         }
-        return 0;
+        int dot = fileName.lastIndexOf('.');
+        String name = dot >= 0 ? fileName.substring(0, dot) : fileName;
+        return isBlacklisted(name);
     }
 
     /** Lowercase relative path -> file for a pack, built lazily and cached. */
@@ -980,20 +969,26 @@ public final class IconPackManager {
     /** Android vector/layer-list/selector XML, inflated and cached as a ConstantState. */
     private Drawable loadXmlDrawable(String packId, String relative, File file, int density,
                                      int targetWidth, int targetHeight, Resources resources) {
-        String key = packId + '|' + relative + '|' + density + '|' + targetWidth + 'x' + targetHeight;
         Resources target = resources != null ? resources : ApplicationLoader.applicationContext.getResources();
+        // A ConstantState can carry the resources/theme it was inflated with. Including the
+        // requesting Resources identity keeps states from two activities/themes apart.
+        String key = packId + '|' + relative + '|' + density + '|' + targetWidth + 'x' + targetHeight
+                + '|' + System.identityHashCode(target);
         synchronized (this) {
             Drawable.ConstantState state = drawableCache.get(key);
             if (state != null) {
-                Drawable cached = state.newDrawable(target);
+                Drawable cached = instantiateState(state, target);
                 if (cached != null) {
-                    return cached.mutate();
+                    return cached;
                 }
+                drawableCache.remove(key);
             }
         }
         // A drawable that references itself would otherwise inflate forever.
         Set<String> inflating = INFLATING.get();
         if (!inflating.add(key)) {
+            logProblemOnce(packId + '|' + relative + "|recursive",
+                    "XML icon '" + relative + "' of pack '" + packId + "' references itself; skipping");
             return null;
         }
         Drawable drawable;
@@ -1010,11 +1005,23 @@ public final class IconPackManager {
         }
         Drawable.ConstantState state = drawable.getConstantState();
         if (state != null && !state.canApplyTheme()) {
+            // Cache a pristine template; each caller gets its own mutated instance below.
             synchronized (this) {
                 drawableCache.put(key, state);
             }
         }
-        return drawable;
+        Drawable result = drawable.mutate();
+        return result != null ? result : drawable;
+    }
+
+    private static Drawable instantiateState(Drawable.ConstantState state, Resources resources) {
+        try {
+            Drawable drawable = state.newDrawable(resources);
+            return drawable == null ? null : drawable.mutate();
+        } catch (Throwable e) {
+            FileLog.e("IconPackManager: cannot instantiate cached XML drawable state", e);
+            return null;
+        }
     }
 
     private static Drawable inflateXmlDrawable(File file, Resources resources) {
@@ -1039,8 +1046,13 @@ public final class IconPackManager {
         try {
             XmlPullParser parser = xmlParser(data);
             if (parser != null) {
-                return Drawable.createFromXml(resources, parser);
+                Drawable drawable = Drawable.createFromXml(resources, parser);
+                if (drawable == null) {
+                    FileLog.e("IconPackManager: XML drawable inflated to null drawable");
+                }
+                return drawable;
             }
+            FileLog.e("IconPackManager: XML drawable has no root element");
         } catch (Throwable e) {
             FileLog.e("IconPackManager: cannot inflate XML drawable", e);
         }

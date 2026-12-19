@@ -87,24 +87,32 @@ public class StickerSizePreviewMessagesCell extends LinearLayout {
         message.id = 1;
         message.media = new TLRPC.TL_messageMediaDocument();
         message.media.flags = 1;
-        message.media.document = new TLRPC.TL_document();
-        message.media.document.mime_type = "image/webp";
-        message.media.document.file_reference = new byte[0];
-        message.media.document.access_hash = 0;
-        message.media.document.date = date;
-        TLRPC.TL_documentAttributeSticker attributeSticker = new TLRPC.TL_documentAttributeSticker();
-        attributeSticker.alt = "🐱";
-        message.media.document.attributes.add(attributeSticker);
-        TLRPC.TL_documentAttributeImageSize attributeImageSize = new TLRPC.TL_documentAttributeImageSize();
-        attributeImageSize.h = 512;
-        attributeImageSize.w = 512;
-        message.media.document.attributes.add(attributeImageSize);
+        // Prefer the real sticker shown in the update dialog; fall back to the local
+        // placeholder document when no update sticker has been loaded yet.
+        TLRPC.Document updateSticker = org.telegram.ui.Components.UpdateAppAlertDialog.lastSticker;
+        if (updateSticker != null && updateSticker.id != 0) {
+            message.media.document = updateSticker;
+        } else {
+            TLRPC.TL_document placeholder = new TLRPC.TL_document();
+            placeholder.mime_type = "image/webp";
+            placeholder.file_reference = new byte[0];
+            placeholder.access_hash = 0;
+            placeholder.date = date;
+            TLRPC.TL_documentAttributeSticker attributeSticker = new TLRPC.TL_documentAttributeSticker();
+            attributeSticker.alt = "🐱";
+            placeholder.attributes.add(attributeSticker);
+            TLRPC.TL_documentAttributeImageSize attributeImageSize = new TLRPC.TL_documentAttributeImageSize();
+            attributeImageSize.h = 512;
+            attributeImageSize.w = 512;
+            placeholder.attributes.add(attributeImageSize);
+            message.media.document = placeholder;
+        }
         message.message = "";
         message.out = true;
         message.peer_id = new TLRPC.TL_peerUser();
         message.peer_id.user_id = 0;
         messageObjects[0] = new MessageObject(UserConfig.selectedAccount, message, true, false);
-        messageObjects[0].useCustomPhoto = true;
+        messageObjects[0].useCustomPhoto = updateSticker == null || updateSticker.id == 0;
         messageObjects[0].skipAyuFiltering = true;
 
         message = new TLRPC.TL_message();

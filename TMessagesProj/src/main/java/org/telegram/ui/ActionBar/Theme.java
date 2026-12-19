@@ -8823,13 +8823,33 @@ public class Theme {
         if (context == null) {
             return null;
         }
-        Drawable drawable;
+        Drawable drawable = null;
+        Resources resources = context.getResources();
+        // wrap() is a no-op when the context already resolves through IconsResources
+        // (LaunchActivity installs its own wrapper), so this can never double-wrap.
+        Resources wrapped = IconsResources.wrap(resources);
         try {
-            // wrap() is a no-op when the context already resolves through IconsResources.
-            drawable = IconsResources.wrap(context.getResources()).getDrawable(resId).mutate();
+            if (wrapped != null) {
+                drawable = wrapped.getDrawable(resId);
+            }
         } catch (Throwable e) {
-            drawable = context.getResources().getDrawable(resId).mutate();
+            FileLog.e("Theme: cannot load themed drawable through icon chain", e);
         }
+        if (drawable == null) {
+            // A failed layer must fall through to the original resource, not render blank.
+            try {
+                if (resources != null) {
+                    drawable = resources.getDrawable(resId);
+                }
+            } catch (Throwable e) {
+                FileLog.e("Theme: cannot load original drawable for resId " + resId, e);
+            }
+        }
+        if (drawable == null) {
+            FileLog.e("Theme: no drawable at all for resId " + resId + "; icon would be blank");
+            return null;
+        }
+        drawable = drawable.mutate();
         drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
         return drawable;
     }

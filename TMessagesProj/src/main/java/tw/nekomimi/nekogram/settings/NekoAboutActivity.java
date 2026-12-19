@@ -44,6 +44,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
     private int linksHeaderRow;
     private int channelRow;
     private int chatRow;
+    private int authorRow;
     private int botRow;
     private int sourceCodeRow;
     private int datacenterStatusRow;
@@ -67,6 +68,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         linksHeaderRow = addRow();
         channelRow = addRow();
         chatRow = addRow();
+        authorRow = addRow();
         botRow = addRow();
         sourceCodeRow = addRow();
         datacenterStatusRow = addRow();
@@ -127,6 +129,8 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
             MessagesController.getInstance(currentAccount).openByUserName("Hihi_E_Button", NekoAboutActivity.this, 1);
         } else if (position == chatRow) {
             MessagesController.getInstance(currentAccount).openByUserName("ChatWith_Hihi", NekoAboutActivity.this, 1);
+        } else if (position == authorRow) {
+            MessagesController.getInstance(currentAccount).openByUserName("realknoname", NekoAboutActivity.this, 1);
         } else if (position == botRow) {
             Browser.openUrl(getParentActivity(), "https://t.me/hihigrambot");
         } else if (position == sourceCodeRow) {
@@ -140,6 +144,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         linksHeaderRow += 2;
         channelRow += 2;
         chatRow += 2;
+        authorRow += 2;
         botRow += 2;
         sourceCodeRow += 2;
         datacenterStatusRow += 2;
@@ -151,6 +156,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
         linksHeaderRow -= 2;
         channelRow -= 2;
         chatRow -= 2;
+        authorRow -= 2;
         botRow -= 2;
         sourceCodeRow -= 2;
         datacenterStatusRow -= 2;
@@ -257,6 +263,8 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
                         textCell.setTextAndValueAndIcon(getString(R.string.NagramXForkChannel), "@Hihi_E_Button", R.drawable.msg_channel, true);
                     } else if (position == chatRow) {
                         textCell.setTextAndValueAndIcon(getString(R.string.OfficialGroupChat), "@ChatWith_Hihi", R.drawable.msg_viewchats, true);
+                    } else if (position == authorRow) {
+                        textCell.setTextAndValueAndIcon(getString(R.string.HihigramAboutAuthor), "@realknoname", R.drawable.msg_contact, true);
                     } else if (position == botRow) {
                         textCell.setTextAndValueAndIcon(getString(R.string.HihigramBot), "@hihigrambot", R.drawable.msg_bots, true);
                     } else if (position == sourceCodeRow) {

@@ -57,6 +57,7 @@ public class UpdateAppAlertDialog extends BottomSheet {
         super(activity, false);
         this.location = new int[2];
         this.appUpdate = appUpdate;
+        org.telegram.ui.Components.UpdateAppAlertDialog.lastSticker = appUpdate != null ? appUpdate.sticker : null;
         this.accountNum = accountNum;
         fixNavigationBar();
         setApplyTopPadding(false);

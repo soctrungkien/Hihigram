@@ -428,6 +428,16 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         titleTextView.setRightDrawableOutside(!isCentered());
         titleTextView.setScrollNonFitText(isCentered());
         titleTextView.setPadding(0, dp(6), 0, dp(12));
+        // Tapping the Hihigram badge shows a short explanation (works for any badge slot).
+        titleTextView.setAnyRightDrawableOnClick(v -> {
+            BaseFragment fragment = parentFragment != null ? parentFragment : baseFragment;
+            if (fragment == null || fragment.getParentActivity() == null) {
+                return;
+            }
+            org.telegram.ui.Components.BulletinFactory.of(fragment)
+                    .createErrorBulletin(getString(R.string.HihigramBadge), resourcesProvider)
+                    .show();
+        });
         addView(titleTextView);
 
         if (useAnimatedSubtitle()) {

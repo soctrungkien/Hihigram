@@ -9808,6 +9808,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(imageView, LayoutHelper.createLinear(95, 95, Gravity.CENTER_HORIZONTAL, 0, 10, 0, 5));
 
             TextView titleTextView = new TextView(context);
+            ThemeBind.textColor(titleTextView, Theme.key_windowBackgroundWhiteBlackText, resourceProvider);
             titleTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
             titleTextView.setTypeface(AndroidUtilities.bold());
             titleTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -9816,6 +9817,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             addView(titleTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 8, hideImage ? 25 : 0, 8, 0));
 
             TextView confirmTextView = new TextView(context);
+            ThemeBind.textColor(confirmTextView, Theme.key_windowBackgroundWhiteGrayText, resourceProvider);
             confirmTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             confirmTextView.setGravity(Gravity.CENTER_HORIZONTAL);
             confirmTextView.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
@@ -9826,8 +9828,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             outlineField.setText(getString(R.string.HihigramLoginSessionHint));
             codeField = new EditTextBoldCursor(context);
             // Themed text/hint colors: the default black is unreadable in the dark theme.
-            ThemeBind.textColor(codeField, Theme.key_windowBackgroundWhiteBlackText);
-            codeField.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
+            ThemeBind.textColor(codeField, Theme.key_windowBackgroundWhiteBlackText, resourceProvider);
+            codeField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourceProvider));
+            codeField.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText, resourceProvider));
             codeField.setCursorSize(AndroidUtilities.dp(20));
             codeField.setCursorWidth(1.5f);
             codeField.setBackground(null);

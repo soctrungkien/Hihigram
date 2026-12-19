@@ -1411,7 +1411,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                 throw new Exception("Plugin module '" + pluginId + "' was loaded from a different location ("
                         + file + "). Make sure your plugin id matches the plugin file name.");
             }
-            PyObject pluginClass = findPluginClass(module);
+            PyObject pluginClass = findPluginClass(module, pluginId, target, null);
             boolean legacy = false;
             if (pluginClass == null) {
                 try {
@@ -1492,7 +1492,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             }
             unloadElyxPluginModules(pluginId);
             PyObject module = importDirectoryPluginModule(pluginId, dir, mainFile);
-            PyObject pluginClass = findPluginClass(module);
+            // Explicit entry hints live in the declared metadata (metadata.json / metainfo.yaml),
+            // not in the Python docstring. Read them before scanning the module namespace.
+            Map<String, String> declaredMetadata = readDeclaredMetadata(dir);
+            PyObject pluginClass = findPluginClass(module, pluginId, mainFile, declaredMetadata);
             boolean legacy = false;
             if (pluginClass == null) {
                 try {
@@ -1671,36 +1674,347 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         return dot > 0 ? name.substring(0, dot) : name;
     }
 
-    private PyObject findPluginClass(PyObject module) {
-        if (basePluginClass == null) {
-            FileLog.e("BasePlugin class is not loaded, cannot find plugin class in " + module.get("__name__"));
+    /**
+     * Finds the class the host should instantiate for a plugin module.
+     *
+     * <p>The SDK helper only accepts classes physically declared in the module, so it rejects the
+     * two layouts used by exteraless plugins: an {@code __init__.py} that re-exports the real class
+     * ({@code from .main import X} / {@code X as Y}) and a class whose name differs from the file
+     * name. We keep the SDK result when it is valid, then fall back to a constrained scan of the
+     * module namespace. Only subclasses of {@link #basePluginClass} that belong to this plugin's
+     * own module/package are eligible, so an imported SDK class such as {@code ElyxPlugin} can
+     * never be instantiated by accident.</p>
+     */
+    private PyObject findPluginClass(PyObject module, String pluginId, File mainFile,
+                                     Map<String, String> metadata) {
+        Python python = getPython();
+        if (module == null || python == null || basePluginClass == null) {
+            FileLog.e("BasePlugin class is not loaded, cannot find plugin class in "
+                    + (module != null ? module.get("__name__") : "null"));
             return null;
         }
-        // The selection rule belongs to the SDK (BasePlugin._findPluginClass): it only considers
-        // classes declared in the plugin module itself and prefers the most derived one. The local
-        // scan below stays as a fallback for SDK builds that predate that helper.
+        String moduleName = pyToString(module.get("__name__"));
+        String tag = "Plugin class discovery [" + (pluginId != null ? pluginId : moduleName) + "]: ";
+
+        // 1. Preferred: the SDK helper (most-derived class declared in this module itself).
         try {
             if (basePluginClass.containsKey("_findPluginClass")) {
-                return basePluginClass.callAttr("_findPluginClass", module);
+                PyObject sdkClass = basePluginClass.callAttr("_findPluginClass", module);
+                if (isUsablePluginClass(sdkClass, python)) {
+                    FileLog.d(tag + "SDK selected " + describePyClass(sdkClass) + " (declared in this module)");
+                    return sdkClass;
+                }
+                FileLog.d(tag + "SDK found no declared plugin class; scanning re-exports and aliases");
+            } else {
+                FileLog.d(tag + "SDK has no _findPluginClass; scanning module namespace");
             }
-        } catch (PyException e) {
-            FileLog.e("BasePlugin._findPluginClass failed for module " + module.get("__name__"), e);
+        } catch (Throwable t) {
+            FileLog.e(tag + "SDK _findPluginClass failed; scanning module namespace", t);
         }
+
+        // 2. Collect every BasePlugin subclass visible from the module namespace, including
+        //    re-exports (from .main import X / X as Y) and names exported through __all__.
+        final List<PyObject> candidates = new ArrayList<>();
+        final Map<Long, List<String>> names = new java.util.LinkedHashMap<>();
+        final Set<Long> seen = new java.util.HashSet<>();
         try {
-            PyObject builtins = getPython().getBuiltins();
+            PyObject builtins = python.getBuiltins();
+            PyObject typeClass = builtins.get(PluginsConstants.Settings.TYPE);
             PyObject dict = module.get("__dict__");
             if (dict == null) {
+                FileLog.e(tag + "module __dict__ is missing");
                 return null;
             }
-            for (PyObject value : dict.asMap().values()) {
-                if (builtins.callAttr("isinstance", value, builtins.get(PluginsConstants.Settings.TYPE)).toBoolean()
-                        && !value.equals(basePluginClass)
-                        && builtins.callAttr("issubclass", value, basePluginClass).toBoolean()) {
-                    return value;
+            Map<PyObject, PyObject> namespace = dict.asMap();
+            Set<String> namespaceNames = new java.util.HashSet<>();
+            for (Map.Entry<PyObject, PyObject> entry : namespace.entrySet()) {
+                String attributeName = pyToString(entry.getKey());
+                if (attributeName != null) {
+                    namespaceNames.add(attributeName);
+                }
+                considerPluginClassCandidate(entry.getValue(), attributeName, moduleName, pluginId,
+                        builtins, typeClass, python, candidates, names, seen, tag);
+            }
+            PyObject all = module.get("__all__");
+            if (all != null) {
+                for (PyObject export : all.asList()) {
+                    String exportName = pyToString(export);
+                    if (exportName == null || namespaceNames.contains(exportName)) {
+                        continue;
+                    }
+                    // __all__ may name a lazily resolved attribute (module __getattr__).
+                    try {
+                        considerPluginClassCandidate(module.get(exportName), exportName, moduleName,
+                                pluginId, builtins, typeClass, python, candidates, names, seen, tag);
+                    } catch (Throwable t) {
+                        FileLog.e(tag + "Could not resolve __all__ entry " + exportName, t);
+                    }
                 }
             }
-        } catch (PyException e) {
-            FileLog.e("Error while searching for a BasePlugin subclass in module " + module.get("__name__"), e);
+        } catch (Throwable t) {
+            FileLog.e(tag + "Failed to scan module namespace", t);
+        }
+        if (candidates.isEmpty()) {
+            FileLog.e(tag + "No BasePlugin subclass found in " + moduleName + " or its re-exports");
+            return null;
+        }
+
+        // 3. An explicit class/entry hint in metadata wins over heuristics.
+        String hint = metadataClassHint(metadata);
+        String hintKey = normalizeClassKey(hint);
+        if (!hintKey.isEmpty()) {
+            List<PyObject> hintMatches = new ArrayList<>();
+            for (PyObject candidate : candidates) {
+                if (nameMatches(candidate, hintKey, names, python)) {
+                    hintMatches.add(candidate);
+                }
+            }
+            if (hintMatches.size() == 1) {
+                FileLog.d(tag + "Metadata hint '" + hint + "' selected " + describePyClass(hintMatches.get(0)));
+                return hintMatches.get(0);
+            }
+            FileLog.e(tag + "Metadata hint '" + hint + "' matched " + hintMatches.size()
+                    + " candidates; ignoring the hint");
+        }
+
+        // 4. Prefer a class whose name matches the plugin module/folder name or the main file name.
+        //    Matching is case-insensitive and ignores snake_case/CamelCase separators and any
+        //    leading dotted path ("package.HeaderlyM3e").
+        List<String> expectedNames = new ArrayList<>();
+        addExpectedName(expectedNames, pluginId);
+        addExpectedName(expectedNames, fileModuleName(mainFile));
+        addExpectedName(expectedNames, moduleName);
+        for (String expected : expectedNames) {
+            List<PyObject> matches = new ArrayList<>();
+            for (PyObject candidate : candidates) {
+                if (nameMatches(candidate, expected, names, python)) {
+                    matches.add(candidate);
+                }
+            }
+            if (matches.size() == 1) {
+                FileLog.d(tag + "Name '" + expected + "' selected " + describePyClass(matches.get(0)));
+                return matches.get(0);
+            }
+            if (matches.size() > 1) {
+                FileLog.d(tag + "Name '" + expected + "' matched " + matches.size() + " classes; continuing");
+            }
+        }
+
+        // 5. No name matched: accept a unique BasePlugin subclass. A plugin may declare an
+        //    intermediate base plus one implementation; pick the most derived one, but refuse to
+        //    guess when several unrelated implementations remain.
+        List<PyObject> mostDerived = new ArrayList<>();
+        for (PyObject candidate : candidates) {
+            boolean hasDerivedSibling = false;
+            for (PyObject other : candidates) {
+                if (pyIdentity(candidate, python) == pyIdentity(other, python)) {
+                    continue;
+                }
+                try {
+                    if (python.getBuiltins().callAttr("issubclass", other, candidate).toBoolean()) {
+                        hasDerivedSibling = true;
+                        break;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            if (!hasDerivedSibling) {
+                mostDerived.add(candidate);
+            }
+        }
+        List<PyObject> finalCandidates = mostDerived.isEmpty() ? candidates : mostDerived;
+        if (finalCandidates.size() == 1) {
+            FileLog.d(tag + "Unique subclass fallback selected " + describePyClass(finalCandidates.get(0)));
+            return finalCandidates.get(0);
+        }
+        StringBuilder rejected = new StringBuilder();
+        for (PyObject candidate : finalCandidates) {
+            if (rejected.length() > 0) {
+                rejected.append(", ");
+            }
+            rejected.append(describePyClass(candidate));
+        }
+        FileLog.e(tag + "Ambiguous plugin classes (" + rejected + ") in " + moduleName
+                + "; refusing to instantiate an arbitrary class");
+        return null;
+    }
+
+    /** Adds a candidate only when it is a BasePlugin subclass defined by this plugin itself. */
+    private void considerPluginClassCandidate(PyObject value, String attributeName, String moduleName,
+                                              String pluginId, PyObject builtins, PyObject typeClass,
+                                              Python python, List<PyObject> candidates,
+                                              Map<Long, List<String>> names, Set<Long> seen, String tag) {
+        if (value == null) {
+            return;
+        }
+        try {
+            if (!builtins.callAttr("isinstance", value, typeClass).toBoolean()) {
+                return;
+            }
+            if (!builtins.callAttr("issubclass", value, basePluginClass).toBoolean()) {
+                FileLog.d(tag + "Rejected " + attributeName + ": not a BasePlugin subclass");
+                return;
+            }
+        } catch (Throwable t) {
+            // Not a class at all (or introspection failed) — not a plugin class.
+            return;
+        }
+        long id = pyIdentity(value, python);
+        if (id == pyIdentity(basePluginClass, python)) {
+            FileLog.d(tag + "Rejected " + attributeName + ": BasePlugin itself");
+            return;
+        }
+        String definingModule = pyToString(value.get("__module__"));
+        if (!belongsToPlugin(definingModule, moduleName, pluginId)) {
+            FileLog.d(tag + "Rejected " + attributeName + " (" + describePyClass(value)
+                    + "): defined in an external module " + definingModule);
+            return;
+        }
+        if (seen.add(id)) {
+            candidates.add(value);
+            names.put(id, new ArrayList<String>());
+            FileLog.d(tag + "Candidate " + attributeName + " -> " + describePyClass(value));
+        }
+        List<String> aliases = names.get(id);
+        if (aliases != null && attributeName != null && !aliases.contains(attributeName)) {
+            aliases.add(attributeName);
+        }
+    }
+
+    private boolean isUsablePluginClass(PyObject cls, Python python) {
+        if (cls == null || basePluginClass == null || python == null) {
+            return false;
+        }
+        try {
+            PyObject builtins = python.getBuiltins();
+            if (!builtins.callAttr("isinstance", cls, builtins.get(PluginsConstants.Settings.TYPE)).toBoolean()) {
+                return false;
+            }
+            if (!builtins.callAttr("issubclass", cls, basePluginClass).toBoolean()) {
+                return false;
+            }
+            return pyIdentity(cls, python) != pyIdentity(basePluginClass, python);
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static boolean belongsToPlugin(String definingModule, String moduleName, String pluginId) {
+        if (TextUtils.isEmpty(definingModule)) {
+            return false;
+        }
+        if (!TextUtils.isEmpty(moduleName)
+                && (definingModule.equals(moduleName) || definingModule.startsWith(moduleName + "."))) {
+            return true;
+        }
+        return !TextUtils.isEmpty(pluginId)
+                && (definingModule.equals(pluginId) || definingModule.startsWith(pluginId + "."));
+    }
+
+    private static boolean nameMatches(PyObject candidate, String expected,
+                                       Map<Long, List<String>> names, Python python) {
+        if (TextUtils.isEmpty(expected)) {
+            return false;
+        }
+        if (expected.equals(normalizeClassKey(pyToString(candidate.get("__name__"))))) {
+            return true;
+        }
+        List<String> aliases = names.get(pyIdentity(candidate, python));
+        if (aliases != null) {
+            for (String alias : aliases) {
+                if (expected.equals(normalizeClassKey(alias))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void addExpectedName(List<String> out, String value) {
+        String key = normalizeClassKey(value);
+        if (!key.isEmpty() && !out.contains(key)) {
+            out.add(key);
+        }
+    }
+
+    /** Normalizes a class/module/file name: last dotted segment, separators removed, lowercased. */
+    private static String normalizeClassKey(String value) {
+        if (value == null) {
+            return "";
+        }
+        String name = value.trim();
+        int dot = name.lastIndexOf('.');
+        if (dot >= 0 && dot < name.length() - 1) {
+            name = name.substring(dot + 1);
+        }
+        StringBuilder normalized = new StringBuilder(name.length());
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c == '_' || c == '-' || c == ' ' || c == '.' || c == '$') {
+                continue;
+            }
+            normalized.append(Character.toLowerCase(c));
+        }
+        return normalized.toString();
+    }
+
+    private static String fileModuleName(File file) {
+        if (file == null) {
+            return null;
+        }
+        String name = file.getName();
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    private static String pyToString(PyObject object) {
+        if (object == null) {
+            return null;
+        }
+        try {
+            String value = object.toJava(String.class);
+            return value != null ? value : object.toString();
+        } catch (Throwable t) {
+            return object.toString();
+        }
+    }
+
+    private static String describePyClass(PyObject cls) {
+        String name = pyToString(cls.get("__name__"));
+        String moduleName = pyToString(cls.get("__module__"));
+        return (moduleName != null ? moduleName + "." : "") + (name != null ? name : cls.toString());
+    }
+
+    /** Python-side object identity, so two Java wrappers of the same class compare equal. */
+    private static long pyIdentity(PyObject object, Python python) {
+        if (object == null) {
+            return Long.MIN_VALUE;
+        }
+        try {
+            return python.getBuiltins().callAttr("id", object).toLong();
+        } catch (Throwable t) {
+            return System.identityHashCode(object);
+        }
+    }
+
+    /** Looks for an explicit class/entry hint in declared plugin metadata. */
+    private static String metadataClassHint(Map<String, String> metadata) {
+        if (metadata == null) {
+            return null;
+        }
+        for (Map.Entry<String, String> entry : metadata.entrySet()) {
+            String key = entry.getKey() == null ? "" : entry.getKey().trim().toLowerCase(java.util.Locale.ROOT);
+            while (key.length() > 4 && key.startsWith("__") && key.endsWith("__")) {
+                key = key.substring(2, key.length() - 2);
+            }
+            if ("class".equals(key) || "class_name".equals(key) || "classname".equals(key)
+                    || "plugin_class".equals(key) || "pluginclass".equals(key)
+                    || "entry".equals(key) || "entrypoint".equals(key) || "entry_point".equals(key)
+                    || "entry_class".equals(key) || "main_class".equals(key)) {
+                if (!TextUtils.isEmpty(entry.getValue())) {
+                    return entry.getValue().trim();
+                }
+            }
         }
         return null;
     }
@@ -1813,7 +2127,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
             } else {
                 unloadPlugin(pluginId);
             }
-            getPluginsController().preferences.edit().putBoolean(PluginsController.PREF_PLUGIN_ENABLED_KEY_PREFIX + pluginId, enabled).apply();
+            // Persist the *actual* state. enablePlugin contains lifecycle failures itself and
+            // may have disabled this single plugin; do not overwrite that with the requested
+            // "enabled" value here.
+            getPluginsController().preferences.edit().putBoolean(PluginsController.PREF_PLUGIN_ENABLED_KEY_PREFIX + pluginId, plugin.isEnabled()).apply();
         } catch (Throwable t) {
             FileLog.e("Unexpected error setting enabled state for " + pluginId, t);
             if (enabled) {
@@ -1851,10 +2168,30 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         }
         getPluginsController().cleanupPlugin(pluginId);
         getPluginsController().watchdog.onPluginExecutionStarted(pluginId);
+        boolean watchdogFinished = false;
         try {
+            // The callback always runs on the plugin *instance* created from the discovered
+            // class, never on the imported module object. Calling module-level code through a
+            // re-exported alias can shadow globals and surface as misleading errors such as
+            // "TypeError: 'module' object is not subscriptable".
             instance.callAttr(PluginsConstants.ON_PLUGIN_LOAD);
-        } finally {
+        } catch (PyException e) {
+            FileLog.e("Error during on_plugin_load for " + pluginId + ": " + e.getMessage(), e);
+            // Contain the failure: one plugin's broken lifecycle callback must not abort the
+            // activation of the rest of the plugin list. Disable this plugin only, recording
+            // the error so the UI can show it, and let the caller continue normally.
             getPluginsController().watchdog.onPluginExecutionFinished(pluginId);
+            watchdogFinished = true;
+            try {
+                cleanUpFailedLoad(pluginId, e);
+            } catch (Throwable cleanupError) {
+                FileLog.e("Failed to gracefully disable plugin " + pluginId + " after on_plugin_load", cleanupError);
+            }
+            return;
+        } finally {
+            if (!watchdogFinished) {
+                getPluginsController().watchdog.onPluginExecutionFinished(pluginId);
+            }
         }
         instance.put("initialized", true);
         instance.put("error_message", (Object) null);
@@ -1977,8 +2314,10 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     throw new PipController.InstallationCancelledException();
                 }
                 // Persist false for new installs too, including safe mode and any stale
-                // preference from a previously deleted plugin with the same ID.
-                controller.preferences.edit().putBoolean(enabledKey, shouldEnable).apply();
+                // preference from a previously deleted plugin with the same ID. A graceful
+                // on_plugin_load failure disables only this plugin, so reflect the real state.
+                controller.preferences.edit().putBoolean(enabledKey,
+                        shouldEnable && resolvedPlugin.isEnabled()).apply();
                 PluginsController.setPluginNew(pluginId, !updating);
                 PipController.INSTANCE.finishPluginUpdate(pluginId, true);
                 dependencyUpdateStarted = false;
@@ -2197,7 +2536,9 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
                     throw new PipController.InstallationCancelledException();
                 }
                 restorePluginSettings(pluginId, previousSettings);
-                controller.preferences.edit().putBoolean(enabledKey, shouldEnable).apply();
+                // Reflect a graceful on_plugin_load failure instead of persisting the request.
+                controller.preferences.edit().putBoolean(enabledKey,
+                        shouldEnable && resolvedPlugin.isEnabled()).apply();
                 PluginsController.setPluginNew(pluginId, !updating);
                 PipController.INSTANCE.finishPluginUpdate(pluginId, true);
                 dependencyUpdateStarted = false;
@@ -2580,7 +2921,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         if (!root.equals(dir)) {
             searchDirs.add(root);
         }
-        for (String name : new String[]{"metainfo.json", "meta.json", "plugin.json", "manifest.json"}) {
+        for (String name : new String[]{"metainfo.json", "metadata.json", "meta.json", "plugin.json", "manifest.json"}) {
             File metainfo = findInDirs(searchDirs, name);
             if (metainfo == null) {
                 continue;
@@ -2613,7 +2954,7 @@ public class PythonPluginsEngine implements PluginsController.PluginsEngine {
         }
         if (result.isEmpty()) {
             // Structured Elyx archives declare metadata in YAML.
-            for (String name : new String[]{"metainfo.yaml", "metainfo.yml"}) {
+            for (String name : new String[]{"metainfo.yaml", "metainfo.yml", "metadata.yaml", "metadata.yml"}) {
                 File metainfo = findInDirs(searchDirs, name);
                 if (metainfo == null) {
                     continue;

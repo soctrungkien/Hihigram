@@ -1,6 +1,7 @@
 package tw.nekomimi.nekogram.ui.icons;
 
 import android.annotation.SuppressLint;
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.util.LruCache;
@@ -10,9 +11,10 @@ import androidx.annotation.Nullable;
 import org.telegram.messenger.FileLog;
 
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -25,14 +27,18 @@ import xyz.nextalone.nagram.NaConfig;
  *     <li>the original Telegram drawable.</li>
  * </ol>
  *
- * The chain is resolved once per request. The builtin set is looked up through
+ * <p>The chain is resolved once per request. The builtin set is looked up through
  * {@link #getOriginalDrawableForDensity(int, int, Theme)}, which goes straight to
- * {@code Resources}, so a converted icon is never fed back into this chain.
+ * {@code Resources.getDrawableForDensity}, so a converted icon is never fed back into
+ * this chain. {@code super.getDrawable} is deliberately never used here: on some platform
+ * versions it dispatches to {@link #getDrawableForDensity(int, int, Theme)} again and would
+ * re-enter the chain.
  *
  * <p>{@link #wrap(Resources)} lets code that receives an arbitrary Context (a service,
  * a widget, the application context, a secondary activity) get the same chain instead of
  * bypassing it. It returns the argument unchanged when it already is an
- * {@code IconsResources}, so a request is never resolved twice.
+ * {@code IconsResources} (for example the one installed by LaunchActivity), so a request
+ * is never resolved twice.
  */
 @SuppressLint("UseCompatLoadingForDrawables")
 public class IconsResources extends Resources {
@@ -47,8 +53,15 @@ public class IconsResources extends Resources {
     private static final Map<Resources, IconsResources> WRAPPED =
             Collections.synchronizedMap(new WeakHashMap<>());
 
-    private final LruCache<Long, Drawable.ConstantState> constantStates = new LruCache<>(300);
-    private final Map<Integer, String> resourceNames = new HashMap<>();
+    /**
+     * Cached ConstantStates are keyed by resource id + density + theme identity +
+     * configuration. Sharing themed state between different themes (or between different
+     * configurations) is what made icons render with the wrong colour or disappear.
+     */
+    private final LruCache<String, Drawable.ConstantState> constantStates = new LruCache<>(300);
+    private final Map<Integer, String> resourceNames = new ConcurrentHashMap<>();
+    /** Diagnostic de-duplication so a missing icon is logged once, not on every draw. */
+    private final Set<String> loggedProblems = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
 
     public IconsResources(Resources resources) {
         super(resources.getAssets(), resources.getDisplayMetrics(), resources.getConfiguration());
@@ -56,18 +69,26 @@ public class IconsResources extends Resources {
 
     /**
      * Returns {@code resources} itself if it already applies the icon chain, otherwise a
-     * cached {@link IconsResources} over it. Never returns null for non-null input.
+     * cached {@link IconsResources} over it. Never returns null for non-null input and
+     * never throws for asset-only or otherwise unusual Resources implementations.
      */
     public static Resources wrap(Resources resources) {
         if (resources == null || resources instanceof IconsResources) {
+            // Already wrapped (e.g. LaunchActivity.customResources) -> never double wrap.
             return resources;
         }
         try {
+            if (resources.getAssets() == null || resources.getDisplayMetrics() == null
+                    || resources.getConfiguration() == null) {
+                FileLog.d("IconsResources: not wrapping incomplete resources");
+                return resources;
+            }
             synchronized (WRAPPED) {
                 IconsResources wrapped = WRAPPED.get(resources);
                 // A cached wrapper keeps the configuration it was built with; rebuild it
                 // when the base resources changed (locale, layout direction, density).
                 if (wrapped != null && !wrapped.getConfiguration().equals(resources.getConfiguration())) {
+                    WRAPPED.remove(resources);
                     wrapped = null;
                 }
                 if (wrapped == null) {
@@ -107,6 +128,7 @@ public class IconsResources extends Resources {
 
     /**
      * Single resolution pass: user pack -> builtin icon set -> original.
+     * Every failed layer is logged once; a failure never short-circuits the next layer.
      */
     private Drawable resolve(int id, int density, @Nullable Theme theme) {
         final int mapped = getConversion(id);
@@ -122,21 +144,31 @@ public class IconsResources extends Resources {
                 if (builtin != null) {
                     return builtin;
                 }
-            } catch (NotFoundException ignored) {
-                // The builtin mapping points nowhere: fall through to the original icon.
+                logProblemOnce("builtin|" + mapped, "builtin icon for '" + nameOf(id)
+                        + "' (id=" + hex(id) + ") resolved to nothing; using the original drawable");
+            } catch (NotFoundException e) {
+                logProblemOnce("builtin-map|" + mapped, "builtin mapping for '" + nameOf(id)
+                        + "' points to a missing resource; using the original drawable");
             }
         }
 
-        return getOriginalDrawableForDensity(id, density, theme);
+        Drawable original = getOriginalDrawableForDensity(id, density, theme);
+        if (original == null) {
+            logProblemOnce("original|" + id, "no drawable at all for '" + nameOf(id)
+                    + "' (id=" + hex(id) + "); the icon will be blank");
+        }
+        return original;
     }
 
     /**
-     * First layer: an imported .icons pack. Returns null when no active pack has this icon.
+     * First layer: an imported .icons pack. Returns null when no active pack has this icon,
+     * when the file cannot be decoded, or when the pack is blacklisted for this resource.
      */
     @Nullable
     private Drawable fromPack(int id, int mapped, int density, @Nullable Theme theme) {
+        String name = null;
         try {
-            String name = resourceNames.get(id);
+            name = resourceNames.get(id);
             if (name == null) {
                 name = getResourceEntryName(id);
                 resourceNames.put(id, name);
@@ -157,9 +189,48 @@ public class IconsResources extends Resources {
             } catch (Throwable ignored) {
                 // No size hint: the manager falls back to the bitmap's own size.
             }
-            return manager.getDrawable(this, name, density, width, height);
-        } catch (Throwable ignored) {
+            Drawable replacement = manager.getDrawable(this, name, density, width, height);
+            if (replacement == null) {
+                logProblemOnce("pack|" + name, "pack declares '" + name
+                        + "' but no drawable could be loaded; falling through to builtin/original");
+            }
+            return replacement;
+        } catch (Throwable e) {
+            logProblemOnce("pack-error|" + (name == null ? hex(id) : name),
+                    "cannot resolve pack icon '" + name + "' (id=" + hex(id) + ")", e);
             return null;
+        }
+    }
+
+    private void logProblemOnce(String key, String message) {
+        logProblemOnce(key, message, null);
+    }
+
+    private void logProblemOnce(String key, String message, Throwable e) {
+        if (loggedProblems.add(key)) {
+            if (e == null) {
+                FileLog.e("IconsResources: " + message);
+            } else {
+                FileLog.e("IconsResources: " + message, e);
+            }
+        }
+    }
+
+    private static String hex(int id) {
+        return "0x" + Integer.toHexString(id);
+    }
+
+    private String nameOf(int id) {
+        String name = resourceNames.get(id);
+        if (name != null) {
+            return name;
+        }
+        try {
+            name = getResourceEntryName(id);
+            resourceNames.put(id, name);
+            return name;
+        } catch (Throwable ignored) {
+            return "unknown";
         }
     }
 
@@ -168,21 +239,55 @@ public class IconsResources extends Resources {
      * user packs. This is the terminal lookup: {@code super.getDrawableForDensity} does not
      * call back into the overridden methods (unlike {@code super.getDrawable}, which would
      * dispatch to {@link #getDrawableForDensity(int, int, Theme)} and start the chain again).
+     *
+     * <p>The theme and configuration are part of the cache key. A ConstantState that has
+     * already baked in a theme's colours ({@code !canApplyTheme()}) must never be reused
+     * under a different theme, and the framework already keeps its own per-id state cache
+     * for themeable states, so those are not duplicated here.
      */
     @Nullable
     public Drawable getOriginalDrawableForDensity(int id, int density, @Nullable Theme theme) {
-        long key = ((long) id << 32) | (density & 0xffffffffL);
+        String key = stateKey(id, density, theme);
         Drawable.ConstantState state = constantStates.get(key);
         if (state != null) {
-            return state.newDrawable(this).mutate();
+            Drawable cached = newStateDrawable(state, theme);
+            if (cached != null) {
+                return cached;
+            }
+            constantStates.remove(key);
         }
         Drawable drawable = super.getDrawableForDensity(id, density, theme);
-        Drawable.ConstantState loaded = drawable != null ? drawable.getConstantState() : null;
+        if (drawable == null) {
+            return null;
+        }
+        Drawable.ConstantState loaded = drawable.getConstantState();
         if (loaded == null || loaded.canApplyTheme()) {
+            // The framework already hands out a fresh instance from its own state cache;
+            // mutating here could detach the theme attributes resolved by the caller.
             return drawable;
         }
         constantStates.put(key, loaded);
-        return loaded.newDrawable(this).mutate();
+        Drawable result = newStateDrawable(loaded, theme);
+        return result != null ? result : drawable;
+    }
+
+    @Nullable
+    private Drawable newStateDrawable(Drawable.ConstantState state, @Nullable Theme theme) {
+        try {
+            Drawable drawable = theme == null ? state.newDrawable(this) : state.newDrawable(this, theme);
+            // Never hand out the shared instance: callers apply colour filters and bounds.
+            return drawable == null ? null : drawable.mutate();
+        } catch (Throwable e) {
+            FileLog.e("IconsResources: cannot instantiate cached drawable state", e);
+            return null;
+        }
+    }
+
+    private String stateKey(int id, int density, @Nullable Theme theme) {
+        Configuration c = getConfiguration();
+        return "" + id + '|' + density
+                + '|' + (theme == null ? 0 : System.identityHashCode(theme))
+                + '|' + c.densityDpi + '|' + c.uiMode + '|' + c.screenLayout + '|' + c.locale;
     }
 
     private int getConversion(int icon) {

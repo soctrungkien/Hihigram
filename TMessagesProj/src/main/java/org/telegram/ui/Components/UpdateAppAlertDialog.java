@@ -38,6 +38,8 @@ import tw.nekomimi.nekogram.TextViewEffects;
 public class UpdateAppAlertDialog extends BottomSheet {
 
     private TLRPC.TL_help_appUpdate appUpdate;
+    /** Last sticker shown in the update dialog, reused by the sticker-size preview. */
+    public static TLRPC.Document lastSticker;
     private int accountNum;
     private RadialProgress radialProgress;
     private FrameLayout radialProgressView;
@@ -139,6 +141,7 @@ public class UpdateAppAlertDialog extends BottomSheet {
     public UpdateAppAlertDialog(Context context, TLRPC.TL_help_appUpdate update, int account) {
         super(context, false);
         appUpdate = update;
+        lastSticker = update != null ? update.sticker : null;
         accountNum = account;
         setCanceledOnTouchOutside(false);
 

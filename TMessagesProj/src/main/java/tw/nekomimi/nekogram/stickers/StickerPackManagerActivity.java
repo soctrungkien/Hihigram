@@ -97,7 +97,7 @@ public class StickerPackManagerActivity extends BaseFragment {
         items.add(switchItem(ID_AUTO_EMOJI, R.drawable.msg_emoji_smiles,
                 R.string.HihigramStickerAutoEmoji, R.string.HihigramStickerAutoEmojiInfo,
                 StickerPackPrefs.autoEmoji()));
-        items.add(UItem.asButton(ID_FALLBACK_EMOJI, R.drawable.msg_emoji_recent,
+        items.add(UItem.asButton(ID_FALLBACK_EMOJI, R.drawable.emoji_tabs_faves,
                 getString(R.string.HihigramStickerFallbackEmoji), StickerPackPrefs.defaultEmoji()));
         items.add(UItem.asButton(ID_PICKER_MODE, R.drawable.msg_gallery,
                 getString(R.string.HihigramStickerPhotoSelection), pickerModeLabel(StickerPackPrefs.pickerMode())));

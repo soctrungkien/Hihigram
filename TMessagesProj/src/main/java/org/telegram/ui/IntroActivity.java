@@ -94,10 +94,8 @@ import javax.microedition.khronos.opengles.GL10;
 public class IntroActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     private final static int ICON_WIDTH_DP = 200, ICON_HEIGHT_DP = 150;
 
-    // A single Hihigram logo: it fades out while swiping so the animated page behind shows.
-    private static final int[] INTRO_LOGO_RESOURCES = {
-            R.mipmap.ic_launcher_hihigram_round
-    };
+    // A single circular Hihigram logo loaded from assets/logo.png; it fades while swiping.
+    private static final String INTRO_LOGO_ASSET = "logo.png";
 
     private final Object pagerHeaderTag = new Object(),
             pagerMessageTag = new Object();
@@ -296,10 +294,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             }
         });
 
-        // Circular Hihigram/NXF logo drawn above the animated intro. Its image follows the
-        // current page and its alpha pulses with the view pager scroll offset.
+        // A single circular Hihigram logo from assets/logo.png, drawn above the animated
+        // intro. Its alpha pulses with the view pager scroll offset (solid at rest,
+        // transparent mid-swipe, solid again on the next page).
         introLogoView = new ImageView(context);
-        introLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        introLogoView.setScaleType(ImageView.ScaleType.FIT_XY);
         introLogoView.setContentDescription(LocaleController.getString(R.string.AppName));
         introLogoSize = dp(130);
         frameLayout2.addView(introLogoView, LayoutHelper.createFrame(130, 130, Gravity.CENTER));
@@ -1025,46 +1024,51 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         if (introLogoView == null) {
             return;
         }
-        int page = Math.round(pageOffset);
-        if (page < 0) {
-            page = 0;
-        } else if (page >= INTRO_LOGO_RESOURCES.length) {
-            page = INTRO_LOGO_RESOURCES.length - 1;
-        }
-        setIntroLogo(page);
-        // Pulse driven by the pager offset: solid on a page, fully transparent halfway
-        // through a swipe, solid again on the next page.
+        setIntroLogo();
+        // Pulse driven by the pager offset: solid at rest on a page, fully transparent
+        // halfway through a swipe, solid again on the next page. One logo throughout.
         introLogoView.setAlpha(Math.abs((float) Math.cos(Math.PI * pageOffset)));
     }
 
-    private void setIntroLogo(int page) {
-        if (introLogoView == null || page == introLogoIndex) {
+    private void setIntroLogo() {
+        if (introLogoView == null || introLogoIndex == 0) {
             return;
         }
-        introLogoIndex = page;
+        introLogoIndex = 0;
         if (introLogoBitmaps == null) {
-            introLogoBitmaps = new Bitmap[INTRO_LOGO_RESOURCES.length];
+            introLogoBitmaps = new Bitmap[1];
         }
-        if (introLogoBitmaps[page] == null) {
-            introLogoBitmaps[page] = renderCircularIcon(INTRO_LOGO_RESOURCES[page], introLogoSize);
+        if (introLogoBitmaps[0] == null) {
+            introLogoBitmaps[0] = loadCircularLogo(introLogoSize);
         }
-        introLogoView.setImageBitmap(introLogoBitmaps[page]);
+        introLogoView.setImageBitmap(introLogoBitmaps[0]);
     }
 
-    // Adaptive icons are XML drawables, so they are rasterized with Drawable.draw(Canvas)
-    // (never BitmapFactory) and cropped to a circle with an antialiased DST_IN mask.
-    private Bitmap renderCircularIcon(int resId, int size) {
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bitmap);
-        Drawable drawable = introLogoView.getContext().getResources().getDrawable(resId);
-        if (drawable != null) {
-            drawable.setBounds(0, 0, size, size);
-            drawable.draw(canvas);
+    // Decode assets/logo.png (a plain PNG, not an adaptive icon) and crop it to a circle
+    // with an antialiased DST_IN mask, independent of the system icon shape.
+    private Bitmap loadCircularLogo(int size) {
+        Bitmap source = null;
+        try {
+            android.content.res.AssetManager assets = ApplicationLoader.applicationContext.getAssets();
+            java.io.InputStream in = assets.open(INTRO_LOGO_ASSET);
+            source = android.graphics.BitmapFactory.decodeStream(in);
+            in.close();
+        } catch (Throwable e) {
+            FileLog.e(e);
         }
+        if (source == null) {
+            return null;
+        }
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        android.graphics.RectF dst = new android.graphics.RectF(0, 0, size, size);
+        canvas.drawBitmap(source, null, dst, paint);
         Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         canvas.drawCircle(size / 2f, size / 2f, size / 2f, maskPaint);
-        return bitmap;
+        source.recycle();
+        return out;
     }
 
     private int glTexturesColor;

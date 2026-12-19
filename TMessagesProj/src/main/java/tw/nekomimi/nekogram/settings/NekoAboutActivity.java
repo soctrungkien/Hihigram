@@ -264,9 +264,7 @@ public class NekoAboutActivity extends BaseNekoSettingsActivity {
                     } else if (position == chatRow) {
                         textCell.setTextAndValueAndIcon(getString(R.string.OfficialGroupChat), "@ChatWith_Hihi", R.drawable.msg_viewchats, true);
                     } else if (position == authorRow) {
-                        textCell.setTextAndValueAndIcon(getString(R.string.HihigramAboutAuthor), "@realknoname",
-                                tw.nekomimi.nekogram.stickers.StickerIconUtils.normalized(
-                                        textCell.getContext(), R.drawable.msg_openprofile, 24), true);
+                        textCell.setTextAndValueAndIcon(getString(R.string.HihigramAboutAuthor), "@realknoname", R.drawable.msg_openprofile, true);
                     } else if (position == botRow) {
                         textCell.setTextAndValueAndIcon(getString(R.string.HihigramBot), "@hihigrambot", R.drawable.msg_bots, true);
                     } else if (position == sourceCodeRow) {

@@ -110,6 +110,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private TextView startMessagingButton;
     private FrameLayout frameLayout2;
     private FrameLayout frameContainerView;
+    private ImageView introLogoView;
 
     private RLottieDrawable darkThemeDrawable;
 
@@ -290,7 +291,17 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             }
         });
 
-        // The Hihigram logo is drawn by the animated GL intro from assets/logo.png.
+        // Static Hihigram logo from assets/logo.png, laid over the animated GL layer.
+        // It never flies with the intro animation: it only fades with the page offset.
+        introLogoView = new ImageView(context);
+        introLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        introLogoView.setContentDescription(LocaleController.getString(R.string.AppName));
+        introLogoView.setAlpha(0.55f);
+        Bitmap introLogo = loadCircularLogo(dp(150));
+        if (introLogo != null) {
+            introLogoView.setImageBitmap(introLogo);
+        }
+        frameLayout2.addView(introLogoView, LayoutHelper.createFrame(150, 150, Gravity.CENTER));
 
         viewPager = new ViewPager(context);
         viewPager.setAdapter(new IntroAdapter());
@@ -301,6 +312,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 bottomPages.setPageOffset(position, positionOffset);
+                if (introLogoView != null) {
+                    // Dim at rest, gone halfway through a swipe, back on the next page.
+                    introLogoView.setAlpha(0.55f * Math.abs((float) Math.cos(Math.PI * (position + positionOffset))));
+                }
 
                 float width = viewPager.getMeasuredWidth();
                 if (width == 0) {
@@ -781,10 +796,9 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
-            // Only one visible texture: the Hihigram logo from assets/logo.png. The
-            // sphere (22) and circular mask (23) stay transparent so the native intro
-            // has nothing extra to draw behind or over the logo.
-            loadTexture(v -> loadIntroLogoBitmap(), 21);
+            // The logo is a static overlay now: keep all three logo textures transparent
+            // so the native intro animation has no plane/sphere/mask to fly around.
+            loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 21);
             loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 22);
             loadTexture(v -> Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888), 23);
 
@@ -995,19 +1009,30 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         } else Intro.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
     }
 
-    /** Decodes assets/logo.png for the animated GL intro logo texture. */
-    private Bitmap loadIntroLogoBitmap() {
+    // Decode assets/logo.png (a plain PNG, not an adaptive icon) and crop it to a circle
+    // with an antialiased DST_IN mask, independent of the system icon shape.
+    private Bitmap loadCircularLogo(int size) {
+        Bitmap source = null;
         try {
             java.io.InputStream in = ApplicationLoader.applicationContext.getAssets().open(INTRO_LOGO_ASSET);
-            Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(in);
+            source = android.graphics.BitmapFactory.decodeStream(in);
             in.close();
-            if (bitmap != null) {
-                return bitmap;
-            }
         } catch (Throwable e) {
             FileLog.e(e);
         }
-        return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        if (source == null) {
+            return null;
+        }
+        Bitmap out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(out);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        android.graphics.RectF dst = new android.graphics.RectF(0, 0, size, size);
+        canvas.drawBitmap(source, null, dst, paint);
+        Paint maskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        maskPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, maskPaint);
+        source.recycle();
+        return out;
     }
 
     private int glTexturesColor;

@@ -103,11 +103,8 @@ public class StickerPackCreateActivity extends BaseFragment {
                 getString(R.string.StickerPackShortName),
                 TextUtils.isEmpty(shortName) ? getString(R.string.HihigramStickerShortNameAuto) : shortName));
 
-        UItem emojiItem = UItem.asButton(ID_EMOJI,
-                StickerIconUtils.normalized(getParentActivity(), R.drawable.msg_rate_down, 24),
-                getString(R.string.HihigramStickerEmojiForNew));
-        emojiItem.textValue = emoji;
-        items.add(emojiItem);
+        items.add(UItem.asButton(ID_EMOJI, R.drawable.msg_emoji_stickers,
+                getString(R.string.HihigramStickerEmojiForNew), emoji));
 
         items.add(UItem.asShadow(getString(R.string.HihigramStickerCreateHint)));
 

@@ -194,12 +194,6 @@ object NaConfig {
             ConfigItem.configTypeString,
             "translate,bold,italic,mono,code,strike,underline,quote,spoiler,link,mention,date,regular"
         )
-    val combineMessage =
-        addConfig(
-            "CombineMessage",
-            ConfigItem.configTypeInt,
-            0
-        )
     val noiseSuppressAndVoiceEnhance =
         addConfig(
             "NoiseSuppressAndVoiceEnhance",
@@ -939,36 +933,6 @@ object NaConfig {
             "WidePostsInChannels",
             ConfigItem.configTypeBool,
             false
-        )
-    val ActionBarButtonReply =
-        addConfig(
-            "Reply",
-            ConfigItem.configTypeBool,
-            false
-        )
-    val ActionBarButtonEdit =
-        addConfig(
-            "Edit",
-            ConfigItem.configTypeBool,
-            true
-        )
-    val ActionBarButtonSelectBetween =
-        addConfig(
-            "SelectBetween",
-            ConfigItem.configTypeBool,
-            true
-        )
-    val ActionBarButtonCopy =
-        addConfig(
-            "Copy",
-            ConfigItem.configTypeBool,
-            true
-        )
-    val ActionBarButtonForward =
-        addConfig(
-            "Forward",
-            ConfigItem.configTypeBool,
-            true
         )
     val playerDecoder =
         addConfig(

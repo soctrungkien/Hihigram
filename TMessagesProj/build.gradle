@@ -205,9 +205,6 @@ if (nativeTarget == 'SKIP') {
 
 android {
     defaultConfig.applicationId = APP_PACKAGE
-    if (providers.gradleProperty('canaryDeviceTests').isPresent()) {
-        testBuildType = 'staging'
-    }
 
     packaging {
         jniLibs {
@@ -261,8 +258,6 @@ android {
     defaultConfig {
         versionName verName
         versionCode verCode
-        testInstrumentationRunner 'org.telegram.ui.CanaryInstrumentation'
-        testProguardFiles 'src/androidTest/junit.pro'
 
         // obtain your own keys at https://core.telegram.org/api/obtaining_api_id
         def appId = '6'
@@ -349,9 +344,6 @@ android {
             shrinkResources = true
             multiDexEnabled = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            if (providers.gradleProperty('canaryDeviceTests').isPresent()) {
-                proguardFiles 'src/androidTest/target.pro'
-            }
             matchingFallbacks = ['release', 'staging', 'debug']
             signingConfig = signingConfigs.release
         }
@@ -783,7 +775,6 @@ dependencies {
     implementation 'com.android.billingclient:billing:8.0.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
     testImplementation 'junit:junit:4.13.2'
-    androidTestImplementation 'junit:junit:4.13.2'
 
     // kotlin
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'

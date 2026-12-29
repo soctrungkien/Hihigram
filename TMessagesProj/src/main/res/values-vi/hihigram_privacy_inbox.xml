@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P0-7 Privacy & Lock Center -->
+    <string name="HihigramPrivacyCenterScreenEnabledAbout">Công tắc chính để ẩn nội dung ứng dụng trong ảnh chụp màn hình, bản ghi màn hình và bản xem trước ứng dụng gần đây.</string>
+    <string name="HihigramPrivacyCenterScreenAllAbout">Bảo vệ mọi màn hình trong ứng dụng, bất kể các mục bên dưới.</string>
+    <string name="HihigramPrivacyCenterScreenChatsAbout">Bảo vệ danh sách trò chuyện và các cuộc trò chuyện đang mở.</string>
+    <string name="HihigramPrivacyCenterScreenSettingsAbout">Bảo vệ các trang cài đặt và cấu hình.</string>
+    <string name="HihigramPrivacyCenterScreenMediaAbout">Bảo vệ trình xem ảnh, video và tin.</string>
+    <string name="HihigramPrivacyCenterScreenInfo">Riêng tư màn hình dùng cờ FLAG_SECURE của hệ thống. Các màn hình chưa được bảo vệ sẽ giữ nguyên và không thêm cờ khi công tắc chính đang tắt.</string>
+    <string name="HihigramPrivacyCenterChatsInfo">%1$d trò chuyện ẩn, %2$d trò chuyện đã khóa được lưu trên thiết bị này.</string>
+    <string name="HihigramPrivacyCenterPickHide">Chọn trò chuyện để ẩn hoặc hiện lại</string>
+    <string name="HihigramPrivacyCenterPickLock">Chọn trò chuyện để khóa hoặc mở khóa</string>
+    <string name="HihigramPrivacyCenterListsInfo">Hiện đang lưu %1$d trò chuyện ẩn và %2$d trò chuyện đã khóa.</string>
+    <string name="HihigramPrivacyCenterListsStatus">Trạng thái danh sách trò chuyện</string>
+    <string name="HihigramPrivacyCenterListsStatusAbout">Hiển thị số trò chuyện ẩn và đã khóa hiện tại</string>
+    <string name="HihigramPrivacyCenterClearHidden">Xóa danh sách trò chuyện ẩn</string>
+    <string name="HihigramPrivacyCenterClearHiddenAbout">Xóa mọi trò chuyện khỏi danh sách ẩn</string>
+    <string name="HihigramPrivacyCenterClearLocked">Xóa danh sách trò chuyện đã khóa</string>
+    <string name="HihigramPrivacyCenterClearLockedAbout">Xóa mọi trò chuyện khỏi danh sách đã khóa</string>
+    <string name="HihigramPrivacyCenterHideArchiveAbout">Ẩn hàng lưu trữ khỏi danh sách trò chuyện chính mà không xóa các trò chuyện đã lưu trữ.</string>
+    <string name="HihigramPrivacyCenterBiometricAvailable">Xác thực sinh trắc học hoặc khóa thiết bị khả dụng trên thiết bị này.</string>
+    <string name="HihigramPrivacyCenterBiometricUnavailable">Xác thực sinh trắc học hoặc khóa thiết bị không khả dụng trên thiết bị này. Các màn hình được bảo vệ sẽ mở mà không hỏi.</string>
+    <string name="HihigramPrivacyCenterBiometricEnabledAbout">Công tắc chính cho các lớp bảo vệ sinh trắc học theo mục bên dưới. Trò chuyện đã khóa luôn hỏi trước khi mở.</string>
+    <string name="HihigramPrivacyCenterOpenPasscodeGate">Mở màn hình mật khẩu ứng dụng</string>
+    <string name="HihigramPrivacyCenterOpenPasscodeGateAbout">Nhập hoặc quản lý mật khẩu Telegram khóa toàn bộ ứng dụng</string>
+    <string name="HihigramPrivacyCenterHideLockPopupAbout">Ẩn bản xem trước trả lời nhanh khi ứng dụng đang khóa.</string>
+    <string name="HihigramPrivacyCenterPinDeleteAbout">Giữ yêu cầu xác nhận cục bộ cho các thao tác xóa trò chuyện.</string>
+    <string name="HihigramPrivacyCenterFooter">Trò chuyện ẩn được lọc khỏi danh sách chính và các trình chọn vẫn hiển thị đầy đủ để có thể khôi phục. Trò chuyện đã khóa sẽ hỏi xác thực sinh trắc học hoặc khóa thiết bị trước khi mở.</string>
+
+    <!-- Biometric gate -->
+    <string name="HihigramBiometricGateTitle">Xác thực sinh trắc học</string>
+    <string name="HihigramBiometricGateChatSubtitle">Xác thực để mở trò chuyện này</string>
+    <string name="HihigramBiometricGateArchiveSubtitle">Xác thực để mở trò chuyện lưu trữ</string>
+
+    <!-- P1-8 Per-chat wallpaper & Saved Messages -->
+    <string name="HihigramWallpaperPerChatAbout">Cho phép đặt hình nền riêng cho từng trò chuyện. Hình nền được lưu cục bộ dưới dạng URI.</string>
+    <string name="HihigramWallpaperCustomHeader">Hình nền tùy chỉnh</string>
+    <string name="HihigramWallpaperDimAbout">Phần trăm làm tối từ 0 đến 100</string>
+    <string name="HihigramWallpaperSavedHeader">Lối tắt Tin nhắn đã lưu</string>
+    <string name="HihigramWallpaperEngineInfo">URI hình nền và thiết lập theo từng trò chuyện được lưu trong cấu hình chung. Chọn tệp bằng trình chọn hệ thống để quyền đọc được giữ lại sau khi khởi động lại.</string>
+
+    <!-- P1-11 Unified Inbox -->
+    <string name="HihigramUnifiedInboxInfo">Các trò chuyện gần đây từ mọi tài khoản đã đăng nhập trong một danh sách.</string>
+</resources>

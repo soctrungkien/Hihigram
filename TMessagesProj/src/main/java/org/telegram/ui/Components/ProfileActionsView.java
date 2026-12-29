@@ -39,6 +39,7 @@ import androidx.core.math.MathUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.R;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
@@ -759,12 +760,18 @@ public class ProfileActionsView extends View {
     }
 
     private void insertIfAvailable(List<Action> list, int key) {
+        if (key == KEY_STREAM && HihigramDeclutter.hideActionItem("live_stream")) {
+            return;
+        }
         if (allAvailableActions.contains(key)) {
             list.add(getOrCreate(key));
         }
     }
 
     private void insertIfNotAvailable(List<Action> list, int key, int notAvailable) {
+        if (key == KEY_STREAM && HihigramDeclutter.hideActionItem("live_stream")) {
+            return;
+        }
         if (allAvailableActions.contains(key) &&
                 !allAvailableActions.contains(notAvailable)) {
             list.add(getOrCreate(key));
@@ -772,6 +779,9 @@ public class ProfileActionsView extends View {
     }
 
     private void insertIfNotAvailable2(List<Action> list, int key, int notAvailable1, int notAvailable2) {
+        if (key == KEY_STREAM && HihigramDeclutter.hideActionItem("live_stream")) {
+            return;
+        }
         if (allAvailableActions.contains(key) &&
                 !allAvailableActions.contains(notAvailable1) &&
                 !allAvailableActions.contains(notAvailable2)) {

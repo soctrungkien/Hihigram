@@ -23,6 +23,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.hihigram.HihigramAiHub;
 
 import java.nio.charset.StandardCharsets;
 
@@ -106,16 +107,18 @@ public class Client {
                 selected.getProtocol(), selected.isReasoningEnabled());
         Role selectedRole = getSelectedRole();
         Role role = selectedRole != null ? new Role(selectedRole.getName(), selectedRole.getPrompt()) : null;
-        AiConfig.HistorySnapshot history = useHistory && account == UserConfig.selectedAccount && AiConfig.saveHistoryConfig.Bool()
+        AiConfig.HistorySnapshot history = useHistory && account == UserConfig.selectedAccount
+                && HihigramAiHub.isSaveHistoryEnabled()
                 ? AiConfig.beginConversation(getHistoryContext(service, role)) : null;
+        final boolean effectiveStream = stream && HihigramAiHub.isStreamingEnabled();
         String requestId = UUID.randomUUID().toString();
         ExecutorService executor = Executors.newSingleThreadExecutor();
         activeRequests.put(requestId, executor);
         executor.execute(() -> {
             if (allowWebSearch) {
-                executeSearchRequest(prompt, stream, imagePath, requestId, service, role, history, callback);
+                executeSearchRequest(prompt, effectiveStream, imagePath, requestId, service, role, history, callback);
             } else {
-                executeRequest(prompt, null, stream, imagePath, requestId, service, role, history, callback);
+                executeRequest(prompt, null, effectiveStream, imagePath, requestId, service, role, history, callback);
             }
         });
         return requestId;
@@ -182,7 +185,8 @@ public class Client {
                 return;
             }
             String historyPrompt = historyPrompt(prompt, imageData);
-            OkHttpClient searchModelClient = HttpClient.INSTANCE.getLlmStreamInstance().newBuilder()
+            OkHttpClient searchModelClient = HihigramAiHub.getProxiedClient(
+                            HttpClient.INSTANCE.getLlmStreamInstance()).newBuilder()
                     .followRedirects(false)
                     .followSslRedirects(false)
                     .build();
@@ -314,9 +318,10 @@ public class Client {
                 return;
             }
 
+            OkHttpClient requestClient = HihigramAiHub.getProxiedClient(HttpClient.INSTANCE.getLlmStreamInstance());
             Call call = nativeProtocol
-                    ? NativeChatClient.newCall(HttpClient.INSTANCE.getLlmStreamInstance(), service.getProtocol(), baseUrl, service.getKey(), service.getModel(), requestJson, stream)
-                    : OpenAICompatClient.newChatCompletionsCall(HttpClient.INSTANCE.getLlmStreamInstance(), baseUrl, service.getKey(), requestJson);
+                    ? NativeChatClient.newCall(requestClient, service.getProtocol(), baseUrl, service.getKey(), service.getModel(), requestJson, stream)
+                    : OpenAICompatClient.newChatCompletionsCall(requestClient, baseUrl, service.getKey(), requestJson);
             if (call == null) {
                 notifyErrorAndFinish(requestId, callback, 500, "Failed to create request");
                 return;

@@ -116,6 +116,8 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
+import org.telegram.messenger.hihigram.HihigramPinnedContent;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.tgnet.ConnectionsManager;
@@ -1655,7 +1657,7 @@ public class EmojiView extends FrameLayout implements
         final int rippleColor = ColorUtils.setAlphaComponent(getThemedColor(Theme.key_glass_defaultIcon), 30);
 
         searchFieldHeight = AndroidUtilities.dp(50);
-        needEmojiSearch = needSearch;
+        needEmojiSearch = needSearch && !HihigramDeclutter.hideEmojiSearch();
 
         tabIcons = new Drawable[]{
                 Theme.createEmojiIconSelectorDrawable(context, R.drawable.smiles_tab_smiles, glassDesign ? getGlassIconColor(0.4f) : getThemedColor(Theme.key_chat_emojiPanelBackspace), glassDesign ? getGlassIconColor(0.8f) : getThemedColor(Theme.key_chat_emojiPanelIconSelected)),
@@ -1996,7 +1998,7 @@ public class EmojiView extends FrameLayout implements
                 return animatedEmojiTextColorFilter;
             }
         };
-        if (needSearch) {
+        if (needEmojiSearch) {
             emojiSearchField = new SearchField(context, 1) {
                 @Override
                 public void setTranslationY(float translationY) {
@@ -2793,6 +2795,11 @@ public class EmojiView extends FrameLayout implements
                         currentField = gifSearchField;
                     } else {
                         currentField = stickersSearchField;
+                    }
+                    if (currentField == null || currentField.searchEditText == null) {
+                        startStopVisibleGifs((position == 0 && positionOffset > 0) || position == 1);
+                        updateStickerTabsPosition();
+                        return;
                     }
                     String currentFieldText = currentField.searchEditText.getText().toString();
                     for (int a = 0; a < 3; a++) {
@@ -4797,23 +4804,47 @@ public class EmojiView extends FrameLayout implements
 
     private ArrayList<String> lastRecentArray;
     private int lastRecentCount;
+    private boolean lastRecentFilterAnimated;
     public ArrayList<String> getRecentEmoji() {
-        if (allowAnimatedEmoji) {
-            return Emoji.recentEmoji;
-        }
-        if (lastRecentArray == null) {
-            lastRecentArray = new ArrayList<>();
-        }
-        if (Emoji.recentEmoji.size() != lastRecentCount) {
-            lastRecentArray.clear();
-            for (int i = 0; i < Emoji.recentEmoji.size(); ++i) {
-                if (!Emoji.recentEmoji.get(i).startsWith("animated_")) {
-                    lastRecentArray.add(Emoji.recentEmoji.get(i));
-                }
+        final ArrayList<String> base;
+        if (HihigramPinnedContent.hideRecentEmojis()) {
+            base = new ArrayList<>();
+            lastRecentCount = -1;
+        } else if (allowAnimatedEmoji && !HihigramDeclutter.hidePremiumEmojiRecents()) {
+            base = Emoji.recentEmoji;
+        } else {
+            if (lastRecentArray == null) {
+                lastRecentArray = new ArrayList<>();
             }
-            lastRecentCount = lastRecentArray.size();
+            final boolean filterAnimated = !allowAnimatedEmoji || HihigramDeclutter.hidePremiumEmojiRecents();
+            if (lastRecentFilterAnimated != filterAnimated || Emoji.recentEmoji.size() != lastRecentCount) {
+                lastRecentFilterAnimated = filterAnimated;
+                lastRecentArray.clear();
+                for (int i = 0; i < Emoji.recentEmoji.size(); ++i) {
+                    if (!filterAnimated || !Emoji.recentEmoji.get(i).startsWith("animated_")) {
+                        lastRecentArray.add(Emoji.recentEmoji.get(i));
+                    }
+                }
+                lastRecentCount = Emoji.recentEmoji.size();
+            }
+            base = lastRecentArray;
         }
-        return lastRecentArray;
+        final java.util.List<String> pinned = HihigramPinnedContent.getPinnedEmojis();
+        if (pinned.isEmpty()) {
+            return base;
+        }
+        final ArrayList<String> result = new ArrayList<>(pinned.size() + base.size());
+        for (String emoji : pinned) {
+            if (!result.contains(emoji)) {
+                result.add(emoji);
+            }
+        }
+        for (String emoji : base) {
+            if (!result.contains(emoji)) {
+                result.add(emoji);
+            }
+        }
+        return result;
     }
 
     public void addEmojiToRecent(String code) {
@@ -5222,6 +5253,9 @@ public class EmojiView extends FrameLayout implements
     }
 
     private void checkEmojiSearchFieldVisibility() {
+        if (emojiSearchField == null || emojiSearchHeader == null) {
+            return;
+        }
         final float factor = 1f - animatorSearchEmojiPackSelected.getFloatValue();
         emojiSearchField.setAlpha(factor);
         emojiSearchField.setVisibility(factor > 0 ? VISIBLE : INVISIBLE);
@@ -5519,6 +5553,9 @@ public class EmojiView extends FrameLayout implements
     }
 
     private void checkEmojiSearchFieldScroll(boolean isLayout) {
+        if (emojiSearchField == null) {
+            return;
+        }
         if (delegate != null && delegate.isSearchOpened()) {
             RecyclerView.ViewHolder holder = emojiGridView.findViewHolderForAdapterPosition(0);
             if (holder == null) {
@@ -5819,7 +5856,7 @@ public class EmojiView extends FrameLayout implements
 //            stickerTabView.setContentDescription(LocaleController.getString(R.string.PremiumStickers));
 //        }
 
-        if (info != null && (!NekoConfig.hideGroupSticker.Bool())) {
+        if (info != null && (!NekoConfig.hideGroupSticker.Bool()) && !HihigramDeclutter.hidePremiumEmojiKeyboard()) {
             long hiddenStickerSetId = MessagesController.getEmojiSettings(currentAccount).getLong("group_hide_stickers_" + info.id, -1);
             TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(info.id);
             if (chat == null || info.stickerset == null || !ChatObject.hasAdminRights(chat)) {
@@ -7814,7 +7851,7 @@ public class EmojiView extends FrameLayout implements
             boolean filterLockedEmojiByDelegate = !UserConfig.getInstance(currentAccount).isPremium() && !allowEmojisForNonPremium && delegate != null && delegate.allowNonPremiumCustomEmoji();
             int index = 0;
 
-            if (info != null && info.emojiset != null) {
+            if (info != null && info.emojiset != null && !HihigramDeclutter.hidePremiumEmojiKeyboard()) {
                 TLRPC.TL_messages_stickerSet stickerSet = mediaDataController.getGroupStickerSetById(info.emojiset);
                 if (stickerSet != null) {
                     EmojiPack pack = new EmojiPack();
@@ -7851,7 +7888,7 @@ public class EmojiView extends FrameLayout implements
             for (int i = 0; i < installedEmojipacks.size(); ++i) {
                 TLRPC.TL_messages_stickerSet set = installedEmojipacks.get(i);
                 if (isPremium) {
-                    if (set.documents == null || set.documents.isEmpty()) {
+                    if (set.documents == null || set.documents.isEmpty() || HihigramDeclutter.hidePremiumEmojiKeyboard()) {
                         continue;
                     }
                     EmojiPack pack = new EmojiPack();
@@ -7887,7 +7924,7 @@ public class EmojiView extends FrameLayout implements
                         pack.expanded = true;
                         emojipacksProcessed.add(pack);
                     }
-                    if (premiumEmojis.size() > 0) {
+                    if (premiumEmojis.size() > 0 && !HihigramDeclutter.hidePremiumEmojiKeyboard()) {
                         EmojiPack pack = new EmojiPack();
                         pack.index = index++;
                         pack.set = set.set;
@@ -7941,6 +7978,9 @@ public class EmojiView extends FrameLayout implements
                         premium = true;
                         break;
                     }
+                }
+                if (premium && HihigramDeclutter.hidePremiumEmojiKeyboard()) {
+                    continue;
                 }
                 pack.free = !premium;
                 pack.expanded = expandedEmojiSets.contains(pack.set.id);
@@ -8023,7 +8063,7 @@ public class EmojiView extends FrameLayout implements
                 itemCount++;
                 rowHashCodes.add(-1);
             }
-            if (isPremium && allowAnimatedEmoji && featuredEmojiSets.size() > 0 && featuredEmojiSets.get(0).set != null && MessagesController.getEmojiSettings(currentAccount).getLong("emoji_featured_hidden", 0) != featuredEmojiSets.get(0).set.id && needEmojiSearch) {
+            if (isPremium && allowAnimatedEmoji && !HihigramDeclutter.hidePremiumEmojiSuggestions() && !HihigramDeclutter.hidePremiumEmojiKeyboard() && featuredEmojiSets.size() > 0 && featuredEmojiSets.get(0).set != null && MessagesController.getEmojiSettings(currentAccount).getLong("emoji_featured_hidden", 0) != featuredEmojiSets.get(0).set.id && needEmojiSearch) {
                 trendingHeaderRow = itemCount++;
                 trendingRow = itemCount++;
                 recentlyUsedHeaderRow = itemCount++;
@@ -8101,10 +8141,12 @@ public class EmojiView extends FrameLayout implements
             final MediaDataController mediaDataController = MediaDataController.getInstance(currentAccount);
             ArrayList<TLRPC.StickerSetCovered> featured = mediaDataController.getFeaturedEmojiSets();
             featuredEmojiSets.clear();
-            for (int a = 0, N = featured.size(); a < N; a++) {
-                TLRPC.StickerSetCovered set = featured.get(a);
-                if (!mediaDataController.isStickerPackInstalled(set.set.id) || installedEmojiSets.contains(set.set.id)) {
-                    featuredEmojiSets.add(set);
+            if (!HihigramDeclutter.hidePremiumEmojiKeyboard()) {
+                for (int a = 0, N = featured.size(); a < N; a++) {
+                    TLRPC.StickerSetCovered set = featured.get(a);
+                    if (!mediaDataController.isStickerPackInstalled(set.set.id) || installedEmojiSets.contains(set.set.id)) {
+                        featuredEmojiSets.add(set);
+                    }
                 }
             }
 
@@ -8274,7 +8316,9 @@ public class EmojiView extends FrameLayout implements
             animatorSearchEmojiPackSelected.setValue(selectedPackId != 0, true);
             notifyDataSetChanged();
 
-            emojiSearchField.hideKeyboard();
+            if (emojiSearchField != null) {
+                emojiSearchField.hideKeyboard();
+            }
             if (selectedPackId != 0) {
                 foundPacksListView.scrollOnSelect(view);
             }
@@ -8688,10 +8732,10 @@ public class EmojiView extends FrameLayout implements
                                             resultPre.addAll(param);
 
                                             next.run();
-                                        }, null, SharedConfig.suggestAnimatedEmoji || UserConfig.getInstance(currentAccount).isPremium(), false, true, 25);
+                                        }, null, !HihigramDeclutter.hidePremiumEmojiSearch() && (SharedConfig.suggestAnimatedEmoji || UserConfig.getInstance(currentAccount).isPremium()), false, true, 25);
                                 },
                                 next -> {
-                                    if (SharedConfig.suggestAnimatedEmoji || UserConfig.getInstance(currentAccount).isPremium()) {
+                                    if (!HihigramDeclutter.hidePremiumEmojiSearch() && (SharedConfig.suggestAnimatedEmoji || UserConfig.getInstance(currentAccount).isPremium())) {
                                         final String q = translitSafe((query + "").toLowerCase());
                                         final ArrayList<TLRPC.TL_messages_stickerSet> sets = MediaDataController.getInstance(currentAccount).getStickerSets(MediaDataController.TYPE_EMOJIPACKS);
 
@@ -8799,6 +8843,10 @@ public class EmojiView extends FrameLayout implements
             final String lang_code = newLanguage == null || newLanguage.length == 0 ? "" : newLanguage[0];
             final String query = lastSearchEmojiString;
             if (query == null) {
+                return;
+            }
+            if (HihigramDeclutter.hidePremiumEmojiSearch()) {
+                finish.run();
                 return;
             }
 

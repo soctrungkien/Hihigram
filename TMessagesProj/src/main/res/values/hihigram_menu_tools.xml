@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramSendUxConfirmTitle">Confirm send</string>
+    <string name="HihigramSendUxConfirmStickerMessage">Send this sticker?</string>
+    <string name="HihigramSendUxConfirmGifMessage">Send this GIF?</string>
+    <string name="HihigramSendUxConfirmVideoMessage">Send this video message?</string>
+    <string name="HihigramSendUxConfirmVoiceMessage">Send this voice message?</string>
+    <string name="HihigramSendUxPollResultsTitle">Poll results</string>
+    <string name="HihigramSendUxPollCountTitle">Vote count</string>
+    <string name="HihigramSendUxPollTotal">%1$d votes</string>
+    <string name="HihigramSendUxPollVoteAnyway">Vote anyway</string>
+</resources>

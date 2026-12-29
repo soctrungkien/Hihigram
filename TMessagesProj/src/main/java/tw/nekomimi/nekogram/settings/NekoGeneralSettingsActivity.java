@@ -33,6 +33,7 @@ import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UndoView;
+import org.telegram.ui.hihigram.HihigramToolsActivity;
 
 import java.io.File;
 import java.util.Locale;
@@ -155,7 +156,10 @@ public class NekoGeneralSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell replaceBlockedMyInfoRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getReplaceBlockedMyInfo(), getString(R.string.ReplaceBlockedMyInfoDescription)));
     private final AbstractConfigCell disableSystemAccountRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.disableSystemAccount));
     private final AbstractConfigCell disableCrashlyticsCollectionRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getDisableCrashlyticsCollection()));
+    private final AbstractConfigCell hihigramToolsRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramTools", getString(R.string.HihigramToolsTitle), getString(R.string.HihigramToolsInfo), R.drawable.msg_settings, true, () -> presentFragment(new HihigramToolsActivity())));
     private final AbstractConfigCell securityCheckRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramSecurityCheck", getString(R.string.HihigramSecurityCheck), getString(R.string.HihigramExtrasSecurityAbout), 0, true, () -> presentFragment(new HihigramSecurityActivity(currentAccount))));
+    private final AbstractConfigCell hihigramPrivacyRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramPrivacyCenter", getString(R.string.HihigramGroupPrivacyTitle), getString(R.string.HihigramGroupPrivacyAbout), 0, true, () -> presentFragment(new org.telegram.ui.hihigram.HihigramPrivacyCenterActivity())));
+    private final AbstractConfigCell hihigramVaultRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramVault", getString(R.string.HihigramGroupVaultTitle), getString(R.string.HihigramGroupVaultAbout), 0, true, () -> presentFragment(new org.telegram.ui.hihigram.HihigramVaultActivity())));
     private final AbstractConfigCell botPrivacyRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("BotPrivacy", getString(R.string.OEBotPrivacyAccount), getString(R.string.OEBotPrivacyInfo), 0, true, this::showBotPrivacyDialog));
     private final AbstractConfigCell scamWarningRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getScamWarning()));
     private final AbstractConfigCell dividerPrivacy = cellGroup.appendCell(new ConfigCellDivider());

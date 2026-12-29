@@ -8,6 +8,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.R;
+import org.telegram.messenger.hihigram.HihigramAiHub;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -119,7 +120,7 @@ public final class OpenAICompatClient {
 
         long start = System.currentTimeMillis();
 
-        try (Response response = httpClient.newCall(new Request.Builder()
+        try (Response response = HihigramAiHub.getProxiedClient(httpClient).newCall(new Request.Builder()
                 .url(endpointUrl(requestBaseUrl, true))
                 .header("Authorization", "Bearer " + key)
                 .get()
@@ -185,7 +186,7 @@ public final class OpenAICompatClient {
         return chatCompletions(baseUrl, apiKey, requestJson, httpClient);
     }
 
-    private static LlmResponse<String> chatCompletions(String baseUrl, String apiKey, String requestJson, OkHttpClient client) {
+    public static LlmResponse<String> chatCompletions(String baseUrl, String apiKey, String requestJson, OkHttpClient client) {
         String validationError = validateRequest(baseUrl, apiKey);
         if (validationError != null) {
             return new LlmResponse<>(null, validationError, 0, 0);

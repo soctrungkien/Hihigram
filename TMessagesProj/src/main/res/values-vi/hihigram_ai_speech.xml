@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P0-5 AI Hub (keys already present in hihigram_p0p1.xml are not repeated) -->
+    <string name="HihigramAiHubProvidersHeader">Nhà cung cấp &amp; kết nối</string>
+    <string name="HihigramAiHubChatSettingsTitle">Cài đặt trò chuyện AI</string>
+    <string name="HihigramAiHubChatSettingsAbout">Dịch vụ, vai trò, lịch sử, truyền phản hồi, chèn dạng trích dẫn và nhiệt độ.</string>
+    <string name="HihigramAiHubTranslatorSettingsTitle">Dịch &amp; nhà cung cấp LLM</string>
+    <string name="HihigramAiHubTranslatorSettingsAbout">Nhà cung cấp dịch, preset LLM, khóa API, mô hình và lời nhắc.</string>
+    <string name="HihigramAiHubApiFormatTitle">Định dạng API</string>
+    <string name="HihigramAiHubApiFormatAbout">Định dạng yêu cầu và phản hồi cho yêu cầu LLM. OpenAI Chat là mặc định; OpenAI Responses và Anthropic Messages dùng endpoint riêng khi được hỗ trợ.</string>
+    <string name="HihigramAiHubApiFormatOpenAiChat">OpenAI Chat Completions</string>
+    <string name="HihigramAiHubApiFormatOpenAiResponses">OpenAI Responses</string>
+    <string name="HihigramAiHubApiFormatAnthropic">Anthropic Messages</string>
+    <string name="HihigramAiHubApiFormatCustom">Endpoint tùy chỉnh</string>
+    <string name="HihigramAiHubProxyTitle">URL proxy</string>
+    <string name="HihigramAiHubProxyAbout">Proxy tùy chọn cho yêu cầu AI, ví dụ http://host:8080 hoặc socks5://host:1080. Để trống để kết nối trực tiếp.</string>
+
+    <string name="HihigramAiHubMultiKeyTitle">Bật xoay vòng khóa</string>
+    <string name="HihigramAiHubMultiKeyAbout">Kết hợp khóa nhà cung cấp với các khóa bổ sung bên dưới và luân phiên giữa chúng.</string>
+    <string name="HihigramAiHubRotationModeTitle">Chế độ xoay vòng</string>
+    <string name="HihigramAiHubRotationModeAbout">Round-robin luân phiên khóa theo từng yêu cầu. Failover giữ khóa hiện tại cho đến khi yêu cầu thất bại.</string>
+    <string name="HihigramAiHubExtraKeysTitle">Khóa API bổ sung</string>
+    <string name="HihigramAiHubExtraKeysAbout">Khóa bổ sung, mỗi dòng một khóa hoặc phân tách bằng dấu phẩy. Chỉ dùng khi bật xoay vòng khóa.</string>
+
+    <string name="HihigramAiHubGenerationHeader">Tạo phản hồi</string>
+    <string name="HihigramAiHubStreamingTitle">Truyền phản hồi</string>
+    <string name="HihigramAiHubStreamingAbout">Hiển thị câu trả lời AI trong khi đang tạo. Thay đổi tại đây sẽ ghi đè tùy chọn truyền phản hồi của trò chuyện AI.</string>
+    <string name="HihigramAiHubInsertQuoteTitle">Chèn dạng trích dẫn</string>
+    <string name="HihigramAiHubInsertQuoteAbout">Chèn câu trả lời AI dưới dạng trích dẫn trong ô nhập tin nhắn. Thay đổi tại đây sẽ ghi đè tùy chọn trò chuyện AI.</string>
+    <string name="HihigramAiHubSaveHistoryTitle">Lưu lịch sử hội thoại</string>
+    <string name="HihigramAiHubSaveHistoryAbout">Giữ ngữ cảnh hội thoại giữa các yêu cầu trò chuyện AI. Thay đổi tại đây sẽ ghi đè tùy chọn trò chuyện AI.</string>
+
+    <string name="HihigramAiHubTranslationHeader">Dịch thuật</string>
+    <string name="HihigramAiHubTranslationPromptTitle">Lời nhắc dịch</string>
+    <string name="HihigramAiHubTranslationPromptAbout">Lời nhắc dùng bởi trình dịch LLM. Biến giữ chỗ: @toLang cho ngôn ngữ đích và @text cho văn bản cần dịch. Để trống để dùng lời nhắc tích hợp.</string>
+
+    <string name="HihigramAiHubMcpEnabledTitle">Bật máy chủ MCP</string>
+    <string name="HihigramAiHubMcpEnabledAbout">Cho phép yêu cầu AI sử dụng các máy chủ Model Context Protocol đã cấu hình.</string>
+    <string name="HihigramAiHubMcpServersTitle">Máy chủ MCP</string>
+    <string name="HihigramAiHubMcpServersAbout">Mỗi dòng một máy chủ theo dạng name=url, ví dụ files=http://localhost:3000.</string>
+
+    <string name="HihigramAiHubSttHeader">Xử lý hậu kỳ giọng nói bằng AI</string>
+    <string name="HihigramAiHubSttEnabledTitle">Xử lý hậu kỳ bản ghi bằng AI</string>
+    <string name="HihigramAiHubSttEnabledAbout">Làm sạch bản ghi nhận dạng giọng nói bằng lời nhắc AI.</string>
+    <string name="HihigramAiHubSttPromptTitle">Lời nhắc xử lý hậu kỳ</string>
+    <string name="HihigramAiHubSttPromptAbout">Biến giữ chỗ @text được thay bằng bản ghi. Để trống để dùng lời nhắc tích hợp.</string>
+
+    <string name="HihigramAiHubActionsHeader">Hành động</string>
+    <string name="HihigramAiHubTestConfigTitle">Kiểm tra cấu hình</string>
+    <string name="HihigramAiHubTestConfigAbout">Kiểm tra endpoint, khóa API, định dạng, proxy và máy chủ MCP.</string>
+    <string name="HihigramAiHubFetchModelsTitle">Lấy danh sách mô hình</string>
+    <string name="HihigramAiHubFetchModelsAbout">Yêu cầu danh sách mô hình từ endpoint tương thích OpenAI hiện tại.</string>
+    <string name="HihigramAiHubExportTitle">Xuất cấu hình (JSON)</string>
+    <string name="HihigramAiHubExportAbout">Hiển thị ảnh chụp JSON của cài đặt Trung tâm AI với thông tin bí mật được ẩn.</string>
+    <string name="HihigramAiHubCopied">Đã sao chép vào bộ nhớ tạm</string>
+    <string name="HihigramAiHubTestConfigDialogTitle">Kiểm tra cấu hình</string>
+    <string name="HihigramAiHubValidationNone">Chưa cấu hình</string>
+    <string name="HihigramAiHubValidationSummary">Endpoint: %1$s\nMô hình: %2$s\nĐịnh dạng API: %3$s\nSố khóa khả dụng: %4$d\nProxy: %5$s</string>
+    <string name="HihigramAiHubValidationOk">Không phát hiện vấn đề.</string>
+    <string name="HihigramAiHubValidationNoEndpoint">Chưa cấu hình endpoint AI đang hoạt động.</string>
+    <string name="HihigramAiHubValidationInvalidUrl">URL endpoint không phải là URL http hoặc https hợp lệ.</string>
+    <string name="HihigramAiHubValidationMissingKey">Chưa cấu hình khóa API cho endpoint đang hoạt động.</string>
+    <string name="HihigramAiHubValidationInvalidProxy">URL proxy không hợp lệ. Dùng http://host:port hoặc socks5://host:port.</string>
+    <string name="HihigramAiHubValidationInvalidFormat">Định dạng API đã chọn không được hỗ trợ.</string>
+    <string name="HihigramAiHubValidationInvalidMcp">Đã bật máy chủ MCP nhưng một số dòng không hợp lệ. Dùng name=http(s)://url.</string>
+    <string name="HihigramAiHubValidationMcpDisabled">Đã cấu hình máy chủ MCP nhưng MCP đang tắt.</string>
+    <string name="HihigramAiHubValidationExtraKeysDisabled">Đã cấu hình khóa bổ sung nhưng xoay vòng khóa đang tắt.</string>
+    <string name="HihigramAiHubFetchModelsErrorTitle">Không thể lấy danh sách mô hình</string>
+    <string name="HihigramAiHubFetchModelsUnavailable">Chỉ có thể lấy danh sách mô hình cho endpoint tương thích OpenAI có khóa đã cấu hình.</string>
+    <string name="HihigramAiHubFetchModelsEmpty">Endpoint không trả về mô hình nào.</string>
+    <string name="HihigramAiHubFetchModelsResultTitle">Mô hình (%1$d)</string>
+
+    <!-- P1-5 Speech, TTS & AI post-processing -->
+    <string name="HihigramSpeechMessageTtsTitle">Đọc tin nhắn thành tiếng</string>
+    <string name="HihigramSpeechMessageTtsAbout">Cho phép đọc nội dung tin nhắn bằng Android text-to-speech. Hành động trong menu tin nhắn có thể dùng cài đặt này.</string>
+    <string name="HihigramSpeechTtsEngineTitle">Chế độ công cụ TTS</string>
+    <string name="HihigramSpeechTtsEngineAbout">Hệ thống dùng công cụ TTS của Android. Mặc định để Android chọn công cụ ưa thích.</string>
+    <string name="HihigramSpeechTtsEngineSystem">Công cụ hệ thống</string>
+    <string name="HihigramSpeechTtsEngineDefault">Mặc định hệ thống</string>
+    <string name="HihigramSpeechTtsRateTitle">Tốc độ đọc</string>
+    <string name="HihigramSpeechTtsRateAbout">Tốc độ từ 0.25 đến 3.0; 1.0 là tốc độ bình thường.</string>
+    <string name="HihigramSpeechTestVoiceTitle">Thử giọng</string>
+    <string name="HihigramSpeechTestVoiceSample">Hihigram đọc văn bản đã sẵn sàng.</string>
+    <string name="HihigramSpeechTestVoiceFailed">Không khả dụng text-to-speech</string>
+    <string name="HihigramSpeechTtsUnavailable">Không có công cụ text-to-speech nào trên thiết bị này.</string>
+
+    <string name="HihigramSpeechOfflineSttTitle">Ưu tiên nhận dạng ngoại tuyến</string>
+    <string name="HihigramSpeechOfflineSttAbout">Yêu cầu trình nhận dạng giọng nói dùng nhận dạng trên thiết bị khi được hỗ trợ. Gói ngôn ngữ có thể cần tải xuống trong cài đặt hệ thống.</string>
+    <string name="HihigramSpeechSystemSttTitle">Bật nhận dạng giọng nói hệ thống</string>
+    <string name="HihigramSpeechSystemSttAbout">Cho phép nhập bằng chuyển giọng nói thành văn bản của hệ thống và tùy chọn ưu tiên ngoại tuyến ở trên.</string>
+    <string name="HihigramSpeechSttLanguageTitle">Ngôn ngữ nhận dạng</string>
+    <string name="HihigramSpeechSttLanguageAbout">Thẻ ngôn ngữ BCP-47 như en-US hoặc vi-VN. Để trống để dùng ngôn ngữ thiết bị.</string>
+    <string name="HihigramSpeechTestSttTitle">Kiểm tra nhận dạng giọng nói</string>
+    <string name="HihigramSpeechTestSttAbout">Hiển thị dịch vụ nhận dạng có sẵn hay không và ngôn ngữ cùng chế độ ngoại tuyến đã chọn.</string>
+    <string name="HihigramSpeechSttStatusTitle">Trạng thái nhận dạng giọng nói</string>
+    <string name="HihigramSpeechSttStatusAvailable">Dịch vụ nhận dạng khả dụng: %1$s</string>
+    <string name="HihigramSpeechSttStatusService">Đã cài dịch vụ nhận dạng: %1$s</string>
+    <string name="HihigramSpeechSttStatusEnabled">Đã bật nhận dạng giọng nói hệ thống: %1$s</string>
+    <string name="HihigramSpeechSttStatusOffline">Ưu tiên nhận dạng ngoại tuyến: %1$s</string>
+    <string name="HihigramSpeechSttStatusOfflineSupported">Có dịch vụ nhận dạng hỗ trợ ngoại tuyến: %1$s</string>
+    <string name="HihigramSpeechSttStatusLanguage">Thẻ ngôn ngữ: %1$s</string>
+    <string name="HihigramSpeechSttStatusDefaultLanguage">Mặc định của thiết bị</string>
+    <string name="HihigramSpeechYes">Có</string>
+    <string name="HihigramSpeechNo">Không</string>
+
+    <string name="HihigramSpeechAiHeader">Xử lý hậu kỳ bằng AI</string>
+    <string name="HihigramSpeechAiEnabledTitle">Xử lý hậu kỳ bản ghi bằng AI</string>
+    <string name="HihigramSpeechAiEnabledAbout">Gửi giọng nói đã nhận dạng qua lời nhắc AI để sửa dấu câu và từ đệm.</string>
+    <string name="HihigramSpeechAiPromptTitle">Lời nhắc xử lý hậu kỳ</string>
+    <string name="HihigramSpeechAiPromptAbout">Biến giữ chỗ @text được thay bằng bản ghi. Để trống để dùng lời nhắc tích hợp.</string>
+</resources>

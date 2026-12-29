@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P0-5 AI Hub (keys already present in hihigram_p0p1.xml are not repeated) -->
+    <string name="HihigramAiHubProvidersHeader">Providers &amp; connections</string>
+    <string name="HihigramAiHubChatSettingsTitle">AI chat settings</string>
+    <string name="HihigramAiHubChatSettingsAbout">Services, roles, history, streaming, quote insertion and temperature.</string>
+    <string name="HihigramAiHubTranslatorSettingsTitle">Translator &amp; LLM providers</string>
+    <string name="HihigramAiHubTranslatorSettingsAbout">Translation provider, LLM preset, API keys, model and prompts.</string>
+    <string name="HihigramAiHubApiFormatTitle">API format</string>
+    <string name="HihigramAiHubApiFormatAbout">Request and response format for LLM requests. OpenAI Chat is the default; OpenAI Responses and Anthropic Messages use their endpoints where supported.</string>
+    <string name="HihigramAiHubApiFormatOpenAiChat">OpenAI Chat Completions</string>
+    <string name="HihigramAiHubApiFormatOpenAiResponses">OpenAI Responses</string>
+    <string name="HihigramAiHubApiFormatAnthropic">Anthropic Messages</string>
+    <string name="HihigramAiHubApiFormatCustom">Custom endpoint</string>
+    <string name="HihigramAiHubProxyTitle">Proxy URL</string>
+    <string name="HihigramAiHubProxyAbout">Optional proxy for AI requests, for example http://host:8080 or socks5://host:1080. Leave empty for direct connections.</string>
+
+    <string name="HihigramAiHubMultiKeyTitle">Enable key rotation</string>
+    <string name="HihigramAiHubMultiKeyAbout">Combine the provider key with the extra keys below and rotate between them.</string>
+    <string name="HihigramAiHubRotationModeTitle">Rotation mode</string>
+    <string name="HihigramAiHubRotationModeAbout">Round-robin alternates keys for each request. Failover keeps the current key until a request fails.</string>
+    <string name="HihigramAiHubExtraKeysTitle">Extra API keys</string>
+    <string name="HihigramAiHubExtraKeysAbout">Additional keys, one per line or comma-separated. Used only when key rotation is enabled.</string>
+
+    <string name="HihigramAiHubGenerationHeader">Generation</string>
+    <string name="HihigramAiHubStreamingTitle">Stream responses</string>
+    <string name="HihigramAiHubStreamingAbout">Show AI replies while they are generated. Changing this overrides the AI chat streaming toggle.</string>
+    <string name="HihigramAiHubInsertQuoteTitle">Insert as quote</string>
+    <string name="HihigramAiHubInsertQuoteAbout">Insert AI replies as a quote in the message input. Changing this overrides the AI chat option.</string>
+    <string name="HihigramAiHubSaveHistoryTitle">Save conversation history</string>
+    <string name="HihigramAiHubSaveHistoryAbout">Keep conversation context between AI chat requests. Changing this overrides the AI chat option.</string>
+
+    <string name="HihigramAiHubTranslationHeader">Translation</string>
+    <string name="HihigramAiHubTranslationPromptTitle">Translation prompt</string>
+    <string name="HihigramAiHubTranslationPromptAbout">Prompt used by the LLM translator. Placeholders: @toLang for the target language and @text for the text to translate. Leave empty for the built-in prompt.</string>
+
+    <string name="HihigramAiHubMcpEnabledTitle">Enable MCP servers</string>
+    <string name="HihigramAiHubMcpEnabledAbout">Allow AI requests to use the configured Model Context Protocol servers.</string>
+    <string name="HihigramAiHubMcpServersTitle">MCP servers</string>
+    <string name="HihigramAiHubMcpServersAbout">One server per line in the form name=url, for example files=http://localhost:3000.</string>
+
+    <string name="HihigramAiHubSttHeader">Speech AI post-processing</string>
+    <string name="HihigramAiHubSttEnabledTitle">AI transcript post-processing</string>
+    <string name="HihigramAiHubSttEnabledAbout">Clean up speech recognition transcripts with an AI prompt.</string>
+    <string name="HihigramAiHubSttPromptTitle">Post-processing prompt</string>
+    <string name="HihigramAiHubSttPromptAbout">The @text placeholder is replaced by the transcript. Leave empty for the built-in prompt.</string>
+
+    <string name="HihigramAiHubActionsHeader">Actions</string>
+    <string name="HihigramAiHubTestConfigTitle">Test configuration</string>
+    <string name="HihigramAiHubTestConfigAbout">Validate the endpoint, API key, format, proxy and MCP servers.</string>
+    <string name="HihigramAiHubFetchModelsTitle">Fetch models</string>
+    <string name="HihigramAiHubFetchModelsAbout">Request the model list from the current OpenAI-compatible endpoint.</string>
+    <string name="HihigramAiHubExportTitle">Export configuration (JSON)</string>
+    <string name="HihigramAiHubExportAbout">Show a JSON snapshot of the AI Hub settings with secrets hidden.</string>
+    <string name="HihigramAiHubCopied">Copied to clipboard</string>
+    <string name="HihigramAiHubTestConfigDialogTitle">Configuration check</string>
+    <string name="HihigramAiHubValidationNone">Not configured</string>
+    <string name="HihigramAiHubValidationSummary">Endpoint: %1$s\nModel: %2$s\nAPI format: %3$s\nAvailable keys: %4$d\nProxy: %5$s</string>
+    <string name="HihigramAiHubValidationOk">No problems found.</string>
+    <string name="HihigramAiHubValidationNoEndpoint">No active AI endpoint is configured.</string>
+    <string name="HihigramAiHubValidationInvalidUrl">The endpoint URL is not a valid http or https URL.</string>
+    <string name="HihigramAiHubValidationMissingKey">No API key is configured for the active endpoint.</string>
+    <string name="HihigramAiHubValidationInvalidProxy">The proxy URL is invalid. Use http://host:port or socks5://host:port.</string>
+    <string name="HihigramAiHubValidationInvalidFormat">The selected API format is not supported.</string>
+    <string name="HihigramAiHubValidationInvalidMcp">MCP servers are enabled, but some lines are invalid. Use name=http(s)://url.</string>
+    <string name="HihigramAiHubValidationMcpDisabled">MCP servers are configured but MCP is disabled.</string>
+    <string name="HihigramAiHubValidationExtraKeysDisabled">Extra keys are configured but key rotation is disabled.</string>
+    <string name="HihigramAiHubFetchModelsErrorTitle">Could not fetch models</string>
+    <string name="HihigramAiHubFetchModelsUnavailable">Fetching models is only available for OpenAI-compatible endpoints with a configured key.</string>
+    <string name="HihigramAiHubFetchModelsEmpty">The endpoint returned no models.</string>
+    <string name="HihigramAiHubFetchModelsResultTitle">Models (%1$d)</string>
+
+    <!-- P1-5 Speech, TTS & AI post-processing -->
+    <string name="HihigramSpeechMessageTtsTitle">Read messages aloud</string>
+    <string name="HihigramSpeechMessageTtsAbout">Allow reading message text with Android text-to-speech. The message menu action can use this setting.</string>
+    <string name="HihigramSpeechTtsEngineTitle">TTS engine mode</string>
+    <string name="HihigramSpeechTtsEngineAbout">System uses the Android system TTS engine. Default lets Android choose the preferred engine.</string>
+    <string name="HihigramSpeechTtsEngineSystem">System engine</string>
+    <string name="HihigramSpeechTtsEngineDefault">System default</string>
+    <string name="HihigramSpeechTtsRateTitle">Speech rate</string>
+    <string name="HihigramSpeechTtsRateAbout">Rate between 0.25 and 3.0; 1.0 is normal speed.</string>
+    <string name="HihigramSpeechTestVoiceTitle">Test voice</string>
+    <string name="HihigramSpeechTestVoiceSample">Hihigram text to speech is ready.</string>
+    <string name="HihigramSpeechTestVoiceFailed">Text-to-speech unavailable</string>
+    <string name="HihigramSpeechTtsUnavailable">No text-to-speech engine is available on this device.</string>
+
+    <string name="HihigramSpeechOfflineSttTitle">Prefer offline recognition</string>
+    <string name="HihigramSpeechOfflineSttAbout">Ask the speech recognizer to use on-device recognition when supported. Language packs may need to be downloaded in system settings.</string>
+    <string name="HihigramSpeechSystemSttTitle">Enable system speech recognition</string>
+    <string name="HihigramSpeechSystemSttAbout">Allow system speech-to-text input and the offline preference above.</string>
+    <string name="HihigramSpeechSttLanguageTitle">Recognition language</string>
+    <string name="HihigramSpeechSttLanguageAbout">BCP-47 language tag such as en-US or vi-VN. Leave empty to use the device language.</string>
+    <string name="HihigramSpeechTestSttTitle">Check speech recognition</string>
+    <string name="HihigramSpeechTestSttAbout">Show whether a recognition service is available and which language and offline mode are selected.</string>
+    <string name="HihigramSpeechSttStatusTitle">Speech recognition status</string>
+    <string name="HihigramSpeechSttStatusAvailable">Recognition service available: %1$s</string>
+    <string name="HihigramSpeechSttStatusService">Recognizer service installed: %1$s</string>
+    <string name="HihigramSpeechSttStatusEnabled">System speech recognition enabled: %1$s</string>
+    <string name="HihigramSpeechSttStatusOffline">Prefer offline recognition: %1$s</string>
+    <string name="HihigramSpeechSttStatusOfflineSupported">Offline-capable recognition service present: %1$s</string>
+    <string name="HihigramSpeechSttStatusLanguage">Language tag: %1$s</string>
+    <string name="HihigramSpeechSttStatusDefaultLanguage">Device default</string>
+    <string name="HihigramSpeechYes">Yes</string>
+    <string name="HihigramSpeechNo">No</string>
+
+    <string name="HihigramSpeechAiHeader">AI post-processing</string>
+    <string name="HihigramSpeechAiEnabledTitle">Post-process transcripts with AI</string>
+    <string name="HihigramSpeechAiEnabledAbout">Send recognized speech through the configured AI prompt to fix punctuation and filler words.</string>
+    <string name="HihigramSpeechAiPromptTitle">Post-processing prompt</string>
+    <string name="HihigramSpeechAiPromptAbout">The @text placeholder is replaced by the transcript. Leave empty for the built-in prompt.</string>
+</resources>

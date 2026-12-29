@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramToolsTitle">Hihigram Tools</string>
+    <string name="HihigramToolsInfo">P0 and P1 features ported from the audited clients. Every option is stored locally in the standard config and can be disabled at any time.</string>
+    <string name="HihigramToolsP0Header">Priority P0</string>
+    <string name="HihigramToolsP1Header">Priority P1</string>
+    <string name="HihigramToolsFooter">All new options use the Hihigram prefix and live in the shared config. They never overwrite existing Hihigram behavior. Changes apply immediately unless a page says otherwise.</string>
+
+    <string name="HihigramGroupDeclutterTitle">Declutter &amp; hidden UI</string>
+    <string name="HihigramGroupDeclutterAbout">Hide Premium, Stars, Wallet, gifts, profile clutter and action shortcuts with presets.</string>
+    <string name="HihigramGroupMenuEditorTitle">Action Bar &amp; Menu Editor</string>
+    <string name="HihigramGroupMenuEditorAbout">Choose which chat, message, dialog and media menu items are shown; compact mode and JSON export.</string>
+    <string name="HihigramGroupReadingTitle">Checkpoints &amp; Bookmarks 2.0</string>
+    <string name="HihigramGroupReadingAbout">Raise the bookmark limit and keep a per-chat reading checkpoint with one-tap resume.</string>
+    <string name="HihigramGroupLinkCleanerTitle">Link Cleaner</string>
+    <string name="HihigramGroupLinkCleanerAbout">Strip tracking parameters, block ad domains and clean links on open or paste.</string>
+    <string name="HihigramGroupAiHubTitle">AI Hub</string>
+    <string name="HihigramGroupAiHubAbout">Provider formats, key rotation, proxy, streaming, translation prompt, MCP tools and speech post-processing.</string>
+    <string name="HihigramGroupSendUxTitle">Sending &amp; display UX</string>
+    <string name="HihigramGroupSendUxAbout">Confirmations for stickers/GIFs/video, auto caption and split, mentions comma, poll counts, media size and online status.</string>
+    <string name="HihigramGroupPrivacyTitle">Privacy &amp; Lock Center</string>
+    <string name="HihigramGroupPrivacyAbout">Screen privacy, hidden and locked chats, biometric gates, archive hiding and deletion lock.</string>
+    <string name="HihigramGroupFiltersTitle">Message Filters 2.0</string>
+    <string name="HihigramGroupFiltersAbout">Rule-based local filters with exact words, transliteration, scopes, spoiler collapse, zalgo and edit history.</string>
+    <string name="HihigramGroupVaultTitle">Vault</string>
+    <string name="HihigramGroupVaultAbout">Encrypted local archive of deleted/edited messages with lock and JSON backup.</string>
+    <string name="HihigramGroupPinnedTitle">Pinned Emojis &amp; Hashtags</string>
+    <string name="HihigramGroupPinnedAbout">Pin emoji and hashtag shortcuts, hide recent emoji and lift recent sticker limits.</string>
+    <string name="HihigramGroupSpeechTitle">Speech, TTS &amp; AI post-processing</string>
+    <string name="HihigramGroupSpeechAbout">Read messages aloud, pick speech engine, offline/system speech recognition and AI cleanup.</string>
+    <string name="HihigramGroupAdminTitle">Admin, Inline Bot &amp; Sticker Cache</string>
+    <string name="HihigramGroupAdminAbout">Quick admin shortcuts, inline bot allow/block rules, member-removal cleanup and external sticker cache.</string>
+    <string name="HihigramGroupMediaPrivacyTitle">Media Privacy &amp; Viewer</string>
+    <string name="HihigramGroupMediaPrivacyAbout">Keep disappearing media, save secret media and show file sizes in the viewer.</string>
+    <string name="HihigramGroupWallpaperTitle">Wallpapers &amp; Saved Messages</string>
+    <string name="HihigramGroupWallpaperAbout">Custom image/video wallpaper, per-chat wallpaper overrides and a custom Saved Messages chat.</string>
+    <string name="HihigramGroupCameraTitle">Camera 2.0</string>
+    <string name="HihigramGroupCameraAbout">Original quality, hidden camera tile, system photo picker, flash and grid options.</string>
+    <string name="HihigramGroupPipTitle">PiP &amp; playback UX</string>
+    <string name="HihigramGroupPipAbout">Swipe to PiP, pause on minimize, seek duration, channel buttons, voice autoplay and HDR.</string>
+    <string name="HihigramGroupInboxTitle">Unified Inbox</string>
+    <string name="HihigramGroupInboxAbout">Recent chats from every logged-in account in one list with unread filter.</string>
+    <string name="HihigramGroupCommunitiesTitle">Communities, Stories &amp; Notifications</string>
+    <string name="HihigramGroupCommunitiesAbout">Hide communities, archive or hide stories, ignore mentions and silence non-contacts.</string>
+</resources>

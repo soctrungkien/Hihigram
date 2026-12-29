@@ -532,6 +532,11 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         });
         builder.create().show();
     }));
+    private final AbstractConfigCell hihigramMenuEditorRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramMenuEditor", getString(R.string.HihigramGroupMenuEditorTitle), getString(R.string.HihigramGroupMenuEditorAbout), 0, true, () -> presentFragment(new org.telegram.ui.hihigram.HihigramMenuEditorActivity())));
+    private final AbstractConfigCell hihigramSendUxRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramSendUx", getString(R.string.HihigramGroupSendUxTitle), getString(R.string.HihigramGroupSendUxAbout), 0, true, () -> presentFragment(new org.telegram.ui.hihigram.HihigramSendUxActivity())));
+    private final AbstractConfigCell hihigramReadingRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramReadingCheckpoints", getString(R.string.HihigramGroupReadingTitle), getString(R.string.HihigramGroupReadingAbout), 0, true, () -> presentFragment(new org.telegram.ui.hihigram.HihigramReadingCheckpointsActivity(currentAccount))));
+    private final AbstractConfigCell hihigramFiltersRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramMessageFilters", getString(R.string.HihigramGroupFiltersTitle), getString(R.string.HihigramGroupFiltersAbout), 0, true, () -> presentFragment(new org.telegram.ui.hihigram.HihigramMessageFiltersActivity())));
+    private final AbstractConfigCell hihigramPipRow = cellGroup.appendCell(new ConfigCellTextDetailIcon("HihigramPipPlayback", getString(R.string.HihigramGroupPipTitle), getString(R.string.HihigramGroupPipAbout), 0, true, () -> presentFragment(new org.telegram.ui.hihigram.HihigramPipPlaybackActivity())));
     private final AbstractConfigCell dividerMenuAndButtons = cellGroup.appendCell(new ConfigCellDivider());
 
     // Interactions

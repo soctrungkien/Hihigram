@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramToolsTitle">Công cụ Hihigram</string>
+    <string name="HihigramToolsInfo">Các tính năng P0 và P1 được chuyển từ những client đã khảo sát. Mọi tùy chọn lưu cục bộ trong cấu hình chuẩn và có thể tắt bất cứ lúc nào.</string>
+    <string name="HihigramToolsP0Header">Ưu tiên P0</string>
+    <string name="HihigramToolsP1Header">Ưu tiên P1</string>
+    <string name="HihigramToolsFooter">Mọi tùy chọn mới đều có tiền tố Hihigram và nằm trong cấu hình dùng chung. Không ghi đè hành vi sẵn có của Hihigram. Thay đổi có hiệu lực ngay trừ khi trang ghi rõ.</string>
+
+    <string name="HihigramGroupDeclutterTitle">Ẩn UI &amp; Declutter</string>
+    <string name="HihigramGroupDeclutterAbout">Ẩn Premium, Stars, Ví, quà tặng, mục thừa trên hồ sơ và phím tắt hành động theo preset.</string>
+    <string name="HihigramGroupMenuEditorTitle">Trình sửa Action Bar &amp; Menu</string>
+    <string name="HihigramGroupMenuEditorAbout">Chọn mục nào hiện trong menu chat, tin nhắn, hội thoại và media; chế độ gọn và xuất JSON.</string>
+    <string name="HihigramGroupReadingTitle">Checkpoint &amp; Bookmark 2.0</string>
+    <string name="HihigramGroupReadingAbout">Nâng giới hạn bookmark và lưu vị trí đang đọc theo từng chat để đọc tiếp một chạm.</string>
+    <string name="HihigramGroupLinkCleanerTitle">Làm sạch liên kết</string>
+    <string name="HihigramGroupLinkCleanerAbout">Bỏ tham số theo dõi, chặn tên miền quảng cáo và làm sạch liên kết khi mở hoặc dán.</string>
+    <string name="HihigramGroupAiHubTitle">Trung tâm AI</string>
+    <string name="HihigramGroupAiHubAbout">Định dạng nhà cung cấp, xoay vòng khóa, proxy, streaming, prompt dịch, công cụ MCP và hậu xử lý giọng nói.</string>
+    <string name="HihigramGroupSendUxTitle">UX gửi &amp; hiển thị</string>
+    <string name="HihigramGroupSendUxAbout">Xác nhận sticker/GIF/video, tự chèn caption và tách tin, dấu phẩy sau mention, số phiếu bầu, dung lượng media và trạng thái online.</string>
+    <string name="HihigramGroupPrivacyTitle">Trung tâm Riêng tư &amp; Khóa</string>
+    <string name="HihigramGroupPrivacyAbout">Che màn hình, ẩn và khóa chat, sinh trắc học, ẩn kho lưu trữ và khóa thao tác xóa.</string>
+    <string name="HihigramGroupFiltersTitle">Bộ lọc tin nhắn 2.0</string>
+    <string name="HihigramGroupFiltersAbout">Lọc theo quy tắc: từ chính xác, không dấu, phạm vi, thu gọn spoiler, zalgo và lịch sử sửa tin.</string>
+    <string name="HihigramGroupVaultTitle">Kho lưu trữ mã hóa</string>
+    <string name="HihigramGroupVaultAbout">Kho mã hóa cục bộ cho tin đã xóa/đã sửa, có khóa bảo vệ và sao lưu JSON.</string>
+    <string name="HihigramGroupPinnedTitle">Emoji &amp; Hashtag ghim</string>
+    <string name="HihigramGroupPinnedAbout">Ghim lối tắt emoji và hashtag, ẩn emoji gần đây và bỏ giới hạn sticker gần đây.</string>
+    <string name="HihigramGroupSpeechTitle">Giọng nói, TTS &amp; hậu xử lý AI</string>
+    <string name="HihigramGroupSpeechAbout">Đọc tin nhắn thành tiếng, chọn bộ máy giọng nói, nhận dạng ngoại tuyến/hệ thống và làm sạch bằng AI.</string>
+    <string name="HihigramGroupAdminTitle">Quản trị, Bot nội tuyến &amp; Cache sticker</string>
+    <string name="HihigramGroupAdminAbout">Phím tắt quản trị, quy tắc cho phép/chặn bot nội tuyến, dọn tin khi xóa thành viên và cache sticker ngoài.</string>
+    <string name="HihigramGroupMediaPrivacyTitle">Riêng tư Media &amp; Trình xem</string>
+    <string name="HihigramGroupMediaPrivacyAbout">Giữ media biến mất, lưu media bí mật và hiển thị dung lượng tệp trong trình xem.</string>
+    <string name="HihigramGroupWallpaperTitle">Hình nền &amp; Saved Messages</string>
+    <string name="HihigramGroupWallpaperAbout">Hình nền ảnh/video tùy chỉnh, ghi đè theo từng chat và chat Saved Messages tùy chọn.</string>
+    <string name="HihigramGroupCameraTitle">Camera 2.0</string>
+    <string name="HihigramGroupCameraAbout">Chất lượng gốc, ẩn ô camera, trình chọn ảnh hệ thống, đèn flash và lưới.</string>
+    <string name="HihigramGroupPipTitle">PiP &amp; UX phát lại</string>
+    <string name="HihigramGroupPipAbout">Vuốt để PiP, tạm dừng khi thu nhỏ, thời gian tua, nút kênh, tự phát voice và HDR.</string>
+    <string name="HihigramGroupInboxTitle">Hộp thư hợp nhất</string>
+    <string name="HihigramGroupInboxAbout">Chat gần đây của mọi tài khoản đã đăng nhập trong một danh sách, có lọc chưa đọc.</string>
+    <string name="HihigramGroupCommunitiesTitle">Cộng đồng, Story &amp; Thông báo</string>
+    <string name="HihigramGroupCommunitiesAbout">Ẩn cộng đồng, lưu trữ hoặc ẩn story, bỏ qua mention và tắt tiếng người lạ.</string>
+</resources>

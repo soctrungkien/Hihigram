@@ -42,6 +42,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
@@ -310,7 +311,7 @@ public class StoriesController {
     }
 
     public void loadHiddenStories() {
-        if (hasMoreHidden) {
+        if (!HihigramDeclutter.hideArchivedStories() && hasMoreHidden) {
             loadFromServer(true);
         }
     }
@@ -1352,6 +1353,20 @@ public class StoriesController {
             req.max_id = storyItem.id;
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.storiesReadUpdated);
+            if (HihigramDeclutter.archiveStoriesAuto()
+                    && dialogId != UserConfig.getInstance(currentAccount).getClientUserId()
+                    && !hasUnreadStories(dialogId)) {
+                boolean alreadyHidden = false;
+                for (int i = 0; i < hiddenListStories.size(); i++) {
+                    if (DialogObject.getPeerDialogId(hiddenListStories.get(i).peer) == dialogId) {
+                        alreadyHidden = true;
+                        break;
+                    }
+                }
+                if (!alreadyHidden) {
+                    toggleHidden(dialogId, true, true, true);
+                }
+            }
             return true;
         }
         return false;
@@ -1728,6 +1743,9 @@ public class StoriesController {
     }
 
     public ArrayList<TL_stories.PeerStories> getHiddenList() {
+        if (HihigramDeclutter.hideArchivedStories()) {
+            return new ArrayList<>();
+        }
         return hiddenListStories;
     }
 
@@ -1743,6 +1761,9 @@ public class StoriesController {
 
     public int getTotalStoriesCount(boolean hidden) {
         if (hidden) {
+            if (HihigramDeclutter.hideArchivedStories()) {
+                return 0;
+            }
             return hasMoreHidden ? Math.max(1, totalStoriesCountHidden) : hiddenListStories.size();
         } else {
             return hasMore ? Math.max(1, totalStoriesCount) : dialogListStories.size();
@@ -1799,7 +1820,7 @@ public class StoriesController {
     }
 
     public boolean hasHiddenStories() {
-        return !hiddenListStories.isEmpty();
+        return !HihigramDeclutter.hideArchivedStories() && !hiddenListStories.isEmpty();
     }
 
     public void checkExpiredStories() {

@@ -36,6 +36,7 @@ import xyz.nextalone.nagram.NaConfig;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.hihigram.HihigramCameraExtras;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Stories.recorder.DualCameraView;
@@ -59,9 +60,10 @@ public final class RoundVideoUiHelper {
         // output-size, dual-camera or CameraX setters.
         VideoMessagesCamera camera = ExteraConfig.getVideoMessagesCamera();
         boolean frontface = camera == VideoMessagesCamera.ASK ? requestedFrontface : camera == VideoMessagesCamera.FRONT;
+        boolean highBitrate = ExteraConfig.getExtendedFramesPerSecond() || HihigramCameraExtras.originalQualityBoost();
         builder.setInitialFacing(frontface ? RoundVideoSession.CameraFacing.FRONT : RoundVideoSession.CameraFacing.BACK)
                 .setFrameRate(ExteraConfig.getExtendedFramesPerSecond() ? RoundVideoSession.FrameRate.FPS_60 : RoundVideoSession.FrameRate.FPS_30)
-                .setVideoBitrate(ExteraConfig.getExtendedFramesPerSecond() ? 12_000_000 : 8_000_000)
+                .setVideoBitrate(highBitrate ? 12_000_000 : 8_000_000)
                 .setMaximumDurationMs(NaConfig.INSTANCE.getUnlimitedRoundVideo().Bool()
                         ? SystemUtils.UNLIMITED_ROUND_VIDEO_DURATION_MS
                         : 59_500L);

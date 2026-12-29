@@ -85,6 +85,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.hihigram.HihigramMediaPrivacy;
 import org.telegram.messenger.utils.WindowVisibilityManager;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
@@ -478,7 +479,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
         if (id == NotificationCenter.messagesDeleted) {
             boolean scheduled = (Boolean) args[2];
             // keep the viewer open when deleted-message saving is on
-            if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || scheduled) {
+            if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || scheduled || HihigramMediaPrivacy.keepDisappearingMedia()) {
                 return;
             }
             if (currentMessageObject == null) {
@@ -1394,7 +1395,7 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
 
         //messageObject.messageOwner.destroyTime = (int) (System.currentTimeMillis() / 1000 + ConnectionsManager.getInstance().getTimeDifference()) + 4;
 
-        ignoreDelete = messageObject.messageOwner.ttl == 0x7FFFFFFF;
+        ignoreDelete = messageObject.messageOwner.ttl == 0x7FFFFFFF || HihigramMediaPrivacy.keepDisappearingMedia();
         this.onClose = onClose;
 
         currentProvider = provider;
@@ -1646,7 +1647,11 @@ public class SecretMediaViewer implements NotificationCenter.NotificationCenterD
             }
             containerView.setLayerType(View.LAYER_TYPE_NONE, null);
             containerView.invalidate();
-            secretDeleteTimer.setDestroyTime(messageObject.messageOwner.destroyTimeMillis, messageObject.messageOwner.ttl, false);
+            if (HihigramMediaPrivacy.keepDisappearingMedia()) {
+                secretDeleteTimer.setOnce();
+            } else {
+                secretDeleteTimer.setDestroyTime(messageObject.messageOwner.destroyTimeMillis, messageObject.messageOwner.ttl, false);
+            }
             if (closeAfterAnimation) {
                 closePhoto(true, true);
             } else {

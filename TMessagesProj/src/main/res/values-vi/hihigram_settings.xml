@@ -12,7 +12,7 @@
     <string name="MainTabsLiquidGlass">Thanh tab Liquid Glass @ogegaugau</string>
     <string name="HihigramForceLiquidGlass">Buộc dùng Liquid Glass</string>
     <string name="HihigramBlurMessages">Bong bóng tin nhắn trong suốt</string>
-    <string name="HihigramBlurMessagesAbout">Điều chỉnh độ trong suốt của bong bóng tin nhắn bên dưới. 0% là hoàn toàn đặc và 100% là hoàn toàn trong suốt; chạm hoặc giữ không làm thay đổi độ trong suốt.</string>
+    <string name="HihigramBlurMessagesAbout">Điều chỉnh độ trong suốt của bong bóng tin nhắn bên dưới. 0 phần trăm là hoàn toàn đặc và 100 phần trăm là hoàn toàn trong suốt; chạm hoặc giữ không làm thay đổi độ trong suốt.</string>
     <string name="HihigramMessageTransparency">Độ trong suốt tin nhắn</string>
     <string name="HihigramBypassLiteMode">Bỏ qua chế độ Lite cho Liquid Glass</string>
     <string name="HihigramSettingsDescription">Một ứng dụng Telegram với nhiều tuỳ chỉnh và công cụ hằng ngày.</string>

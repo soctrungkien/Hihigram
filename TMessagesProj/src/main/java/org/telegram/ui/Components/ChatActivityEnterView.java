@@ -161,6 +161,8 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.hihigram.HihigramLinkCleaner;
+import org.telegram.messenger.hihigram.HihigramSendUx;
 import org.telegram.messenger.camera.CameraController;
 import org.telegram.messenger.utils.DrawableUtils;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -8853,6 +8855,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         public boolean onTextContextMenuItem(int id) {
             if (id == android.R.id.paste) {
                 isPaste = true;
+                hihigramCleanClipboardForPaste();
 
                 ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
                 ClipData clipData = clipboard.getPrimaryClip();
@@ -9079,8 +9082,11 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             @Override
             public boolean onTextContextMenuItem(int id) {
-                if (id == android.R.id.paste && handleRichHtmlPaste()) {
-                    return true;
+                if (id == android.R.id.paste) {
+                    hihigramCleanClipboardForPaste();
+                    if (handleRichHtmlPaste()) {
+                        return true;
+                    }
                 }
                 return super.onTextContextMenuItem(id);
             }
@@ -13499,6 +13505,25 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         // callback clears that flag, and must not bypass the user's send safeguard.
         if (!internalParams.hihigramConfirmed) {
             final boolean voice = audioToSend != null || videoToSendMessageObject != null || recordingAudioVideo;
+            final boolean hihigramConfirmVoiceNow = HihigramSendUx.confirmVoice() && voice;
+            final boolean hihigramConfirmVideoNow = HihigramSendUx.confirmVideo() && videoToSendMessageObject != null;
+            if (hihigramConfirmVoiceNow || hihigramConfirmVideoNow) {
+                if (internalParams.hihigramSnapshot == null) {
+                    internalParams.hihigramSnapshot = new HihigramSendSnapshot();
+                }
+                final HihigramSendSnapshot hihigramMediaSnapshot = internalParams.hihigramSnapshot;
+                showHihigramSendConfirmation(
+                        getString(R.string.HihigramSendUxConfirmTitle),
+                        getString(hihigramConfirmVideoNow ? R.string.HihigramSendUxConfirmVideoMessage : R.string.HihigramSendUxConfirmVoiceMessage),
+                        () -> {
+                            if (!hihigramMediaSnapshot.isValid()) {
+                                return;
+                            }
+                            internalParams.hihigramConfirmed = true;
+                            sendMessageInternal(notify, scheduleDate, scheduleRepeatPeriod, payStars, allowConfirm, internalParams);
+                        });
+                return true;
+            }
             final String draft = messageEditText == null ? "" : messageEditText.getTextToUse().toString();
             final boolean command = draft.trim().startsWith("/");
             // Audio/video use the upstream recording preview, not a second send prompt.
@@ -14172,6 +14197,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
         final CharSequence draft = new SpannableStringBuilder(text);
         final Runnable onEnqueued = () -> onHihigramTextEnqueued(snapshot, draft, notify, scheduleDate, scheduleRepeatPeriod, payStars);
+        final boolean hihigramAutoSplit = HihigramSendUx.autoSplitEnabled();
+        final String hihigramTransformed = HihigramSendUx.transformOutgoingText(text);
+        if (hihigramTransformed != null && !hihigramTransformed.contentEquals(text)) {
+            text = hihigramTransformed;
+        }
         boolean withMarkdown = internalParams.withMarkdown == null ? !NaConfig.INSTANCE.getDisableMarkdown().Bool() : internalParams.withMarkdown;
         boolean withGame = internalParams.withGame;
         Boolean canUsePangu = internalParams.canUsePangu;
@@ -14188,7 +14218,10 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         }
         boolean supportsNewEntities = supportsSendingNewEntities();
         int maxLength = accountInstance.getMessagesController().getMaxMessageLength();
-        if (shouldSendTextAsDocument(text)) {
+        if (hihigramAutoSplit) {
+            maxLength = Math.max(100, Math.min(maxLength, HihigramSendUx.autoSplitLength()));
+        }
+        if (!hihigramAutoSplit && shouldSendTextAsDocument(text)) {
             try {
                 // A later send must not overwrite a file still being prepared or uploaded.
                 File tempFile = createLongMessageFile();
@@ -17649,6 +17682,33 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
         parentFragment.presentFragment(editor);
     }
 
+    private void hihigramCleanClipboardForPaste() {
+        try {
+            ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard == null) {
+                return;
+            }
+            ClipData clipData = clipboard.getPrimaryClip();
+            if (clipData == null || clipData.getItemCount() != 1) {
+                return;
+            }
+            ClipData.Item item = clipData.getItemAt(0);
+            if (item == null || item.getText() == null) {
+                return;
+            }
+            if (clipData.getDescription() != null && clipData.getDescription().hasMimeType("text/html")) {
+                return;
+            }
+            String original = item.getText().toString();
+            String cleaned = HihigramLinkCleaner.cleanForPaste(original);
+            if (cleaned != null && !cleaned.equals(original)) {
+                clipboard.setPrimaryClip(ClipData.newPlainText("text", cleaned));
+            }
+        } catch (Throwable t) {
+            FileLog.e(t);
+        }
+    }
+
     private boolean handleRichHtmlPaste() {
         if (messageEditText == null) return false;
         try {
@@ -19477,6 +19537,9 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                                 setStickersExpanded(false, true, false);
                             }
                             TL_stories.StoryItem storyItem = delegate != null ? delegate.getReplyToStory() : null;
+                            final String hihigramGifCaption = entry != null && entry.caption != null
+                                    ? entry.caption.toString()
+                                    : (HihigramSendUx.autoInsertGifCaption() ? HihigramSendUx.defaultGifCaption() : null);
                             if (gif instanceof TLRPC.Document) {
                                 TLRPC.Document document = (TLRPC.Document) gif;
                                 boolean applyEdit = false;
@@ -19507,7 +19570,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                                     info.discardLivePhoto = entry.isUnalivePhoto();
                                     info.livePhotoVideoOffset = entry.livePhotoVideoOffset;
                                     info.livePhotoTimestampUs = entry.livePhotoTimestampUs;
-                                    info.caption = entry.caption != null ? entry.caption.toString() : null;
+                                    info.caption = hihigramGifCaption;
                                     info.entities = entry.entities;
                                     info.masks = entry.stickers;
                                     info.ttl = entry.ttl;
@@ -19522,7 +19585,7 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
 
                                     SendMessagesHelper.prepareSendingMedia(AccountInstance.getInstance(currentAccount), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, false, false, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, effectId, invertMedia, stars, getSendMonoForumPeerId(),  getSendMessageSuggestionParams());
                                 } else {
-                                    SendMessagesHelper.getInstance(currentAccount).sendSticker(document, query, dialog_id, entry != null ? entry.caption : null, videoEditedInfo, replyingMessageObject, getThreadMessage(), storyItem, replyingQuote, null, notify, scheduleDate, scheduleRepeatPeriod, false, parent, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, stars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), invertMedia);
+                                    SendMessagesHelper.getInstance(currentAccount).sendSticker(document, query, dialog_id, hihigramGifCaption, videoEditedInfo, replyingMessageObject, getThreadMessage(), storyItem, replyingQuote, null, notify, scheduleDate, scheduleRepeatPeriod, false, parent, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, stars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), invertMedia);
                                     MediaDataController.getInstance(currentAccount).addRecentGif(document, (int) (System.currentTimeMillis() / 1000), true);
                                     if (DialogObject.isEncryptedDialog(dialog_id)) {
                                         accountInstance.getMessagesController().saveGif(parent, document);
@@ -19560,8 +19623,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                                 delegate.onMessageSend(null, notify, scheduleDate, 0, 0);
                             }
                         };
-                        if (!showConfirmAlert(runnable)) {
-                            runnable.run();
+                        final Runnable hihigramGifAction = HihigramSendUx.confirmGif()
+                                ? () -> showHihigramSendConfirmation(getString(R.string.HihigramSendUxConfirmTitle), getString(R.string.HihigramSendUxConfirmGifMessage), runnable)
+                                : runnable;
+                        if (!showConfirmAlert(hihigramGifAction)) {
+                            hihigramGifAction.run();
                         }
                     });
                 }
@@ -20044,8 +20110,11 @@ if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                     }
                     MediaDataController.getInstance(currentAccount).addRecentSticker(MediaDataController.TYPE_IMAGE, parent, sticker, (int) (System.currentTimeMillis() / 1000), false);
                 };
-                if (!showConfirmAlert(runnable)) {
-                    runnable.run();
+                final Runnable hihigramStickerAction = HihigramSendUx.confirmSticker()
+                        ? () -> showHihigramSendConfirmation(getString(R.string.HihigramSendUxConfirmTitle), getString(R.string.HihigramSendUxConfirmStickerMessage), runnable)
+                        : runnable;
+                if (!showConfirmAlert(hihigramStickerAction)) {
+                    hihigramStickerAction.run();
                 }
             });
         }

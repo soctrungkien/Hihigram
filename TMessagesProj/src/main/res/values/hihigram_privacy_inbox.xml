@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P0-7 Privacy & Lock Center -->
+    <string name="HihigramPrivacyCenterScreenEnabledAbout">Master switch for hiding app content in screenshots, screen recordings and the recent-apps preview.</string>
+    <string name="HihigramPrivacyCenterScreenAllAbout">Protect every screen in the app, regardless of the categories below.</string>
+    <string name="HihigramPrivacyCenterScreenChatsAbout">Protect the chat list and open conversations.</string>
+    <string name="HihigramPrivacyCenterScreenSettingsAbout">Protect settings and configuration pages.</string>
+    <string name="HihigramPrivacyCenterScreenMediaAbout">Protect photo, video and story viewers.</string>
+    <string name="HihigramPrivacyCenterScreenInfo">Screen privacy uses the system FLAG_SECURE flag. Screens that are not currently protected are left untouched and no flag is added while the master switch is off.</string>
+    <string name="HihigramPrivacyCenterChatsInfo">%1$d hidden chats, %2$d locked chats saved for this device.</string>
+    <string name="HihigramPrivacyCenterPickHide">Pick a chat to hide or unhide</string>
+    <string name="HihigramPrivacyCenterPickLock">Pick a chat to lock or unlock</string>
+    <string name="HihigramPrivacyCenterListsInfo">%1$d hidden chats and %2$d locked chats are currently stored.</string>
+    <string name="HihigramPrivacyCenterListsStatus">Chat list status</string>
+    <string name="HihigramPrivacyCenterListsStatusAbout">Show the current number of hidden and locked chats</string>
+    <string name="HihigramPrivacyCenterClearHidden">Clear hidden chats</string>
+    <string name="HihigramPrivacyCenterClearHiddenAbout">Remove every chat from the hidden list</string>
+    <string name="HihigramPrivacyCenterClearLocked">Clear locked chats</string>
+    <string name="HihigramPrivacyCenterClearLockedAbout">Remove every chat from the locked list</string>
+    <string name="HihigramPrivacyCenterHideArchiveAbout">Hide the archive row from the main chat list without deleting archived chats.</string>
+    <string name="HihigramPrivacyCenterBiometricAvailable">Biometric or device credential authentication is available on this device.</string>
+    <string name="HihigramPrivacyCenterBiometricUnavailable">Biometric or device credential authentication is not available on this device. Gated screens open without a prompt.</string>
+    <string name="HihigramPrivacyCenterBiometricEnabledAbout">Master switch for the per-category biometric gates below. Locked chats always ask before opening.</string>
+    <string name="HihigramPrivacyCenterOpenPasscodeGate">Open app passcode screen</string>
+    <string name="HihigramPrivacyCenterOpenPasscodeGateAbout">Enter or manage the Telegram passcode that locks the whole app</string>
+    <string name="HihigramPrivacyCenterHideLockPopupAbout">Hide the quick-reply popup preview while the app is locked.</string>
+    <string name="HihigramPrivacyCenterPinDeleteAbout">Keep local confirmation requirements for destructive chat actions.</string>
+    <string name="HihigramPrivacyCenterFooter">Hidden chats are filtered out of the main chat list and pickers stay unfiltered so chats can be restored. Locked chats ask for biometric or device confirmation before opening.</string>
+
+    <!-- Biometric gate -->
+    <string name="HihigramBiometricGateTitle">Biometric verification</string>
+    <string name="HihigramBiometricGateChatSubtitle">Verify to open this chat</string>
+    <string name="HihigramBiometricGateArchiveSubtitle">Verify to open archived chats</string>
+
+    <!-- P1-8 Per-chat wallpaper & Saved Messages -->
+    <string name="HihigramWallpaperPerChatAbout">Allow a separate wallpaper override for individual chats. Wallpapers are stored locally as URIs.</string>
+    <string name="HihigramWallpaperCustomHeader">Custom wallpaper</string>
+    <string name="HihigramWallpaperDimAbout">Darkening percentage from 0 to 100</string>
+    <string name="HihigramWallpaperSavedHeader">Saved Messages shortcut</string>
+    <string name="HihigramWallpaperEngineInfo">Wallpaper URIs and per-chat overrides are stored in the shared config. Pick files with the system picker so read access persists across restarts.</string>
+
+    <!-- P1-11 Unified Inbox -->
+    <string name="HihigramUnifiedInboxInfo">Recent chats from every logged-in account in one list.</string>
+</resources>

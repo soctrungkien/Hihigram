@@ -9,6 +9,7 @@ import org.json.JSONObject
 import org.telegram.messenger.BuildVars
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.R
+import org.telegram.messenger.hihigram.HihigramAiHub
 import org.telegram.tgnet.TLRPC
 import org.telegram.ui.Components.TranslateAlert2
 import tw.nekomimi.nekogram.llm.LlmConfig
@@ -19,6 +20,7 @@ import tw.nekomimi.nekogram.translate.LinkSafeTranslation
 import tw.nekomimi.nekogram.translate.Translator
 import tw.nekomimi.nekogram.translate.code2Locale
 import tw.nekomimi.nekogram.utils.AndroidUtil
+import tw.nekomimi.nekogram.utils.HttpClient
 import xyz.nextalone.nagram.NaConfig
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
@@ -93,6 +95,13 @@ object LLMTranslator : Translator {
     }
 
     private fun getNextApiKey(): String? {
+        if (HihigramAiHub.isMultiKeyEnabled()) {
+            val rawKey = LlmConfig.getApiKeyConfigItem(NaConfig.llmProviderPreset.Int()).String()
+            val rotatedKey = HihigramAiHub.nextRotatingKey(rawKey)
+            if (rotatedKey.isNotBlank()) {
+                return rotatedKey
+            }
+        }
         updateApiKeys()
         if (apiKeys.isEmpty()) {
             return null
@@ -180,17 +189,29 @@ object LLMTranslator : Translator {
         if (BuildVars.LOGS_ENABLED) Log.d("LLMTranslator", "createPost: Bearer $apiKeyForLog")
 
         val llmProviderPreset = NaConfig.llmProviderPreset.Int()
-        val apiUrl = LlmConfig.getEffectiveBaseUrl(llmProviderPreset)
+        var apiUrl = LlmConfig.getEffectiveBaseUrl(llmProviderPreset)
+        if (HihigramAiHub.FORMAT_OPENAI_RESPONSES == HihigramAiHub.getApiFormat()) {
+            apiUrl = HihigramAiHub.resolveEndpointUrl(apiUrl, HihigramAiHub.FORMAT_OPENAI_RESPONSES)
+        }
         val model = LlmConfig.getEffectiveModelName(llmProviderPreset)
 
         val configuredSystemPrompt = NaConfig.llmSystemPrompt.String()
         val hasCustomSystemPrompt = !configuredSystemPrompt.isNullOrEmpty()
         val sysPrompt = configuredSystemPrompt?.takeIf { it.isNotEmpty() }
             ?: generateSystemPrompt()
-        val userPrompt = NaConfig.llmUserPrompt.String()?.takeIf { it.isNotEmpty() }
-            ?.replace("@text", if (hasCustomSystemPrompt) query else "<TEXT>$query</TEXT>")
-            ?.replace("@toLang", to)
-            ?: generatePrompt(query, to)
+        val hihigramPrompt = HihigramAiHub.getCustomTranslationPrompt()
+        val userPrompt = if (hihigramPrompt.isNotEmpty()) {
+            HihigramAiHub.buildTranslationPrompt(
+                hihigramPrompt,
+                if (hasCustomSystemPrompt) query else "<TEXT>$query</TEXT>",
+                to
+            )
+        } else {
+            NaConfig.llmUserPrompt.String()?.takeIf { it.isNotEmpty() }
+                ?.replace("@text", if (hasCustomSystemPrompt) query else "<TEXT>$query</TEXT>")
+                ?.replace("@toLang", to)
+                ?: generatePrompt(query, to)
+        }
 
         val contextPrompt = currentTranslationContext()
             ?.takeIf { NaConfig.llmUseContext.Bool() }
@@ -230,9 +251,11 @@ object LLMTranslator : Translator {
             LlmModelUtil.applyReasoningParameters(this, apiUrl, model)
         }.toString()
 
-        val response = OpenAICompatClient.chatCompletions(apiUrl, apiKey, requestJson)
+        val client = HihigramAiHub.getProxiedClient(HttpClient.llmInstance)
+        val response = OpenAICompatClient.chatCompletions(apiUrl, apiKey, requestJson, client)
 
         if (!response.isSuccess) {
+            HihigramAiHub.recordKeyFailure(apiKey)
             val code = response.httpCode()
             val error = response.error() ?: getString(R.string.UnknownError)
             val apiKeyNotSet = getString(R.string.ApiKeyNotSet)
@@ -243,6 +266,7 @@ object LLMTranslator : Translator {
             }
         }
 
+        HihigramAiHub.recordKeySuccess(apiKey)
         return response.data()
             ?.let { LlmModelUtil.sanitizeResponse(model, it) }
             ?.takeIf { it.isNotEmpty() }

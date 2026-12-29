@@ -11,6 +11,7 @@ import com.google.gson.reflect.TypeToken;
 
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.hihigram.HihigramAiHub;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -79,11 +80,11 @@ public abstract class AiConfig {
             webSearchConfig.value = nekoPrefs.getBoolean(webSearchConfig.key, (boolean) webSearchConfig.defaultValue);
             searchProviderConfig.value = nekoPrefs.getInt(searchProviderConfig.key, (int) searchProviderConfig.defaultValue);
 
-            saveHistory = saveHistoryConfig.Bool();
+            saveHistory = HihigramAiHub.isSaveHistoryEnabled();
             useLlmProvider = useLlmProviderConfig.Bool();
-            responseStreaming = responseStreamingConfig.Bool();
+            responseStreaming = HihigramAiHub.isStreamingEnabled();
             showResponseOnly = showResponseOnlyConfig.Bool();
-            insertAsQuote = insertAsQuoteConfig.Bool();
+            insertAsQuote = HihigramAiHub.isInsertAsQuoteEnabled();
             temperature = temperatureConfig.Int();
             webSearch = webSearchConfig.Bool();
             searchProvider = searchProviderConfig.Int();
@@ -107,14 +108,14 @@ public abstract class AiConfig {
 
     public static void syncFields() {
         synchronized (sync) {
-            boolean enabled = saveHistoryConfig.Bool();
+            boolean enabled = HihigramAiHub.isSaveHistoryEnabled();
             if (saveHistory != enabled) historyRequestId++;
             saveHistory = enabled;
         }
         useLlmProvider = useLlmProviderConfig.Bool();
-        responseStreaming = responseStreamingConfig.Bool();
+        responseStreaming = HihigramAiHub.isStreamingEnabled();
         showResponseOnly = showResponseOnlyConfig.Bool();
-        insertAsQuote = insertAsQuoteConfig.Bool();
+        insertAsQuote = HihigramAiHub.isInsertAsQuoteEnabled();
         temperature = temperatureConfig.Int();
         webSearch = webSearchConfig.Bool();
         searchProvider = searchProviderConfig.Int();
@@ -208,7 +209,7 @@ public abstract class AiConfig {
             synchronized (sync) {
                 if (snapshot.requestId != historyRequestId || snapshot.revision != historyRevision
                         || snapshot.context == null || !snapshot.context.equals(activeHistoryContext)
-                        || !saveHistoryConfig.Bool()) {
+                        || !HihigramAiHub.isSaveHistoryEnabled()) {
                     return null;
                 }
                 historyRevision++;

@@ -88,6 +88,8 @@ import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
+import org.telegram.messenger.hihigram.HihigramBiometricGate;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
@@ -203,6 +205,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private View actionBarFadeView;
 
     private int versionViewPressCount = 0;
+    private boolean hihigramSettingsUnlocked;
 
     public SettingsActivity() {
         this(null);
@@ -238,6 +241,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onResume() {
         super.onResume();
+        if (!hihigramSettingsUnlocked && HihigramBiometricGate.shouldGateSettings()) {
+            HihigramBiometricGate.prompt(getParentActivity(),
+                    LocaleController.getString(R.string.HihigramBiometricGateTitle),
+                    LocaleController.getString(R.string.HihigramPrivacyCenterBiometricSettings),
+                    () -> hihigramSettingsUnlocked = true,
+                    () -> finishFragment());
+        }
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
             @Override
             public int getBottomOffset(int tag) {
@@ -835,8 +845,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(100, 0xFF3CCFFF, 0xFF007AFF, R.drawable.filled_profile_settings, getString(R.string.NekoSettings)));
         items.add(UItem.asShadow(null));
 
+        final boolean hideWalletRow = HihigramDeclutter.hideSettingsRow("wallet");
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
-        if (walletAbove && getMessagesController().config.walletAvailable.get()) {
+        if (walletAbove && !hideWalletRow && getMessagesController().config.walletAvailable.get()) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
             items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
             items.add(UItem.asShadow(null));
@@ -856,47 +867,58 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
 
         boolean hidePremium = NaConfig.INSTANCE.getHidePremiumSection().Bool();
-        boolean hideHelp = NaConfig.INSTANCE.getHideHelpSection().Bool();
-        boolean showWalletBelow = !walletAbove && getMessagesController().config.walletAvailable.get();
-        if (!(hidePremium && hideHelp) || showWalletBelow) {
+        boolean hideHelp = NaConfig.INSTANCE.getHideHelpSection().Bool() || HihigramDeclutter.hideSettingsRow("help");
+        boolean hidePremiumRow = HihigramDeclutter.hideSettingsRow("premium");
+        boolean hideStarsRow = HihigramDeclutter.hideSettingsRow("stars");
+        boolean hideBusinessRow = HihigramDeclutter.hideSettingsRow("business");
+        boolean hideSendGiftRow = HihigramDeclutter.hideSettingsRow("gift");
+        boolean showPremiumRow = !hidePremium && !hidePremiumRow && !getMessagesController().premiumFeaturesBlocked();
+        boolean showStarsRow = !hidePremium && !hideStarsRow && getMessagesController().starsPurchaseAvailable();
+        final StarsController tonEarnings = StarsController.getTonInstance(currentAccount);
+        final TL_stars.StarsAmount tonBalance = tonEarnings.getBalance();
+        boolean showTonRow = !hidePremium && !hideStarsRow && tonEarnings.balanceAvailable() && tonBalance.positive();
+        boolean showBusinessRow = !hidePremium && !hideBusinessRow && !getMessagesController().premiumFeaturesBlocked();
+        boolean showGiftRow = !hidePremium && !hideSendGiftRow && !getMessagesController().premiumPurchaseBlocked();
+        boolean showPremiumBlock = showPremiumRow || showStarsRow || showTonRow || showBusinessRow || showGiftRow;
+        boolean showHelpSection = !hideHelp;
+        boolean showWalletBelow = !walletAbove && !hideWalletRow && getMessagesController().config.walletAvailable.get();
+        if (showPremiumBlock || showHelpSection || showWalletBelow) {
             items.add(UItem.asShadow(null));
         }
         if (showWalletBelow) {
             final GramWallet wallet = GramWallet.getInstance(currentAccount);
             items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet, TextCell.applyNewSpanTimed(getString(R.string.WalletAttachMoney), 1790679020), null, wallet.getBalance() > 0 ? GramWallet.formatGrams(wallet.getBalance()) : null));
-            if (!(hidePremium && hideHelp)) {
+            if (showPremiumBlock || showHelpSection) {
                 items.add(UItem.asShadow(null));
             }
         }
 
-        if (!hidePremium) {
-            if (!getMessagesController().premiumFeaturesBlocked()) {
+        if (showPremiumBlock) {
+            if (showPremiumRow) {
                 items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));
             }
-            if (getMessagesController().starsPurchaseAvailable()) {
+            if (showStarsRow) {
                 StarsController c = StarsController.getInstance(currentAccount);
                 long balance = c.getBalance().amount;
                 items.add(SettingCell.Factory.of(12, 0xFFEFA612, 0xFFE77512, R.drawable.settings_stars, getString(R.string.TelegramStars), null, c.balanceAvailable() && balance > 0 ? StarsIntroActivity.formatStarsAmount(c.getBalance(), 0.85f, ' ') : ""));
             }
-            final StarsController tonEarnings = StarsController.getTonInstance(currentAccount);
-            final TL_stars.StarsAmount tonBalance = tonEarnings.getBalance();
-            if (tonEarnings.balanceAvailable() && tonBalance.positive()) {
+            if (showTonRow) {
                 items.add(SettingCell.Factory.of(13, 0xFF1BA4ED, 0xFF1488E1, R.drawable.filled_gram_earnings, getString(R.string.GramEarnings), null, StarsIntroActivity.formatStarsAmount(tonBalance, 0.85f, ' ')));
             }
 
 //            items.add(SettingCell.Factory.of(14, 0, "Wallet"));
-            if (!getMessagesController().premiumFeaturesBlocked()) {
+            if (showBusinessRow) {
                 items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));
             }
-            if (!getMessagesController().premiumPurchaseBlocked()) {
+            if (showGiftRow) {
                 items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));
             }
-            if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW && !hideHelp) {
+            if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW && !showHelpSection) {
                 items.add(UItem.asShadow(null));
             }
         }
 
-        if (!hideHelp) {
+        if (showHelpSection) {
             if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW) {
                 items.add(UItem.asShadow(null));
             }

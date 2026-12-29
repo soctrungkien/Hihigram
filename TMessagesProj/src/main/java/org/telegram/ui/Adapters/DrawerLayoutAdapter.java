@@ -16,6 +16,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.DrawerLayoutContainer;
 import org.telegram.ui.ActionBar.Theme;
@@ -335,6 +336,9 @@ public class DrawerLayoutAdapter extends RecyclerListView.SelectionAdapter imple
         } else if (id == 16) {
             return new Item(16, LocaleController.getString(R.string.MyProfile), R.drawable.left_status_profile);
         } else if (id == 15) {
+            if (HihigramDeclutter.hideDrawerPremiumRow()) {
+                return null;
+            }
             UserConfig me = UserConfig.getInstance(UserConfig.selectedAccount);
             if (me == null || !me.isPremium()) {
                 return null;

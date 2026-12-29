@@ -54,6 +54,7 @@ import com.exteragram.messenger.utils.chats.WidePosts;
 import com.exteragram.messenger.utils.ui.TextPaint;
 
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.hihigram.HihigramMessageFilterEngine;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
@@ -288,7 +289,7 @@ public class MessageObject {
     public boolean expandedExplanation;
     public boolean forceShowPollResults;
 
-    public boolean isSpoilersRevealed = NekoConfig.showSpoilersDirectly.Bool();
+    public boolean isSpoilersRevealed = NekoConfig.showSpoilersDirectly.Bool() || HihigramMessageFilterEngine.areSpoilersRevealed();
     public boolean isMediaSpoilersRevealed;
     public boolean isMediaSpoilersRevealedInSharedMedia;
     public boolean revealingMediaSpoilers;
@@ -4079,6 +4080,13 @@ public class MessageObject {
         if (emojiOnly != null && (emojiOnly[0] > 1 || NaConfig.INSTANCE.getAlwaysAnimateEmoji().Bool())) {
             replaceEmojiToLottieFrame(messageText, emojiOnly);
         }
+        CharSequence filteredText = applyHihigramFilter(messageText);
+        if (filteredText != messageText) {
+            messageText = filteredText;
+            if (emojiOnly != null) {
+                emojiOnly[0] = 0;
+            }
+        }
         checkEmojiOnly(emojiOnly);
         generateLayout(fromUser);
         setType();
@@ -6485,10 +6493,19 @@ public class MessageObject {
         if (messageText == null) {
             messageText = "";
         }
+        messageText = applyHihigramFilter(messageText);
 
         isEmbedVideoCached = null;
         cachedStartsTimestamp = null;
         cachedSavedTimestamp = null;
+    }
+
+    private CharSequence applyHihigramFilter(CharSequence text) {
+        if (text == null || messageOwner == null || messageOwner.action != null || isDateObject || messageOwner.out) {
+            return text;
+        }
+        long senderId = messageOwner.from_id != null ? getPeerId(messageOwner.from_id) : 0L;
+        return HihigramMessageFilterEngine.applyFilter(text, currentAccount, getDialogId(), senderId);
     }
 
     private CharSequence formatTaskTitle(TLRPC.TodoItem task) {
@@ -8121,6 +8138,7 @@ public class MessageObject {
             if (captionLinksHidden) {
                 removeLinks(caption);
             }
+            caption = applyHihigramFilter(caption);
         }
     }
 

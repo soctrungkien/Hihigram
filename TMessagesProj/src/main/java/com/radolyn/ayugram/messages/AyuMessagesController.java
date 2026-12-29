@@ -17,6 +17,7 @@ import com.radolyn.ayugram.AyuUtils;
 import com.radolyn.ayugram.database.AyuData;
 import com.radolyn.ayugram.database.dao.DeletedMessageDao;
 import com.radolyn.ayugram.database.dao.EditedMessageDao;
+import com.radolyn.ayugram.database.entities.AyuMessageBase;
 import com.radolyn.ayugram.database.entities.DeletedMessage;
 import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.database.entities.DeletedMessageReaction;
@@ -24,6 +25,8 @@ import com.radolyn.ayugram.database.entities.EditedMessage;
 import com.radolyn.ayugram.utils.AyuMessageUtils;
 import com.radolyn.ayugram.utils.AyuState;
 import com.radolyn.ayugram.utils.LastSeenHelper;
+
+import org.json.JSONObject;
 
 import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.messenger.AndroidUtilities;
@@ -34,6 +37,10 @@ import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.UserObject;
+import org.telegram.messenger.hihigram.HihigramEditHistory;
+import org.telegram.messenger.hihigram.HihigramMessageFilterEngine;
+import org.telegram.messenger.hihigram.HihigramVault;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
@@ -412,6 +419,26 @@ public class AyuMessagesController {
                 }
         );
 
+        try {
+            int vaultAccount = prefs.getAccountId();
+            long vaultDialogId = prefs.getDialogId();
+            int vaultMessageId = revision.messageId != 0 ? revision.messageId : prefs.getMessageId();
+            String vaultText = revision.text != null ? revision.text
+                    : (oldMessage != null && oldMessage.message != null ? oldMessage.message : "");
+            long vaultDate = revision.date != 0 ? revision.date : revision.entityCreateDate;
+            if (HihigramVault.captureEdited()) {
+                HihigramVault.addEntry("edited", vaultAccount, vaultDialogId, vaultMessageId, vaultDate,
+                        hihigramSenderLabel(vaultAccount, revision.fromId), vaultText,
+                        hihigramVaultMetadata(revision, newMessage));
+            }
+            if (HihigramMessageFilterEngine.localEditHistoryEnabled()) {
+                HihigramEditHistory.addSnapshot(vaultAccount, vaultDialogId, vaultMessageId, vaultText,
+                        System.currentTimeMillis());
+            }
+        } catch (Throwable t) {
+            FileLog.e("hihigram vault edited capture", t);
+        }
+
         if (NaConfig.INSTANCE.getSaveLocalLastSeen().Bool() && newMessage.from_id != null) {
             long fromUserId = MessageObject.getPeerId(newMessage.from_id);
             if (fromUserId > 0) {
@@ -714,12 +741,76 @@ public class AyuMessagesController {
             return false;
         }
 
+        try {
+            int vaultAccount = prefs.getAccountId();
+            long vaultDialogId = prefs.getDialogId();
+            int vaultMessageId = prefs.getMessageId() != 0 ? prefs.getMessageId() : deletedMessage.messageId;
+            boolean hasMedia = deletedMessage.documentType != AyuConstants.DOCUMENT_TYPE_NONE
+                    || !TextUtils.isEmpty(deletedMessage.mediaPath)
+                    || (msg != null && msg.media != null && !(msg.media instanceof TLRPC.TL_messageMediaEmpty));
+            if (HihigramVault.captureDeleted() || (hasMedia && HihigramVault.captureMedia())) {
+                String vaultText = deletedMessage.text != null ? deletedMessage.text
+                        : (msg != null && msg.message != null ? msg.message : "");
+                long vaultDate = deletedMessage.date != 0 ? deletedMessage.date : deletedMessage.entityCreateDate;
+                HihigramVault.addEntry("deleted", vaultAccount, vaultDialogId, vaultMessageId, vaultDate,
+                        hihigramSenderLabel(vaultAccount, deletedMessage.fromId), vaultText,
+                        hihigramVaultMetadata(deletedMessage, null));
+            }
+        } catch (Throwable t) {
+            FileLog.e("hihigram vault deleted capture", t);
+        }
+
         if (msg != null && msg.reactions != null) {
             processDeletedReactions(fakeMsgId, msg.reactions);
         }
 
         updateLastMessageCache(prefs, msg);
         return true;
+    }
+
+    private static String hihigramSenderLabel(int account, long fromId) {
+        try {
+            if (fromId > 0) {
+                TLRPC.User user = MessagesController.getInstance(account).getUser(fromId);
+                if (user != null) {
+                    String name = UserObject.getUserName(user);
+                    if (!TextUtils.isEmpty(name)) {
+                        return name;
+                    }
+                }
+            } else if (fromId < 0) {
+                TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-fromId);
+                if (chat != null && !TextUtils.isEmpty(chat.title)) {
+                    return chat.title;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return fromId == 0 ? "" : String.valueOf(fromId);
+    }
+
+    private static String hihigramVaultMetadata(AyuMessageBase message, TLRPC.Message newMessage) {
+        try {
+            JSONObject object = new JSONObject();
+            object.put("peerId", message.peerId);
+            object.put("fromId", message.fromId);
+            object.put("topicId", message.topicId);
+            object.put("editDate", message.editDate);
+            object.put("documentType", message.documentType);
+            if (!TextUtils.isEmpty(message.mimeType)) {
+                object.put("mimeType", message.mimeType);
+            }
+            if (!TextUtils.isEmpty(message.mediaPath)) {
+                object.put("mediaPath", message.mediaPath);
+            }
+            if (newMessage != null) {
+                object.put("newText", newMessage.message == null ? "" : newMessage.message);
+                object.put("newEditDate", newMessage.edit_date);
+            }
+            return object.toString();
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private void updateLastMessageCache(AyuSavePreferences prefs, TLRPC.Message msg) {

@@ -20,6 +20,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.HihigramKeywordRemindersActivity;
 import org.telegram.ui.HihigramNotificationRulesActivity;
 import org.telegram.ui.NotificationsCustomSettingsActivity;
+import org.telegram.ui.hihigram.HihigramToolsActivity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -225,6 +226,72 @@ public class SettingsHelper {
                 case "local-stars":
                     fragment = new HihigramLocalStarsActivity(account);
                     break;
+                case "hihigram":
+                case "hihigram-tools":
+                case "tools":
+                case "studio":
+                    fragment = new HihigramToolsActivity();
+                    break;
+                case "declutter":
+                    fragment = new org.telegram.ui.hihigram.HihigramDeclutterActivity();
+                    break;
+                case "menu-editor":
+                case "menueditor":
+                    fragment = new org.telegram.ui.hihigram.HihigramMenuEditorActivity();
+                    break;
+                case "link-cleaner":
+                case "linkcleaner":
+                    fragment = new org.telegram.ui.hihigram.HihigramLinkCleanerActivity();
+                    break;
+                case "ai-hub":
+                case "aihub":
+                    fragment = new org.telegram.ui.hihigram.HihigramAiHubActivity();
+                    break;
+                case "send-ux":
+                case "sendux":
+                    fragment = new org.telegram.ui.hihigram.HihigramSendUxActivity();
+                    break;
+                case "privacy-center":
+                case "privacycenter":
+                    fragment = new org.telegram.ui.hihigram.HihigramPrivacyCenterActivity();
+                    break;
+                case "message-filters":
+                case "filters":
+                    fragment = new org.telegram.ui.hihigram.HihigramMessageFiltersActivity();
+                    break;
+                case "vault":
+                    fragment = new org.telegram.ui.hihigram.HihigramVaultActivity();
+                    break;
+                case "pinned-content":
+                    fragment = new org.telegram.ui.hihigram.HihigramPinnedContentActivity();
+                    break;
+                case "speech":
+                    fragment = new org.telegram.ui.hihigram.HihigramSpeechActivity();
+                    break;
+                case "admin-tools":
+                    fragment = new org.telegram.ui.hihigram.HihigramAdminToolsActivity();
+                    break;
+                case "media-privacy":
+                    fragment = new org.telegram.ui.hihigram.HihigramMediaPrivacyActivity();
+                    break;
+                case "wallpaper":
+                    fragment = new org.telegram.ui.hihigram.HihigramWallpaperActivity();
+                    break;
+                case "camera2":
+                case "camera_tools":
+                    fragment = new org.telegram.ui.hihigram.HihigramCameraActivity();
+                    break;
+                case "pip":
+                case "playback":
+                    fragment = new org.telegram.ui.hihigram.HihigramPipPlaybackActivity();
+                    break;
+                case "unified-inbox":
+                case "inbox":
+                    fragment = new org.telegram.ui.hihigram.HihigramUnifiedInboxActivity();
+                    break;
+                case "communities-tools":
+                    fragment = new org.telegram.ui.hihigram.HihigramCommunitiesActivity();
+                    break;
                 case "send_logs":
                     sendLogs(activity, false);
                     return;
@@ -402,6 +469,9 @@ public class SettingsHelper {
         items.add(new SettingsSearchResult(searchGuid(HihigramLocalStarsActivity.class, "", 0),
                 getString(R.string.HihigramLocalStarsTitle), n_title, null, R.drawable.star_small_inner,
                 () -> callback.presentFragment(new HihigramLocalStarsActivity(UserConfig.selectedAccount))));
+        items.add(new SettingsSearchResult(searchGuid(HihigramToolsActivity.class, "", 0),
+                getString(R.string.HihigramToolsTitle), n_title, null,
+                R.drawable.msg_settings, () -> callback.presentFragment(new HihigramToolsActivity())));
         addSearchRow(items, callback, SidebarMenuActivity::new, SidebarMenuActivity.class,
                 R.string.DrawerElements, R.string.HomeDrawer, "navigationDrawerEnabled", R.drawable.menu_newfilter);
         addSearchRow(items, callback, PillStackPreferencesActivity::new, PillStackPreferencesActivity.class,

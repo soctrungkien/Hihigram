@@ -7,7 +7,7 @@
     <string name="HihigramDownloadSpeedEta">%1$s • %2$s • ~%3$s</string>
     <string name="HihigramTransferHudAccessibility">Các tệp đang tải gần đây. %1$s. Tốc độ đo theo số byte của tệp đã tải, không phải toàn bộ lưu lượng mạng.</string>
     <string name="HihigramTransferHudOpacity">Độ mờ nền HUD</string>
-    <string name="HihigramTransferHudOpacityAbout">Độ mờ nền của HUD tốc độ tải, tính theo phần trăm. 100% là hoàn toàn đặc, 0% là hoàn toàn trong suốt.</string>
+    <string name="HihigramTransferHudOpacityAbout">Độ mờ nền của HUD tốc độ tải, tính theo phần trăm. 100 phần trăm là hoàn toàn đặc, 0 phần trăm là hoàn toàn trong suốt.</string>
     <string name="HihigramTransferHudBlur">Nền HUD dạng kính mờ</string>
     <string name="HihigramTransferHudBlurAbout">Dùng nền kính mờ, bán trong suốt cho HUD tốc độ tải thay vì nền đặc màu.</string>
     <string name="HihigramTransferHudBorder">Viền HUD tốc độ tải</string>

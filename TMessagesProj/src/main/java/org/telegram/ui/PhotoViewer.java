@@ -207,6 +207,8 @@ import org.telegram.messenger.camera.Size;
 import org.telegram.messenger.chromecast.ChromecastController;
 import org.telegram.messenger.chromecast.ChromecastMedia;
 import org.telegram.messenger.chromecast.ChromecastMediaVariations;
+import org.telegram.messenger.hihigram.HihigramMediaPrivacy;
+import org.telegram.messenger.hihigram.HihigramPipPlayback;
 import org.telegram.utils.pip.PipContent;
 import org.telegram.utils.pip.PipCoordinator;
 import org.telegram.utils.pip.PipSession;
@@ -15534,6 +15536,22 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                         subtitle = String.format(Locale.US, "%s, DC%d", subtitle, newMessageObject.messageOwner.media.photo.dc_id);
                     }
                 }
+                if (HihigramMediaPrivacy.showMediaFileSize()) {
+                    long mediaSize = 0;
+                    if (newMessageObject.messageOwner.media != null) {
+                        if (newMessageObject.messageOwner.media.document != null) {
+                            mediaSize = newMessageObject.messageOwner.media.document.size;
+                        } else if (newMessageObject.messageOwner.media.photo != null && newMessageObject.photoThumbs != null) {
+                            TLRPC.PhotoSize photoSize = FileLoader.getClosestPhotoSizeWithSize(newMessageObject.photoThumbs, AndroidUtilities.getPhotoSize());
+                            if (photoSize != null) {
+                                mediaSize = photoSize.size;
+                            }
+                        }
+                    }
+                    if (mediaSize > 0) {
+                        subtitle = String.format(Locale.US, "%s, %s", subtitle, HihigramMediaPrivacy.formatSize(mediaSize));
+                    }
+                }
             }
             actionBarContainer.setSubtitle(subtitle, animated);
 
@@ -15800,7 +15818,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (DialogObject.isEncryptedDialog(currentDialogId) && !isEmbedVideo || noforwards) {
                 setItemVisible(sendItem, false, false);
             }
-            if (isEmbedVideo || newMessageObject.messageOwner.ttl != 0 && newMessageObject.messageOwner.ttl < 60 * 60/* || noforwards*/) {
+            final boolean hihigramTtlSaveAllowed = !noforwards && newMessageObject.messageOwner.ttl != 0 && newMessageObject.messageOwner.ttl < 60 * 60
+                    && HihigramMediaPrivacy.maybeAllowSaveForTtl(newMessageObject.messageOwner.ttl);
+            if (isEmbedVideo || newMessageObject.messageOwner.ttl != 0 && newMessageObject.messageOwner.ttl < 60 * 60 && !hihigramTtlSaveAllowed/* || noforwards*/) {
                 allowShare = false;
                 galleryButton.setVisibility(View.GONE);
                 galleryGap.setVisibility(View.GONE);
@@ -22090,7 +22110,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         boolean forward = x >= width / 3 * 2;
         long current = getCurrentVideoPosition();
         long total = getVideoDuration();
-        long seekDuration = NaConfig.getDoubleTapSeekDurationMs();
+        long seekDuration = HihigramPipPlayback.resolveDoubleTapSeekMs(NaConfig.getDoubleTapSeekDurationMs());
         return current != C.TIME_UNSET && total > 0 && (forward ? total - current > seekDuration : seekDuration <= 9000 || current >= seekDuration - 9000);
     }
 
@@ -22106,7 +22126,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             boolean forward = x >= width / 3 * 2;
             if (canDoubleTapSeekVideo(e)) {
                 long old = current;
-                long seekDuration = NaConfig.getDoubleTapSeekDurationMs();
+                long seekDuration = HihigramPipPlayback.resolveDoubleTapSeekMs(NaConfig.getDoubleTapSeekDurationMs());
                 if (x >= width / 3 * 2) {
                     current += seekDuration;
                 } else if (x < width / 3) {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="HihigramSendUxConfirmTitle">Xác nhận gửi</string>
+    <string name="HihigramSendUxConfirmStickerMessage">Gửi sticker này?</string>
+    <string name="HihigramSendUxConfirmGifMessage">Gửi GIF này?</string>
+    <string name="HihigramSendUxConfirmVideoMessage">Gửi tin nhắn video này?</string>
+    <string name="HihigramSendUxConfirmVoiceMessage">Gửi tin nhắn thoại này?</string>
+    <string name="HihigramSendUxPollResultsTitle">Kết quả bình chọn</string>
+    <string name="HihigramSendUxPollCountTitle">Số phiếu bầu</string>
+    <string name="HihigramSendUxPollTotal">%1$d phiếu</string>
+    <string name="HihigramSendUxPollVoteAnyway">Vẫn bỏ phiếu</string>
+</resources>

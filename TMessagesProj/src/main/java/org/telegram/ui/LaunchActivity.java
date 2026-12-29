@@ -133,6 +133,9 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.FingerprintController;
+import org.telegram.messenger.hihigram.HihigramScreenPrivacy;
+import org.telegram.messenger.hihigram.HihigramSpeech;
+import org.telegram.messenger.hihigram.HihigramPipPlayback;
 import org.telegram.messenger.FlagSecureReason;
 import org.telegram.messenger.GenericProvider;
 import org.telegram.messenger.GiftAuctionController;
@@ -523,6 +526,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         flagSecureReason = new FlagSecureReason(getWindow(), () -> SharedConfig.passcodeHash.length() > 0 && !SharedConfig.allowScreenCapture);
         flagSecureReason.attach();
+        HihigramScreenPrivacy.apply(this);
 
         super.onCreate(savedInstanceState);
         if (Build.VERSION.SDK_INT >= 24) {
@@ -7703,14 +7707,18 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     public void presentFragment(INavigationLayout.NavigationParams params) {
         getActionBarLayout().presentFragment(params);
+        HihigramScreenPrivacy.applyForFragment(this, params == null ? null : params.fragment);
     }
 
     public void presentFragment(BaseFragment fragment) {
         getActionBarLayout().presentFragment(fragment);
+        HihigramScreenPrivacy.applyForFragment(this, fragment);
     }
 
     public boolean presentFragment(final BaseFragment fragment, final boolean removeLast, boolean forceWithoutAnimation) {
-        return getActionBarLayout().presentFragment(fragment, removeLast, forceWithoutAnimation, true, false);
+        boolean result = getActionBarLayout().presentFragment(fragment, removeLast, forceWithoutAnimation, true, false);
+        HihigramScreenPrivacy.applyForFragment(this, fragment);
+        return result;
     }
 
     public INavigationLayout getActionBarLayout() {
@@ -7949,6 +7957,15 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onStop() {
         super.onStop();
+        try {
+            HihigramSpeech.stop();
+            org.telegram.messenger.MessageObject hihigramPlaying = MediaController.getInstance().getPlayingMessageObject();
+            if (hihigramPlaying != null && (hihigramPlaying.isVoice() || hihigramPlaying.isRoundVideo())
+                    && HihigramPipPlayback.shouldPauseOnMinimize(hihigramPlaying.isRoundVideo())) {
+                MediaController.getInstance().pauseMessage(hihigramPlaying);
+            }
+        } catch (Throwable ignored) {
+        }
         GramWalletStorageAuth.onActivityStopped(this);
         isStarted = false;
         PipCoordinator.getInstance().onActivityStop(this);
@@ -8306,6 +8323,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         //    refreshRateController.start();
         //}
         hihigramUpdateDownloadHud();
+        HihigramScreenPrivacy.apply(this);
     }
 
     public static Runnable whenResumed;

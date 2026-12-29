@@ -28,6 +28,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.hihigram.HihigramAiHub;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -365,7 +366,7 @@ public class TranscribeHelper {
     }
 
     private static OkHttpClient getOkHttpClient() {
-        return HttpClient.INSTANCE.getTranscribeInstance();
+        return HihigramAiHub.getProxiedClient(HttpClient.INSTANCE.getTranscribeInstance());
     }
 
     private static void extractAudio(String inputFilePath, String outputFilePath) throws IOException {

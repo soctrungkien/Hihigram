@@ -46,6 +46,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.hihigram.HihigramPipPlayback;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
@@ -814,7 +815,7 @@ final class FloatingHost {
         }
         final long current = content.getCurrentPosition();
         final long total = content.getDuration();
-        final long seekDuration = NaConfig.getDoubleTapSeekDurationMs();
+        final long seekDuration = HihigramPipPlayback.resolveDoubleTapSeekMs(NaConfig.getDoubleTapSeekDurationMs());
         return current != C.TIME_UNSET && total > 0 &&
             (forward ? total - current > seekDuration : seekDuration <= 9000 || current >= seekDuration - 9000);
     }
@@ -840,7 +841,7 @@ final class FloatingHost {
         }
         final long total = content.getDuration();
         final long old = content.getCurrentPosition();
-        final long seekDuration = NaConfig.getDoubleTapSeekDurationMs();
+        final long seekDuration = HihigramPipPlayback.resolveDoubleTapSeekMs(NaConfig.getDoubleTapSeekDurationMs());
         final long current = Math.max(0, Math.min(total, old + (forward ? seekDuration : -seekDuration)));
         if (old == current) {
             return false;

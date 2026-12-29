@@ -54,6 +54,7 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.hihigram.HihigramAdminTools;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.TLObject;
@@ -688,6 +689,10 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
         if (foundContextBot != null && foundContextBot.username != null && foundContextBot.username.equals(username) && searchingContextQuery != null && searchingContextQuery.equals(query)) {
             return;
         }
+        if (!TextUtils.isEmpty(username) && !"gif".equals(username) && !HihigramAdminTools.isInlineBotAllowed(username)) {
+            searchForContextBot(null, null);
+            return;
+        }
         if (foundContextBot != null) {
             if (!inlineMediaEnabled && username != null && query != null) {
                 return;
@@ -839,8 +844,11 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
             }
             return;
         }
-        if (query == null || user == null) {
+        if (query == null || user == null || !HihigramAdminTools.isInlineBotAllowed(user.username)) {
             searchingContextQuery = null;
+            if (delegate != null) {
+                delegate.onContextSearch(false);
+            }
             return;
         }
         if (user.bot_inline_geo && lastKnownLocation == null) {
@@ -1287,7 +1295,7 @@ public class MentionsAdapter extends RecyclerListView.SelectionAdapter implement
                         continue;
                     }
                     String username = UserObject.getPublicUsername(user);
-                    if (!TextUtils.isEmpty(username) && (usernameString.length() == 0 || username.toLowerCase().startsWith(usernameString))) {
+                    if (!TextUtils.isEmpty(username) && HihigramAdminTools.isInlineBotAllowed(username) && (usernameString.length() == 0 || username.toLowerCase().startsWith(usernameString))) {
                         newResult.add(user);
                         newResultsHashMap.put(user.id, user);
                         newMap.put(user.id, user);

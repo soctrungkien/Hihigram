@@ -20,6 +20,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.widget.Toast;
 
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
@@ -34,6 +35,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.ShareBroadcastReceiver;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.hihigram.HihigramLinkCleaner;
 import org.telegram.messenger.support.customtabs.CustomTabsCallback;
 import org.telegram.messenger.support.customtabs.CustomTabsClient;
 import org.telegram.messenger.support.customtabs.CustomTabsIntent;
@@ -370,6 +372,22 @@ public class Browser {
         FeedReports.pendingLink.opened(uri.toString()); // a chat's open_link, sent at the open
         if (!keepWebAuthTokens) {
             uri = withoutWebAuthTokens(uri);
+            final String cleanScheme = uri.getScheme();
+            if (("http".equalsIgnoreCase(cleanScheme) || "https".equalsIgnoreCase(cleanScheme))
+                    && HihigramLinkCleaner.cleanOnOpen()) {
+                try {
+                    String cleaned = HihigramLinkCleaner.cleanForOpen(uri.toString());
+                    if (cleaned == null) {
+                        Toast.makeText(context, LocaleController.getString(R.string.HihigramLinkCleanerBlocked), Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (!cleaned.equals(uri.toString())) {
+                        uri = Uri.parse(cleaned);
+                    }
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
         }
         final int currentAccount = UserConfig.selectedAccount;
         boolean[] forceBrowser = new boolean[]{false};

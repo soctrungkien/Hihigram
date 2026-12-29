@@ -12,7 +12,7 @@
     <string name="MainTabsLiquidGlass">Liquid Glass tab bar @ogegaugau</string>
     <string name="HihigramForceLiquidGlass">Force Liquid Glass</string>
     <string name="HihigramBlurMessages">Transparent message bubbles</string>
-    <string name="HihigramBlurMessagesAbout">Adjust message bubble transparency below. 0% is fully opaque and 100% is fully transparent; tapping or holding does not change the transparency.</string>
+    <string name="HihigramBlurMessagesAbout">Adjust message bubble transparency below. 0 percent is fully opaque and 100 percent is fully transparent; tapping or holding does not change the transparency.</string>
     <string name="HihigramMessageTransparency">Message transparency</string>
     <string name="HihigramBypassLiteMode">Ignore Lite Mode for Liquid Glass</string>
     <string name="HihigramSettingsDescription">A Telegram client with extra customization and everyday tools.</string>

@@ -235,6 +235,11 @@ import org.telegram.messenger.Timer;
 import org.telegram.messenger.TranslateController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
+import org.telegram.messenger.hihigram.HihigramMenuEditor;
+import org.telegram.messenger.hihigram.HihigramReadingCheckpoints;
+import org.telegram.messenger.hihigram.HihigramSpeech;
+import org.telegram.messenger.hihigram.HihigramWallpaperManager;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.VideoEditedInfo;
 import org.telegram.messenger.browser.Browser;
@@ -514,6 +519,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int nkheaderbtn_hide_title = 2029;
 
     // shared with actionbar
+    private final static int hihigram_read_aloud = 2099;
     private final static int nkbtn_translate = 2008;
     private final static int nkbtn_hide = 2009;
     private final static int nkbtn_savemessage = 2010;
@@ -1064,6 +1070,8 @@ public class ChatActivity extends BaseFragment implements
     private long hihigramAutoReadDeadline;
     private final tw.nekomimi.nekogram.helpers.HihigramScamWarning hihigramScamWarning = new tw.nekomimi.nekogram.helpers.HihigramScamWarning();
     private final Runnable hihigramReadOnOpen = this::hihigramTryAutoReadOnOpen;
+    private boolean hihigramCheckpointTried;
+    private String hihigramAppliedWallpaperUri;
     private int lastLoadIndex = 1;
     public SparseArray<MessageObject>[] selectedMessagesIds = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
     public SparseArray<MessageObject>[] selectedMessagesCanCopyIds = new SparseArray[]{new SparseArray<>(), new SparseArray<>()};
@@ -5434,7 +5442,7 @@ public class ChatActivity extends BaseFragment implements
             if (allowShowPinned) {
                 headerItem.lazilyAddSubItem(nkheaderbtn_show_pinned, R.drawable.msg_pin, LocaleController.getString("PinnedMessage", R.string.PinnedMessage));
             }
-            if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
+            if (!HihigramDeclutter.hideActionItem("boost") && ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));
                 if (NaConfig.INSTANCE.getChatMenuItemBoostGroup().Bool()) headerItem.lazilyAddSubItem(boost_group, drawable, LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(currentChat) ? R.string.BoostingBoostChannelMenu : R.string.BoostingBoostGroupMenu));
             }
@@ -5469,10 +5477,10 @@ public class ChatActivity extends BaseFragment implements
             if (themeDelegate.isThemeChangeAvailable(true)) {
                 headerItem.lazilyAddSubItem(change_colors, R.drawable.msg_background, LocaleController.getString(R.string.SetWallpapers));
             }
-            if (currentUser != null && currentUser.self && getDialogId() != UserObject.VERIFY) {
+            if (currentUser != null && currentUser.self && getDialogId() != UserObject.VERIFY && !HihigramDeclutter.hideActionItem("add_shortcut")) {
                 headerItem.lazilyAddSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
             }
-            if (!isTopic && !ChatObject.isMonoForum(currentChat)) {
+            if (!isTopic && !ChatObject.isMonoForum(currentChat) && !HihigramDeclutter.hideActionItem("clear_history")) {
                 clearHistoryItem = headerItem.lazilyAddSubItem(clear_history, R.drawable.msg_clear,
                     LocaleController.getString(UserObject.isBotForum(currentUser) ? R.string.ClearAllHistory : R.string.ClearHistory));
             }
@@ -34247,6 +34255,18 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (!hihigramCheckpointTried && chatMode == MODE_DEFAULT && HihigramReadingCheckpoints.isEnabled()
+                && HihigramReadingCheckpoints.shouldPromptResume()) {
+            hihigramCheckpointTried = true;
+            final HihigramReadingCheckpoints.Checkpoint hihigramCheckpoint = HihigramReadingCheckpoints.get(currentAccount, dialog_id);
+            if (hihigramCheckpoint != null && hihigramCheckpoint.getMessageId() > 0) {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!firstLoading && chatLayoutManager != null) {
+                        scrollToMessageId(hihigramCheckpoint.getMessageId(), 0, true, 0, true, 0);
+                    }
+                }, 350);
+            }
+        }
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         syncRecentDialogsSidebar(false);
@@ -34487,6 +34507,10 @@ public class ChatActivity extends BaseFragment implements
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         org.telegram.messenger.FeedReports.pendingLink.left(); // a link cancelled here sends nothing later
         super.onPause();
+        try {
+            HihigramSpeech.stop();
+        } catch (Throwable ignored) {
+        }
         hihigramBotActionGeneration++;
         hihigramPendingBotAction = null;
         hihigramStopWatchingBotAction();
@@ -34611,6 +34635,9 @@ public class ChatActivity extends BaseFragment implements
                 if (messageId != 0) {
                     editor.putInt("diditem" + NotificationsController.getSharedPrefKey(dialog_id, getTopicId()), messageId);
                     editor.putInt("diditemo" + NotificationsController.getSharedPrefKey(dialog_id, getTopicId()), offset);
+                    if (chatMode == MODE_DEFAULT) {
+                        HihigramReadingCheckpoints.save(currentAccount, dialog_id, messageId, System.currentTimeMillis(), "");
+                    }
                 } else {
                     pausedOnLastMessage = true;
                     editor.remove("diditem" + NotificationsController.getSharedPrefKey(dialog_id, getTopicId()));
@@ -38145,6 +38172,13 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean preserveDim = false;
         switch (option) {
+            case hihigram_read_aloud: {
+                String speakText = HihigramSpeech.extractMessageText(selectedObject);
+                if (!TextUtils.isEmpty(speakText)) {
+                    HihigramSpeech.speak(getParentActivity(), speakText);
+                }
+                break;
+            }
             case AyuConstants.OPTION_HISTORY:
                 presentFragment(new AyuMessageHistory(selectedObject));
                 break;
@@ -49733,6 +49767,24 @@ public class ChatActivity extends BaseFragment implements
         if (contentView == null || parentThemeDelegate != null) {
             return;
         }
+        String hihigramWallpaperUri = HihigramWallpaperManager.getPerChatUri(dialog_id);
+        if (TextUtils.isEmpty(hihigramWallpaperUri)) {
+            hihigramWallpaperUri = HihigramWallpaperManager.getGlobalImageUri();
+        }
+        if (TextUtils.isEmpty(hihigramWallpaperUri)) {
+            hihigramWallpaperUri = HihigramWallpaperManager.getGlobalVideoUri();
+        }
+        if (!TextUtils.isEmpty(hihigramWallpaperUri)) {
+            if (!hihigramWallpaperUri.equals(hihigramAppliedWallpaperUri)) {
+                hihigramAppliedWallpaperUri = hihigramWallpaperUri;
+                applyHihigramCustomWallpaper(hihigramWallpaperUri);
+            }
+            return;
+        }
+        if (hihigramAppliedWallpaperUri != null) {
+            hihigramAppliedWallpaperUri = null;
+            contentView.setBackgroundImage(isCompactMode() ? contentView.getCompactBackground() : Theme.getCachedWallpaper(), !isCompactMode() && Theme.isWallpaperMotion());
+        }
         if (themeDelegate.backgroundDrawable != null && contentView.getBackgroundImage() != null) {
             return;
         }
@@ -49741,6 +49793,53 @@ public class ChatActivity extends BaseFragment implements
             final Drawable drawable = isCompactMode() ? contentView.getCompactBackground() : Theme.getCachedWallpaper();
             contentView.setBackgroundImage(drawable, !isCompactMode() && Theme.isWallpaperMotion());
         }
+    }
+
+    private void applyHihigramCustomWallpaper(final String uriString) {
+        if (contentView == null || TextUtils.isEmpty(uriString)) {
+            return;
+        }
+        final android.content.Context context = contentView.getContext();
+        final int dim = HihigramWallpaperManager.customDim();
+        Utilities.globalQueue.postRunnable(() -> {
+            android.graphics.Bitmap bitmap = null;
+            try {
+                android.net.Uri uri = android.net.Uri.parse(uriString);
+                try (java.io.InputStream in = context.getContentResolver().openInputStream(uri)) {
+                    bitmap = android.graphics.BitmapFactory.decodeStream(in);
+                }
+                if (bitmap == null) {
+                    android.media.MediaMetadataRetriever retriever = new android.media.MediaMetadataRetriever();
+                    try {
+                        retriever.setDataSource(context, uri);
+                        bitmap = retriever.getFrameAtTime();
+                    } finally {
+                        try {
+                            retriever.release();
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            final android.graphics.Bitmap finalBitmap = bitmap;
+            if (finalBitmap == null) {
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (contentView == null || !uriString.equals(hihigramAppliedWallpaperUri)) {
+                    return;
+                }
+                android.graphics.drawable.BitmapDrawable drawable = new android.graphics.drawable.BitmapDrawable(contentView.getResources(), finalBitmap);
+                if (dim > 0) {
+                    drawable.setColorFilter(new android.graphics.PorterDuffColorFilter(
+                            android.graphics.Color.argb(Math.min(255, dim * 255 / 100), 0, 0, 0),
+                            android.graphics.PorterDuff.Mode.SRC_OVER));
+                }
+                contentView.setBackgroundImage(drawable, false);
+                contentView.invalidateBackground();
+            });
+        });
     }
 
     private void updateBotHelpCellClick(BotHelpCell cell) {
@@ -53702,7 +53801,66 @@ public class ChatActivity extends BaseFragment implements
             options.add(OPTION_WELCOME_REVERT);
             icons.add(R.drawable.outline_revert_24);
         }
+        if (HihigramSpeech.isMessageTtsEnabled()) {
+            String hihigramSpeakText = HihigramSpeech.extractMessageText(message);
+            if (!TextUtils.isEmpty(hihigramSpeakText)) {
+                items.add(getString(R.string.HihigramSpeechMessageTts));
+                options.add(hihigram_read_aloud);
+                icons.add(R.drawable.msg_voicechat);
+            }
+        }
+        for (int i = options.size() - 1; i >= 0; i--) {
+            if (hihigramMessageMenuHidden(options.get(i))) {
+                options.remove(i);
+                if (i < items.size()) {
+                    items.remove(i);
+                }
+                if (i < icons.size()) {
+                    icons.remove(i);
+                }
+            }
+        }
         this.lastMessageMenuStatus = new MessageMenuStatus(allowCopy, allowCopyPhoto, allowCopyLink, allowCopyLinkPm, allowDelete, allowEdit, allowReply, allowReplyPm, allowForward);
+    }
+
+    private boolean hihigramMessageMenuHidden(int option) {
+        String key;
+        switch (option) {
+            case OPTION_SAVE_TO_GALLERY:
+            case OPTION_SAVE_TO_GALLERY2:
+            case OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC:
+                key = "save";
+                break;
+            case OPTION_SHARE:
+                key = "share";
+                break;
+            case OPTION_DELETE:
+                key = "delete";
+                break;
+            case OPTION_FORWARD:
+                key = "forward";
+                break;
+            case OPTION_COPY:
+            case OPTION_COPY_PHOTO:
+            case OPTION_COPY_PHONE_NUMBER:
+            case OPTION_COPY_LINK:
+                key = "copy";
+                break;
+            case OPTION_EDIT:
+            case OPTION_EDIT_TODO:
+                key = "edit";
+                break;
+            case OPTION_PIN:
+            case OPTION_UNPIN:
+                key = "pin";
+                break;
+            case OPTION_REPORT_CHAT:
+                key = "report";
+                break;
+            default:
+                key = null;
+        }
+        return key != null && HihigramMenuEditor.isHidden(HihigramMenuEditor.CATEGORY_MESSAGE, key);
     }
 
     private boolean showWelcomeMessageRevertOption(MessageObject messageObject) {

@@ -53,6 +53,7 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.SQLite.SQLiteDatabase;
 import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
+import org.telegram.messenger.hihigram.HihigramPinnedContent;
 import org.telegram.messenger.ringtone.RingtoneDataStore;
 import org.telegram.messenger.ringtone.RingtoneUploader;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
@@ -931,7 +932,16 @@ public class MediaDataController extends BaseController {
         if (type == TYPE_FAVE && NekoConfig.unlimitedFavedStickers.Bool()) {
             return new ArrayList<>(recentStickers[type]);
         }
-        ArrayList<TLRPC.Document> result = new ArrayList<>(arrayList.subList(0, Math.min(arrayList.size(), NekoConfig.maxRecentStickerCount.Int())));
+        ArrayList<TLRPC.Document> result = new ArrayList<>();
+        int cap = HihigramPinnedContent.recentStickerCap(NekoConfig.maxRecentStickerCount.Int());
+        boolean hideFavorites = type != TYPE_FAVE && HihigramPinnedContent.removeFavoriteFromRecentStickers();
+        for (int a = 0; a < arrayList.size() && result.size() < cap; a++) {
+            TLRPC.Document document = arrayList.get(a);
+            if (hideFavorites && recentStickers[TYPE_FAVE] != null && isStickerInFavorites(document)) {
+                continue;
+            }
+            result.add(document);
+        }
         if (firstEmpty && !result.isEmpty() && !StickersAlert.DISABLE_STICKER_EDITOR && !NekoConfig.minimizedStickerCreator.Bool()) {
             result.add(0, new TLRPC.TL_documentEmpty());
         }
@@ -1039,7 +1049,7 @@ public class MediaDataController extends BaseController {
                     }
                 });
             }
-            maxCount = NekoConfig.maxRecentStickerCount.Int()/*getMessagesController().maxRecentStickersCount*/;
+            maxCount = HihigramPinnedContent.recentStickerCap(NekoConfig.maxRecentStickerCount.Int())/*getMessagesController().maxRecentStickersCount*/;
         }
         if (recentStickers[type].size() > maxCount || remove) {
             TLRPC.Document old = remove ? document : recentStickers[type].remove(recentStickers[type].size() - 1);
@@ -2132,7 +2142,7 @@ public class MediaDataController extends BaseController {
                         } else if (type == TYPE_FAVE) {
                             maxCount = NekoConfig.unlimitedFavedStickers.Bool() ? Integer.MAX_VALUE : getUserConfig().isPremium() ? 10 : getMessagesController().maxFaveStickersCount;
                         } else {
-                            maxCount = NekoConfig.maxRecentStickerCount.Int()/*getMessagesController().maxRecentStickersCount*/;
+                            maxCount = HihigramPinnedContent.recentStickerCap(NekoConfig.maxRecentStickerCount.Int())/*getMessagesController().maxRecentStickersCount*/;
                         }
                     }
                     // For unlimited faved stickers, merge with existing database entries

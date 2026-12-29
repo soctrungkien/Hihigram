@@ -182,6 +182,7 @@ import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.SvgHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
@@ -6393,13 +6394,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             avatarImage.setHasStories(needInsetForStories());
         }
         avatarContainer2.addView(storyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
-        giftsView.setBubbles(newDesign);
-        avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        final View giftsFrontLayer = giftsView.getFrontLayer();
-        if (giftsFrontLayer != null) {
-            // the bubbles in front of the avatar: right above it, under the name
-            avatarContainer2.addView(giftsFrontLayer, avatarContainer2.indexOfChild(avatarGooey) + 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        if (!HihigramDeclutter.hideProfileGifts()) {
+            giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
+            giftsView.setBubbles(newDesign);
+            avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            final View giftsFrontLayer = giftsView.getFrontLayer();
+            if (giftsFrontLayer != null) {
+                // the bubbles in front of the avatar: right above it, under the name
+                avatarContainer2.addView(giftsFrontLayer, avatarContainer2.indexOfChild(avatarGooey) + 1, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            }
         }
         updateProfileData(true);
 
@@ -9404,7 +9407,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void checkStarRatingVisible() {
         if (ratingView != null) {
-            ratingView.setVisibility(!mediaHeaderVisible && isStarRatingVisible1);
+            ratingView.setVisibility(!mediaHeaderVisible && isStarRatingVisible1
+                    && !HihigramDeclutter.hideStarRating() && !HihigramDeclutter.hideProfileStars());
         }
     }
 
@@ -10354,7 +10358,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     avatarImage.setHasStories(needInsetForStories());
                 }
                 if (chatId != 0) {
-                    boolean gift = !BuildVars.IS_BILLING_UNAVAILABLE && !getMessagesController().premiumPurchaseBlocked() && chatInfo != null && chatInfo.stargifts_available;
+                    boolean gift = !BuildVars.IS_BILLING_UNAVAILABLE && !getMessagesController().premiumPurchaseBlocked() && !HihigramDeclutter.hideProfileGifts() && !HihigramDeclutter.hideActionItem("send_gift") && chatInfo != null && chatInfo.stargifts_available;
                     otherItem.setSubItemShown(gift_premium, gift);
                     if (actionsView != null) {
                         actionsView.set(ProfileActionsView.KEY_GIFT, gift);
@@ -10692,7 +10696,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         boolean visible = false;
-        if (previousTransitionFragment instanceof ChatActivity) {
+        if (!HihigramDeclutter.shouldHideCommunityAvatar() && previousTransitionFragment instanceof ChatActivity) {
             final TLRPC.Chat chat = ((ChatActivity) previousTransitionFragment).getCurrentChat();
             visible = chat != null && chat.linked_community_id != 0;
         }
@@ -11917,7 +11921,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         fetchUsersFromChannelInfo();
         if (chatId != 0) {
-            boolean gift = !BuildVars.IS_BILLING_UNAVAILABLE && !getMessagesController().premiumPurchaseBlocked() && chatInfo != null && chatInfo.stargifts_available;
+            boolean gift = !BuildVars.IS_BILLING_UNAVAILABLE && !getMessagesController().premiumPurchaseBlocked() && !HihigramDeclutter.hideProfileGifts() && !HihigramDeclutter.hideActionItem("send_gift") && chatInfo != null && chatInfo.stargifts_available;
             otherItem.setSubItemShown(gift_premium, gift);
             if (actionsView != null) {
                 actionsView.set(ProfileActionsView.KEY_GIFT, gift);
@@ -12143,7 +12147,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nowPlayingRow = -1;
         nowPlayingSectionRow = -1;
         hasBalance = userId != 0 && userInfo != null && userInfo.wallet_card != null
-                && (imageUpdater == null || myProfile);
+                && (imageUpdater == null || myProfile) && !HihigramDeclutter.hideProfileBalance();
 
         unblockRow = -1;
         joinRow = -1;
@@ -12173,7 +12177,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (!hasMedia && userInfo != null && userInfo.bot_info != null) {
             hasMedia = userInfo.bot_info.has_preview_medias;
         }
-        if (!NaConfig.INSTANCE.getDisableGifts().Bool() && !hasMedia && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
+        if (!NaConfig.INSTANCE.getDisableGifts().Bool() && !HihigramDeclutter.hideProfileGifts() && !hasMedia && (userInfo != null && userInfo.stargifts_count > 0 || chatInfo != null && chatInfo.stargifts_count > 0)) {
             hasMedia = true;
         }
         if (!NaConfig.INSTANCE.getDisableStories().Bool() && !hasMedia && chatInfo != null) {
@@ -12189,9 +12193,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         if (userId != 0) {
             TLRPC.User user = getMessagesController().getUser(userId);
-            boolean showNowPlaying = (shouldShowLocalNowPlaying() || shouldShowRemoteNowPlaying())
+            final boolean hideProfileMusic = HihigramDeclutter.hideProfileMusic();
+            boolean showNowPlaying = !hideProfileMusic && (shouldShowLocalNowPlaying() || shouldShowRemoteNowPlaying())
                 && nowPlayingCardData != null;
-            if (userInfo != null && userInfo.saved_music != null && (imageUpdater == null || myProfile)) {
+            if (!hideProfileMusic && userInfo != null && userInfo.saved_music != null && (imageUpdater == null || myProfile)) {
                 hasMusic = true;
             }
 
@@ -12254,25 +12259,29 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 languageRow = rowCount++;
                 // hide premium / help
                 boolean hidePremium = NaConfig.INSTANCE.getHidePremiumSection().Bool();
-                boolean hideHelp = NaConfig.INSTANCE.getHideHelpSection().Bool();
+                boolean hideHelp = NaConfig.INSTANCE.getHideHelpSection().Bool() || HihigramDeclutter.hideHelpSettingsRow();
+                boolean hidePremiumRow = HihigramDeclutter.hidePremiumSettingsRow();
+                boolean hideStarsRow = HihigramDeclutter.hideStarsSettingsRow() || HihigramDeclutter.hideProfileStars();
+                boolean hideBusinessRow = HihigramDeclutter.hideBusinessSettingsRow() || HihigramDeclutter.hideProfileBusiness();
+                boolean hideGiftRow = HihigramDeclutter.hideSendGiftSettingsRow() || HihigramDeclutter.hideProfileGifts();
                 if (!(hidePremium && hideHelp)) {
                     devicesSectionRow = rowCount++;
                 }
                 if (!hidePremium) {
-                    if (!getMessagesController().premiumFeaturesBlocked()) {
+                    if (!hidePremiumRow && !getMessagesController().premiumFeaturesBlocked()) {
                         premiumRow = rowCount++;
                     }
-                    if (getMessagesController().starsPurchaseAvailable()) {
+                    if (!hideStarsRow && getMessagesController().starsPurchaseAvailable()) {
                         starsRow = rowCount++;
                     }
                     StarsController.getInstance(currentAccount, true).getBalance();
-                if (ApplicationLoader.isBetaBuild() || ApplicationLoader.isStandaloneBuild() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive()))) {
+                if (!hideStarsRow && (ApplicationLoader.isBetaBuild() || ApplicationLoader.isStandaloneBuild() || (StarsController.getInstance(currentAccount, true).balanceAvailable() && (StarsController.getInstance(currentAccount, true).hasTransactions() || StarsController.getInstance(currentAccount, true).getBalance().positive())))) {
                         tonRow = rowCount++;
                     }
-                    if (!getMessagesController().premiumFeaturesBlocked()) {
+                    if (!hideBusinessRow && !getMessagesController().premiumFeaturesBlocked()) {
                         businessRow = rowCount++;
                     }
-                    if (!getMessagesController().premiumPurchaseBlocked()) {
+                    if (!hideGiftRow && !getMessagesController().premiumPurchaseBlocked()) {
                         premiumGiftingRow = rowCount++;
                     }
                     if ((premiumRow >= 0 || starsRow >= 0 || tonRow >= 0 || businessRow >= 0 || premiumGiftingRow >= 0) && !hideHelp) {
@@ -12340,11 +12349,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (userInfo.birthday != null) {
                         birthdayRow = rowCount++;
                     }
-                    if (userInfo.business_work_hours != null) {
-                        bizHoursRow = rowCount++;
-                    }
-                    if (userInfo.business_location != null) {
-                        bizLocationRow = rowCount++;
+                    if (!HihigramDeclutter.hideProfileBusiness()) {
+                        if (userInfo.business_work_hours != null) {
+                            bizHoursRow = rowCount++;
+                        }
+                        if (userInfo.business_location != null) {
+                            bizLocationRow = rowCount++;
+                        }
                     }
                     if (userInfo.note != null) {
                         noteRow = rowCount++;
@@ -12359,7 +12370,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 infoEndRow = rowCount - 1;
                 infoSectionRow = rowCount++;
 
-                if (user != null && user.linked_community_id != 0) {
+                if (user != null && user.linked_community_id != 0 && !HihigramDeclutter.shouldHideCommunityAll()) {
                     linkedCommunityRow = rowCount++;
                     linkedCommunityDividerRow = rowCount++;
                 }
@@ -12414,10 +12425,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     inviteToBotDividerRow = rowCount++;
                 }
                 if (user != null && user.bot) {
-                    if (userInfo != null && userInfo.can_view_revenue && BotStarsController.getInstance(currentAccount).getTONBalance(userId) > 0) {
+                    if (!HihigramDeclutter.hideProfileBalance() && userInfo != null && userInfo.can_view_revenue && BotStarsController.getInstance(currentAccount).getTONBalance(userId) > 0) {
                         botTonBalanceRow = rowCount++;
                     }
-                    if (BotStarsController.getInstance(currentAccount).getBotStarsBalance(userId).amount > 0 || BotStarsController.getInstance(currentAccount).hasTransactions(userId)) {
+                    if (!HihigramDeclutter.hideProfileBalance() && !HihigramDeclutter.hideProfileStars() && (BotStarsController.getInstance(currentAccount).getBotStarsBalance(userId).amount > 0 || BotStarsController.getInstance(currentAccount).hasTransactions(userId))) {
                         botStarsBalanceRow = rowCount++;
                     }
                 }
@@ -12539,7 +12550,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 infoSectionRow = rowCount++;
             }
 
-            if (currentChat != null && currentChat.linked_community_id != 0) {
+            if (currentChat != null && currentChat.linked_community_id != 0 && !HihigramDeclutter.shouldHideCommunityAll()) {
                 linkedCommunityRow = rowCount++;
                 linkedCommunityDividerRow = rowCount++;
             }
@@ -12558,6 +12569,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         blockedUsersRow = rowCount++;
                     }
                     if (
+                        !HihigramDeclutter.hideProfileBalance() && !HihigramDeclutter.hideProfileStars() && (
                         chatInfo != null && chatInfo.can_view_stars_revenue && (
                             BotStarsController.getInstance(currentAccount).getBotStarsBalance(-chatId).amount > 0 ||
                             BotStarsController.getInstance(currentAccount).hasTransactions(-chatId)
@@ -12565,6 +12577,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         chatInfo != null &&
                         chatInfo.can_view_revenue &&
                         BotStarsController.getInstance(currentAccount).getTONBalance(-chatId) > 0
+                        )
                     ) {
                         channelBalanceRow = rowCount++;
                     }
@@ -12573,6 +12586,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else {
                 if (
+                        !HihigramDeclutter.hideProfileBalance() && !HihigramDeclutter.hideProfileStars() && (
                         chatInfo != null &&
                                 chatInfo.can_view_stars_revenue && (
                                 BotStarsController.getInstance(currentAccount).getBotStarsBalance(-chatId).amount > 0 ||
@@ -12581,6 +12595,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 chatInfo != null &&
                                         chatInfo.can_view_revenue &&
                                         BotStarsController.getInstance(currentAccount).getTONBalance(-chatId) > 0
+                        )
                 ) {
                     channelBalanceRow = rowCount++;
                     channelBalanceSectionRow = rowCount++;
@@ -13137,7 +13152,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     rightIconIsStatus = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(displayedEmojiStatus, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.PremiumPreviewEmojiStatus);
-                } else if (getMessagesController().isPremiumUser(user)) {
+                } else if (!HihigramDeclutter.hideProfilePremiumBadge() && getMessagesController().isPremiumUser(user)) {
                     rightIconIsPremium = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(null, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
@@ -13779,12 +13794,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     otherItem.addSubItem(delete_contact, R.drawable.msg_delete, LocaleController.getString(R.string.DeleteContact));
                 }
                 if (!UserObject.isDeleted(user) && !isBot && currentEncryptedChat == null && !userBlocked && userId != 333000 && userId != 777000 && userId != 42777) {
-                    if (!BuildVars.IS_BILLING_UNAVAILABLE && !user.self && !user.bot && !MessagesController.isSupportUser(user) && !getMessagesController().premiumPurchaseBlocked()) {
+                    if (!BuildVars.IS_BILLING_UNAVAILABLE && !user.self && !user.bot && !MessagesController.isSupportUser(user) && !getMessagesController().premiumPurchaseBlocked() && !HihigramDeclutter.hideProfileGifts() && !HihigramDeclutter.hideActionItem("send_gift")) {
                         StarsController.getInstance(currentAccount).loadStarGifts();
                         otherItem.addSubItem(gift_premium, R.drawable.msg_gift_premium, LocaleController.getString(R.string.ProfileSendAGift));
                         giftAction = true;
                     }
-                    if (getMessagesController().config.walletAvailable.get() && !MessagesController.isSupportUser(user) && !UserObject.isService(user.id)) {
+                    if (getMessagesController().config.walletAvailable.get() && !MessagesController.isSupportUser(user) && !UserObject.isService(user.id) && !HihigramDeclutter.hideProfileSendMoney() && !HihigramDeclutter.hideTransferButton()) {
                         otherItem.addSubItem(send_money, R.drawable.ic_gram, LocaleController.getString(R.string.WalletSendMoney));
                     }
                     otherItem.addSubItem(start_secret_chat, R.drawable.msg_secret, LocaleController.getString(R.string.StartEncryptedChat));
@@ -13799,7 +13814,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         otherItem.setSubItemShown(disable_no_forwards, !forwardsAllowed);
                     }
                 }
-                if (!isBot && getContactsController().contactsDict.get(userId) != null) {
+                if (!isBot && getContactsController().contactsDict.get(userId) != null && !HihigramDeclutter.hideActionItem("add_shortcut")) {
                     otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                 }
                 addPeekOnlineSubItem(user);
@@ -13860,7 +13875,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (isTopic && ChatObject.canDeleteTopic(currentAccount, chat, topicId)) {
                         otherItem.addSubItem(delete_topic, R.drawable.msg_delete, LocaleController.getPluralString("DeleteTopics", 1));
                     }
-                    if (topicId == 0) {
+                    if (topicId == 0 && !HihigramDeclutter.hideActionItem("add_shortcut")) {
                         otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                     }
                     if (chat.creator) {
@@ -13882,7 +13897,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         otherItem.addSubItem(share, R.drawable.msg_shareout, getString(R.string.BotShare));
                     }
                     otherItem.addSubItem(block_channel, R.drawable.msg_block, !channelBlocked ? getString(R.string.BlockChannel) : getString(R.string.UnblockChannel));
-                    if (!BuildVars.IS_BILLING_UNAVAILABLE && !getMessagesController().premiumPurchaseBlocked()) {
+                    if (!BuildVars.IS_BILLING_UNAVAILABLE && !getMessagesController().premiumPurchaseBlocked() && !HihigramDeclutter.hideProfileGifts() && !HihigramDeclutter.hideActionItem("send_gift")) {
                         StarsController.getInstance(currentAccount).loadStarGifts();
                         otherItem.addSubItem(gift_premium, R.drawable.msg_gift_premium, LocaleController.getString(R.string.ProfileSendAGiftToChannel));
                         otherItem.setSubItemShown(gift_premium, chatInfo != null && chatInfo.stargifts_available);
@@ -13892,7 +13907,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         otherItem.addSubItem(view_discussion, R.drawable.msg_discussion, LocaleController.getString(R.string.ViewDiscussion));
                         discussAction = true;
                     }
-                    if (topicId == 0) {
+                    if (topicId == 0 && !HihigramDeclutter.hideActionItem("add_shortcut")) {
                         otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                     }
                     if (currentChat.creator) {

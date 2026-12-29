@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P1-7 Media privacy & viewer: supplements shared titles and row labels -->
+    <string name="HihigramMediaPrivacyKeepDisappearingAbout">Giữ trình xem mở khi ảnh hoặc video tự biến mất hết hạn hoặc bị xóa từ xa. Giới hạn chuyển tiếp vẫn được tôn trọng.</string>
+    <string name="HihigramMediaPrivacySecretSaveAbout">Cho phép lưu và chia sẻ media giới hạn thời gian trong trình xem ảnh khi không có giới hạn nào khác ngăn cản.</string>
+    <string name="HihigramMediaPrivacyAlwaysSaveAbout">Nới điều kiện chặn lưu media giới hạn thời gian trong trình xem ảnh để nút lưu và chia sẻ luôn khả dụng với tin nhắn TTL.</string>
+    <string name="HihigramMediaPrivacyShowSize">Hiện dung lượng media</string>
+    <string name="HihigramMediaPrivacyShowSizeAbout">Thêm dung lượng tệp vào dòng phụ của trình xem ảnh đối với ảnh và tài liệu.</string>
+
+    <!-- P1-9 Camera 2.0: supplements shared titles and row labels -->
+    <string name="HihigramCameraPreferOriginalAbout">Yêu cầu chất lượng cao nhất có thể ở những luồng chụp được hỗ trợ, gồm bitrate cao hơn cho tin nhắn video tròn.</string>
+    <string name="HihigramCameraHideTileAbout">Ẩn lối tắt camera trong bộ chọn đính kèm để chọn ảnh từ thư viện hoặc trình chọn hệ thống.</string>
+    <string name="HihigramCameraSystemPickerAbout">Ưu tiên trình chọn ảnh của Android ở nơi bộ chọn đính kèm có lối tắt trình chọn.</string>
+    <string name="HihigramCameraInVideoAbout">Giữ tùy chọn camera cho tin nhắn video tròn song song với các tùy chọn engine camera hiện có.</string>
+    <string name="HihigramCameraFlashAbout">Hành vi đèn flash mặc định mà mã camera được hỗ trợ sẽ yêu cầu.</string>
+    <string name="HihigramCameraGridAbout">Yêu cầu lưới chia ba trong những giao diện camera được hỗ trợ.</string>
+    <string name="HihigramCameraEngineInfo">Các tùy chọn engine hiện có như loại camera, camera cho tin nhắn video, chống rung, gương, bắt đầu góc rộng và chuyển camera liền mạch vẫn nằm trong cài đặt camera exteraGram (Cài đặt chat, mục Camera).</string>
+    <string name="HihigramCameraNotice">Tùy chọn camera chỉ nới các ưu tiên chụp cục bộ. Giới hạn phần cứng, quyền truy cập và engine camera đang dùng vẫn quyết định tính năng khả dụng.</string>
+
+    <!-- P1-10 PiP & playback / chat UX: supplements shared titles and row labels -->
+    <string name="HihigramPipBehaviorHeader">PiP &amp; thu nhỏ</string>
+    <string name="HihigramPipSwipeAbout">Bật cử chỉ vuốt để vào PiP cho những bề mặt phát video được hỗ trợ.</string>
+    <string name="HihigramPipPauseVoiceAbout">Tạm dừng tin nhắn thoại khi ứng dụng bị thu nhỏ thay vì tiếp tục phát nền.</string>
+    <string name="HihigramPipPauseRoundAbout">Tạm dừng tin nhắn video tròn khi ứng dụng bị thu nhỏ.</string>
+    <string name="HihigramPipKeepAttachAbout">Giữ nút đính kèm hiển thị trong bố cục chat gọn ở nơi được hỗ trợ.</string>
+    <string name="HihigramPipHideSearchAbout">Ẩn lối tắt tìm kiếm trong tiêu đề kênh, vẫn có thể tìm từ danh sách chat.</string>
+    <string name="HihigramPipHideCallAbout">Ẩn lối tắt bắt đầu cuộc gọi trong tiêu đề kênh.</string>
+    <string name="HihigramPipHideMoneyAbout">Ẩn lối tắt kiếm tiền và số dư trong tiêu đề kênh.</string>
+    <string name="HihigramPipDoubleTapSeekAbout">Số giây tua mỗi lần chạm hai lần, từ 1 đến 120. Mặc định là 10.</string>
+    <string name="HihigramPipVoiceAutoplayAbout">Tiếp tục phát tin nhắn thoại kế tiếp khi tin hiện tại kết thúc.</string>
+    <string name="HihigramPipHdrAbout">Ưu tiên xử lý HDR cho ảnh chụp khi thiết bị và luồng camera hỗ trợ.</string>
+    <string name="HihigramPipNotice">Tua khi chạm hai lần trong trình xem ảnh và cửa sổ nổi sẽ theo giá trị này sau khi được đặt. Các tùy chọn khác được trình xem, trình phát và màn hình chat liên quan sử dụng.</string>
+</resources>

@@ -302,6 +302,11 @@ import me.vkryl.android.animator.FactorAnimator;
 import me.vkryl.android.util.ClickHelper;
 import me.vkryl.core.BitwiseUtils;
 
+import org.telegram.messenger.hihigram.HihigramBiometricGate;
+import org.telegram.messenger.hihigram.HihigramPrivacyCenter;
+import org.telegram.messenger.hihigram.HihigramScreenPrivacy;
+import org.telegram.messenger.hihigram.HihigramDeclutter;
+import org.telegram.messenger.hihigram.HihigramMenuEditor;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 import tw.nekomimi.nekogram.helpers.JoinOfficialChannelHelper;
@@ -323,6 +328,8 @@ import xyz.nextalone.nagram.ui.folders.FoldersHelper;
 
 public class DialogsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, FloatingDebugProvider, FactorAnimator.Target, MainTabsActivity.TabFragmentDelegate {
     private final int ADDITIONAL_LIST_HEIGHT_DP = Build.VERSION.SDK_INT >= 31 ? 48 : 0;
+    private boolean hihigramBiometricBypass;
+    private long hihigramBiometricBypassDialogId;
 
     private static final boolean TMP_DISABLE_TOPICS_TWO_COLUMNS = false;
 
@@ -740,6 +747,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private int folderId;
 
     private DialogsActivity parentForwardDialogFragment;
+    private boolean hihigramDeleteGateBypass;
     private long communityId;
     private TLRPC.Chat community;
     private TLRPC.ChatFull communityFull;
@@ -5396,14 +5404,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     filterOptions.add(R.drawable.msg_stories_add, LocaleController.getString(R.string.AddStory), Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuItem, () -> {
                         dialogStoriesCell.openStoryRecorder();
                     });
-                    filterOptions.add(R.drawable.msg_stories_archive, LocaleController.getString(R.string.ArchivedStories), Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuItem, () -> {
-                        Bundle args = new Bundle();
-                        args.putLong("dialog_id", UserConfig.getInstance(currentAccount).getClientUserId());
-                        args.putInt("type", MediaActivity.TYPE_STORIES);
-                        args.putInt("start_from", SharedMediaLayout.TAB_ARCHIVED_STORIES);
-                        MediaActivity mediaActivity = new MediaActivity(args, null);
-                        presentFragment(mediaActivity);
-                    });
+                    if (!HihigramDeclutter.hideActionItem("archived_stories")) {
+                        filterOptions.add(R.drawable.msg_stories_archive, LocaleController.getString(R.string.ArchivedStories), Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuItem, () -> {
+                            Bundle args = new Bundle();
+                            args.putLong("dialog_id", UserConfig.getInstance(currentAccount).getClientUserId());
+                            args.putInt("type", MediaActivity.TYPE_STORIES);
+                            args.putInt("start_from", SharedMediaLayout.TAB_ARCHIVED_STORIES);
+                            MediaActivity mediaActivity = new MediaActivity(args, null);
+                            presentFragment(mediaActivity);
+                        });
+                    }
                     filterOptions.add(R.drawable.msg_stories_saved, LocaleController.getString(R.string.SavedStories), Theme.key_actionBarDefaultSubmenuItemIcon, Theme.key_actionBarDefaultSubmenuItem, () -> {
                         Bundle args = new Bundle();
                         args.putLong("dialog_id", UserConfig.getInstance(currentAccount).getClientUserId());
@@ -7626,6 +7636,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
+        HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_CHATS);
     }
 
     @Override
@@ -8355,21 +8366,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     if (actionBar.isActionModeShowed(null)) {
                         return;
                     }
-                    TLRPC.TL_dialogFolder dialogFolder = (TLRPC.TL_dialogFolder) dialog;
-                    Bundle args = new Bundle();
-                    args.putInt("folderId", dialogFolder.folder.id);
-                    if (onlySelect) {
-                        args.putBoolean("onlySelect", true);
-                        if (arguments != null) {
-                            args.putBoolean("allowGlobalSearch", arguments.getBoolean("allowGlobalSearch", true));
-                            args.putBoolean("checkCanWrite", arguments.getBoolean("checkCanWrite", true));
-                        }
+                    final TLRPC.TL_dialogFolder dialogFolder = (TLRPC.TL_dialogFolder) dialog;
+                    if (HihigramPrivacyCenter.biometricArchive()) {
+                        HihigramBiometricGate.prompt(getParentActivity(),
+                                LocaleController.getString(R.string.HihigramBiometricGateTitle),
+                                LocaleController.getString(R.string.HihigramBiometricGateArchiveSubtitle),
+                                () -> {
+                                    if (getParentActivity() != null && !isFinished) {
+                                        hihigramOpenArchiveFolder(dialogFolder);
+                                    }
+                                });
+                        return;
                     }
-                    DialogsActivity dialogsActivity = new DialogsActivity(args);
-                    if (onlySelect) {
-                        dialogsActivity.setDelegate(delegate);
-                    }
-                    presentFragment(dialogsActivity, onlySelect);
+                    hihigramOpenArchiveFolder(dialogFolder);
                     return;
                 }
                 dialogId = dialog.id;
@@ -8471,6 +8480,31 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (dialogId == 0) {
+            return;
+        }
+
+        boolean hihigramBypassGate = hihigramBiometricBypass && hihigramBiometricBypassDialogId == dialogId;
+        if (!hihigramBypassGate && HihigramBiometricGate.shouldGateChat(currentAccount, dialogId)) {
+            final long gatedDialogId = dialogId;
+            final int gatedPosition = position;
+            final float gatedX = x;
+            final float gatedY = y;
+            HihigramBiometricGate.prompt(getParentActivity(),
+                    LocaleController.getString(R.string.HihigramBiometricGateTitle),
+                    LocaleController.getString(R.string.HihigramBiometricGateChatSubtitle),
+                    () -> {
+                        if (getParentActivity() == null || isFinished) {
+                            return;
+                        }
+                        hihigramBiometricBypass = true;
+                        hihigramBiometricBypassDialogId = gatedDialogId;
+                        try {
+                            onItemClick(view, gatedPosition, adapter, gatedX, gatedY);
+                        } finally {
+                            hihigramBiometricBypass = false;
+                            hihigramBiometricBypassDialogId = 0;
+                        }
+                    });
             return;
         }
 
@@ -8678,6 +8712,23 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         }
+    }
+
+    private void hihigramOpenArchiveFolder(TLRPC.TL_dialogFolder dialogFolder) {
+        Bundle args = new Bundle();
+        args.putInt("folderId", dialogFolder.folder.id);
+        if (onlySelect) {
+            args.putBoolean("onlySelect", true);
+            if (arguments != null) {
+                args.putBoolean("allowGlobalSearch", arguments.getBoolean("allowGlobalSearch", true));
+                args.putBoolean("checkCanWrite", arguments.getBoolean("checkCanWrite", true));
+            }
+        }
+        DialogsActivity dialogsActivity = new DialogsActivity(args);
+        if (onlySelect) {
+            dialogsActivity.setDelegate(delegate);
+        }
+        presentFragment(dialogsActivity, onlySelect);
     }
 
     private boolean isBotForumWithEmptyTopics(long dialogId) {
@@ -9131,7 +9182,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
         final MessagesController.DialogFilter filter = getPinFilter();
-        if (dialog != null && (isDialogPinned(dialog) || exceededPinLimit(filter, Collections.singletonList(dialogId)) < 0)) {
+        if (dialog != null && !HihigramMenuEditor.isHidden(HihigramMenuEditor.CATEGORY_DIALOG, "pin") && (isDialogPinned(dialog) || exceededPinLimit(filter, Collections.singletonList(dialogId)) < 0)) {
             ActionBarMenuSubItem unpinItem = new ActionBarMenuSubItem(getParentActivity(), !hasFolders && isCommunityCell, false);
             if (isDialogPinned(dialog)) {
                 unpinItem.setTextAndIcon(LocaleController.getString(R.string.UnpinMessage), R.drawable.msg_unpin);
@@ -9193,7 +9244,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             previewMenu[0].addView(unpinItem);
         }
 
-        if (!DialogObject.isUserDialog(dialogId) || !UserObject.isUserSelf(getMessagesController().getUser(dialogId))) {
+        if ((!DialogObject.isUserDialog(dialogId) || !UserObject.isUserSelf(getMessagesController().getUser(dialogId))) && !HihigramMenuEditor.isHidden(HihigramMenuEditor.CATEGORY_DIALOG, "mute")) {
             ActionBarMenuSubItem muteItem = new ActionBarMenuSubItem(getParentActivity(), false, false);
             if (!getMessagesController().isDialogMuted(dialogId, 0)) {
                 muteItem.setTextAndIcon(LocaleController.getString(R.string.Mute), R.drawable.msg_mute);
@@ -9214,7 +9265,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             previewMenu[0].addView(muteItem);
         }
 
-        if (!isCommunityCell) {
+        if (!isCommunityCell && !HihigramMenuEditor.isHidden(HihigramMenuEditor.CATEGORY_DIALOG, "delete")) {
             ActionBarMenuSubItem deleteItem = new ActionBarMenuSubItem(getParentActivity(), false, true);
             deleteItem.setIconColor(getThemedColor(Theme.key_text_RedRegular));
             deleteItem.setTextColor(getThemedColor(Theme.key_text_RedBold));
@@ -9351,7 +9402,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean hasHiddenArchive() {
-        return !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && communityId == 0 && folderId == 0 && getMessagesController().hasHiddenArchive();
+        return !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && communityId == 0 && folderId == 0
+                && !HihigramPrivacyCenter.hideArchiveFromChats() && getMessagesController().hasHiddenArchive();
     }
 
     private boolean waitingForDialogsAnimationEnd(ViewPage viewPage) {
@@ -9782,6 +9834,24 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void performSelectedDialogsAction(ArrayList<Long> selectedDialogs, int action, boolean alert, boolean longPress, HashSet<Long> dialogsIdsToRevoke) {
         if (getParentActivity() == null) {
+            return;
+        }
+        if ((action == delete || action == clear) && !hihigramDeleteGateBypass && HihigramPrivacyCenter.askPinBeforeDelete()) {
+            final ArrayList<Long> hihigramDialogIds = new ArrayList<>(selectedDialogs);
+            final int hihigramAction = action;
+            hihigramDeleteGateBypass = true;
+            final Runnable proceed = () -> {
+                try {
+                    performSelectedDialogsAction(hihigramDialogIds, hihigramAction, alert, longPress, dialogsIdsToRevoke);
+                } finally {
+                    hihigramDeleteGateBypass = false;
+                }
+            };
+            HihigramBiometricGate.prompt(getParentActivity(),
+                    LocaleController.getString(R.string.HihigramBiometricGateTitle),
+                    LocaleController.getString(R.string.HihigramPrivacyCenterPinDelete),
+                    proceed,
+                    () -> hihigramDeleteGateBypass = false);
             return;
         }
         MessagesController.DialogFilter filter = getPinFilter();
@@ -11623,6 +11693,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @NonNull
     public ArrayList<TLRPC.Dialog> getDialogsArray(int currentAccount, int dialogsType, int folderId, boolean frozen) {
+        ArrayList<TLRPC.Dialog> dialogs = getDialogsArrayRaw(currentAccount, dialogsType, folderId, frozen);
+        try {
+            return HihigramPrivacyCenter.filterDialogs(currentAccount, dialogs, onlySelect, dialogsType, folderId);
+        } catch (Throwable t) {
+            FileLog.e(t);
+            return dialogs == null ? new ArrayList<>() : dialogs;
+        }
+    }
+
+    @NonNull
+    private ArrayList<TLRPC.Dialog> getDialogsArrayRaw(int currentAccount, int dialogsType, int folderId, boolean frozen) {
         if (frozen && frozenDialogsList != null) {
             return frozenDialogsList;
         }

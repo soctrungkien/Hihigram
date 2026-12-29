@@ -69,7 +69,9 @@ import com.google.common.collect.Lists;
 import com.exteragram.messenger.notifications.AccountNotifications;
 import com.exteragram.messenger.notifications.NotificationAvatars;
 
+import org.telegram.messenger.hihigram.HihigramDeclutter;
 import org.telegram.messenger.hihigram.HihigramNotificationRules;
+import org.telegram.messenger.hihigram.HihigramPrivacyCenter;
 import org.telegram.messenger.hihigram.KeywordReminders;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.tlutils.TLKeyboardHelper;
@@ -605,7 +607,7 @@ public class NotificationsController extends BaseController implements Notificat
                 }
                 popupArray.add(0, messageObject);
             }
-            if (!popupArray.isEmpty() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
+            if (!popupArray.isEmpty() && !HihigramPrivacyCenter.forceHideLockScreenPopup() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
                 AndroidUtilities.runOnUIThread(() -> {
                     popupReplyMessages = popupArray;
                     Intent popupIntent = new Intent(ApplicationLoader.applicationContext, PopupNotificationActivity.class);
@@ -1518,6 +1520,11 @@ public class NotificationsController extends BaseController implements Notificat
                     popupArrayAdd.removeAll(popupArrayRemove);
                     continue;
                 }
+                if (hihigramSuppressNotification(messageObject)) {
+                    filteredExisting |= removeFilteredPushPlaceholder(messageObject, popupArrayRemove, acceptedMessages, accountUserId, session);
+                    popupArrayAdd.removeAll(popupArrayRemove);
+                    continue;
+                }
                 if (messageObject.messageOwner != null && (messageObject.isImportedForward() ||
                         messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetMessagesTTL ||
                         messageObject.messageOwner.silent && (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionContactSignUp || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionUserJoined)) ||
@@ -1742,7 +1749,7 @@ public class NotificationsController extends BaseController implements Notificat
                 notifyCheck = isLast;
             }
 
-            if (!popupArrayAdd.isEmpty() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
+            if (!popupArrayAdd.isEmpty() && !HihigramPrivacyCenter.forceHideLockScreenPopup() && !AndroidUtilities.needShowPasscode() && !SharedConfig.isWaitingForPasscodeEnter) {
                 int popupFinal = popup;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!isCurrentNotificationSession(accountUserId, session)) {
@@ -2042,7 +2049,7 @@ public class NotificationsController extends BaseController implements Notificat
                         continue;
                     }
                     MessageObject messageObject = new MessageObject(currentAccount, message, false, false);
-                    if (!localRules.shouldAllow(messageObject)) {
+                    if (!localRules.shouldAllow(messageObject) || hihigramSuppressNotification(messageObject)) {
                         continue;
                     }
                     long dialog_id = messageObject.getDialogId();
@@ -2122,7 +2129,8 @@ public class NotificationsController extends BaseController implements Notificat
                 for (int a = 0; a < push.size(); a++) {
                     MessageObject messageObject = push.get(a);
                     if (messageObject == null || messageObject.messageOwner == null
-                            || messageObject.currentAccount != currentAccount || !localRules.shouldAllow(messageObject)) {
+                            || messageObject.currentAccount != currentAccount || !localRules.shouldAllow(messageObject)
+                            || hihigramSuppressNotification(messageObject)) {
                         continue;
                     }
                     if (messageObject.isReactionPush && pendingReadReactionsSession == session) {
@@ -4687,6 +4695,27 @@ public class NotificationsController extends BaseController implements Notificat
         return channelId;
     }
 
+    private boolean hihigramSuppressNotification(MessageObject messageObject) {
+        try {
+            if (messageObject == null || messageObject.messageOwner == null) {
+                return false;
+            }
+            if (HihigramDeclutter.ignoreMentions() && messageObject.messageOwner.mentioned) {
+                return true;
+            }
+            if (HihigramDeclutter.silenceNonContacts()) {
+                long dialogId = messageObject.getDialogId();
+                if (DialogObject.isUserDialog(dialogId)) {
+                    if (!getContactsController().isContact(dialogId)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        return false;
+    }
+
     private void showOrUpdateNotification(boolean notifyAboutLast) {
         if (!getUserConfig().isClientActivated() || pushMessages.isEmpty() && storyPushMessages.isEmpty() || !AccountNotifications.shouldShow(currentAccount)) {
             dismissNotification();
@@ -4877,6 +4906,9 @@ public class NotificationsController extends BaseController implements Notificat
             }
 
             NotificationCompat.Builder mBuilder = new NotificationCompat.Builder(ApplicationLoader.applicationContext);
+            if (HihigramPrivacyCenter.forceHideLockScreenPopup()) {
+                mBuilder.setVisibility(NotificationCompat.VISIBILITY_SECRET);
+            }
 
             int silent = 2;
             String lastMessage = null;

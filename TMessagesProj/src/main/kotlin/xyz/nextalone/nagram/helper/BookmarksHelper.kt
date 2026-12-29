@@ -2,6 +2,8 @@ package xyz.nextalone.nagram.helper
 
 import androidx.core.content.edit
 import org.telegram.messenger.UserConfig
+import tw.nekomimi.nekogram.hihigram.HihigramFeatureKeys
+import tw.nekomimi.nekogram.hihigram.HihigramPrefs
 import xyz.nextalone.nagram.NaConfig
 import xyz.nextalone.nagram.ToggleResult
 import java.util.concurrent.ConcurrentHashMap
@@ -10,10 +12,23 @@ object BookmarksHelper {
     const val KEY_PREFIX = "nax_bookmarks_"
     private const val LEGACY_KEY_PREFIX = "nax_bookmarks_v1_"
     private const val CURRENT_KEY_PREFIX = "nax_bookmarks_v2_"
-    const val MAX_PER_CHAT: Int = 30
+    @JvmField
+    var MAX_PER_CHAT: Int = 500
+
+    @JvmStatic
+    fun getMaxPerChat(): Int {
+        val value = HihigramPrefs.getInt(HihigramFeatureKeys.BOOKMARKS_LIMIT, 500).coerceIn(1, 1000)
+        MAX_PER_CHAT = value
+        if (lastKnownLimit != -1 && lastKnownLimit != value) {
+            cache.clear()
+        }
+        lastKnownLimit = value
+        return value
+    }
 
     private val cache = ConcurrentHashMap<String, IntArray>()
     private val migratedOwners = ConcurrentHashMap<Int, Long>()
+    private var lastKnownLimit = -1
 
     private fun getOwnerId(accountId: Int): Long {
         val userId = UserConfig.getInstance(accountId).getClientUserId()
@@ -83,7 +98,8 @@ object BookmarksHelper {
             set.add(id)
         }
         val merged = set.toList()
-        return if (merged.size <= MAX_PER_CHAT) merged else merged.takeLast(MAX_PER_CHAT)
+        val limit = getMaxPerChat()
+        return if (merged.size <= limit) merged else merged.takeLast(limit)
     }
 
     private fun key(accountId: Int, dialogId: Long): String {
@@ -92,13 +108,18 @@ object BookmarksHelper {
     }
 
     private fun getIds(key: String): IntArray {
+        val limit = getMaxPerChat()
+        val cached = cache[key]
+        if (cached != null) {
+            return if (cached.size <= limit) cached else cached.copyOfRange(cached.size - limit, cached.size)
+        }
         return cache.computeIfAbsent(key) { k ->
             val raw = NaConfig.getPreferences().getString(k, null)
             if (raw.isNullOrBlank()) {
                 intArrayOf()
             } else {
-                val result = ArrayList<Int>(MAX_PER_CHAT)
-                val seen = HashSet<Int>(MAX_PER_CHAT)
+                val result = ArrayList<Int>(limit)
+                val seen = HashSet<Int>(limit)
                 for (part in raw.split(',')) {
                     val id = part.trim().toIntOrNull() ?: continue
                     if (id == 0) continue
@@ -106,10 +127,10 @@ object BookmarksHelper {
                         result.add(id)
                     }
                 }
-                val ids = if (result.size <= MAX_PER_CHAT) {
+                val ids = if (result.size <= limit) {
                     result
                 } else {
-                    ArrayList(result.takeLast(MAX_PER_CHAT))
+                    ArrayList(result.takeLast(limit))
                 }
                 ids.toIntArray()
             }
@@ -232,7 +253,7 @@ object BookmarksHelper {
                 missingCount++
             }
         }
-        if (current.size + missingCount > MAX_PER_CHAT) {
+        if (current.size + missingCount > getMaxPerChat()) {
             return ToggleResult.LIMIT_REACHED
         }
         for (id in ids) {
@@ -270,7 +291,7 @@ object BookmarksHelper {
             cache[key] = intArrayOf()
             return
         }
-        val normalized = ids.distinct().takeLast(MAX_PER_CHAT)
+        val normalized = ids.distinct().takeLast(getMaxPerChat())
         NaConfig.getPreferences().edit { putString(key, normalized.joinToString(",")) }
         cache[key] = normalized.toIntArray()
     }

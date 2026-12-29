@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- P1-7 Media privacy & viewer: supplements shared titles and row labels -->
+    <string name="HihigramMediaPrivacyKeepDisappearingAbout">Keep the viewer open when a disappearing photo or video expires or is deleted remotely. Forwarding restrictions are still respected.</string>
+    <string name="HihigramMediaPrivacySecretSaveAbout">Allow saving and sharing of time-limited media in the photo viewer when no other restriction blocks it.</string>
+    <string name="HihigramMediaPrivacyAlwaysSaveAbout">Relax the time-limited media gate in the photo viewer so save and share actions stay available for TTL messages.</string>
+    <string name="HihigramMediaPrivacyShowSize">Show media file size</string>
+    <string name="HihigramMediaPrivacyShowSizeAbout">Append the file size to the photo viewer subtitle for photos and documents.</string>
+
+    <!-- P1-9 Camera 2.0: supplements shared titles and row labels -->
+    <string name="HihigramCameraPreferOriginalAbout">Ask supported capture paths for the highest available quality, including a higher bitrate for round video messages.</string>
+    <string name="HihigramCameraHideTileAbout">Hide the camera shortcut in the attach picker so photos are chosen from the gallery or system picker.</string>
+    <string name="HihigramCameraSystemPickerAbout">Prefer the Android system photo picker where the attach picker exposes a picker shortcut.</string>
+    <string name="HihigramCameraInVideoAbout">Keep camera preferences available for round video messages alongside the existing camera engine options.</string>
+    <string name="HihigramCameraFlashAbout">Default flash behaviour requested by supported camera code.</string>
+    <string name="HihigramCameraGridAbout">Request a rule-of-thirds grid overlay in supported camera views.</string>
+    <string name="HihigramCameraEngineInfo">Existing engine options such as camera type, video message facing, stabilization, mirroring, wide-angle start and seamless switching remain in the exteraGram camera settings (Chat settings, Camera section).</string>
+    <string name="HihigramCameraNotice">Camera options only relax local capture preferences. Hardware limits, permissions and the active camera engine still decide what is available.</string>
+
+    <!-- P1-10 PiP & playback / chat UX: supplements shared titles and row labels -->
+    <string name="HihigramPipBehaviorHeader">PiP &amp; minimize</string>
+    <string name="HihigramPipSwipeAbout">Enable swipe-to-PiP gestures for supported video playback surfaces.</string>
+    <string name="HihigramPipPauseVoiceAbout">Pause voice messages when the app is minimized instead of continuing in the background.</string>
+    <string name="HihigramPipPauseRoundAbout">Pause round video messages when the app is minimized.</string>
+    <string name="HihigramPipKeepAttachAbout">Keep the attach button shown in compact chat layouts where supported.</string>
+    <string name="HihigramPipHideSearchAbout">Hide the search shortcut in channel headers while search stays reachable from the chat list.</string>
+    <string name="HihigramPipHideCallAbout">Hide the start-call shortcut in channel headers.</string>
+    <string name="HihigramPipHideMoneyAbout">Hide monetization and balance shortcuts in channel headers.</string>
+    <string name="HihigramPipDoubleTapSeekAbout">Seconds skipped per double tap, from 1 to 120. Default is 10.</string>
+    <string name="HihigramPipVoiceAutoplayAbout">Continue to the next voice message when the current one finishes.</string>
+    <string name="HihigramPipHdrAbout">Prefer HDR processing for captured photos where the device and camera path support it.</string>
+    <string name="HihigramPipNotice">Double-tap seek in the photo viewer and floating player follows this value once it is set. Other options are consumed by the relevant viewer, player and chat hooks.</string>
+</resources>

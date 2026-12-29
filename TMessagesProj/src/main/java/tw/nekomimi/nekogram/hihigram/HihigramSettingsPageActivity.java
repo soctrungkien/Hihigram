@@ -268,6 +268,24 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
         return true;
     }
 
+    @Override
+    public boolean isSupportEdgeToEdge() {
+        return true;
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        if (listView != null) {
+            listView.setPadding(left, listView.getPaddingTop(), right, listView.getPaddingBottom());
+            listView.setClipToPadding(false);
+        }
+    }
+
+    @Override
+    protected org.telegram.ui.Components.RecyclerListView getListViewForSimpleGlass() {
+        return listView;
+    }
+
     /** Override to hide the shared search field on pages that do not need it. */
     protected boolean supportsSearch() {
         return rows.size() >= 8;

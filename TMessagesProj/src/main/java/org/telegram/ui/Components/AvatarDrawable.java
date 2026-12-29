@@ -822,9 +822,6 @@ public class AvatarDrawable extends Drawable {
             }
         }
         canvas.restore();
-        if (peerId != 0 && avatarType == AVATAR_TYPE_NORMAL && customIconDrawable == null && !isProfile && !drawDeleted) {
-            org.telegram.messenger.hihigram.HihigramPeerBadges.drawAvatarBadges(canvas, bounds, peerId);
-        }
     }
 
     @Override

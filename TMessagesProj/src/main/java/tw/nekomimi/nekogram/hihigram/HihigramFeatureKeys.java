@@ -217,17 +217,6 @@ public final class HihigramFeatureKeys {
     public static final String APPEARANCE_PROFILE_BUBBLE = "HihigramAppearanceProfileBubble";
     public static final String APPEARANCE_DRAWER_BUBBLE = "HihigramAppearanceDrawerBubble";
 
-    // P2-2 Peer badges
-    public static final String PEER_BADGES_ENABLED = "HihigramPeerBadgesEnabled";
-    public static final String PEER_BADGES_MASK = "HihigramPeerBadgesMask";
-    public static final String PEER_BADGES_SURFACE = "HihigramPeerBadgesSurface";
-    public static final String LOCAL_BADGE_ENABLED = "HihigramLocalBadgeEnabled";
-    public static final String LOCAL_BADGE_SURFACE = "HihigramLocalBadgeSurface";
-    public static final String LOCAL_BADGE_PRESET = "HihigramLocalBadgePreset";
-    public static final String LOCAL_BADGE_LABEL = "HihigramLocalBadgeLabel";
-    public static final String LOCAL_BADGE_COLOR = "HihigramLocalBadgeColor";
-    public static final String LOCAL_BADGE_ALL_PEERS = "HihigramLocalBadgeAllPeers";
-
     // P2-4 Chat remarks
     public static final String CHAT_REMARKS_ENABLED = "HihigramChatRemarksEnabled";
     public static final String CHAT_REMARKS_MAP = "HihigramChatRemarksMap";
@@ -444,7 +433,6 @@ public final class HihigramFeatureKeys {
     public static final String MENU2_REORDER = "HihigramMenu2Reorder";
     public static final String MENU2_PER_CHAT_TYPE = "HihigramMenu2PerChatType";
     public static final String MENU2_BLUR = "HihigramMenu2Blur";
-    public static final String BUBBLE_BLUR = "HihigramBubbleBlur";
     public static final String MENU2_SEARCH = "HihigramMenu2Search";
     public static final String MENU2_ORDER_CHAT = "HihigramMenu2OrderChat";
     public static final String MENU2_ORDER_MESSAGE = "HihigramMenu2OrderMessage";

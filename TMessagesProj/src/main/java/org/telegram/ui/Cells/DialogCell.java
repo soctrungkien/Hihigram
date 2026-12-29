@@ -3927,6 +3927,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         if (finalData != null) {
             avatarGroupSenderDrawable.setInfo(currentAccount, finalData);
+            avatarGroupSenderImage.setRoundRadius(org.telegram.messenger.AvatarCornerHelper.getAvatarRoundRadius(18.0f));
             avatarGroupSenderImage.setForUserOrChat(finalData, avatarGroupSenderDrawable);
         } else {
             avatarGroupSenderImage.clearImage();

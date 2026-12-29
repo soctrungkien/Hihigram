@@ -380,7 +380,7 @@ public class ThemePreviewMessagesCell extends LinearLayout {
                     }
                     if (getAvatarImage() != null && getAvatarImage().getImageHeight() != 0) {
                         getAvatarImage().setImageCoords(getAvatarImage().getImageX(), getMeasuredHeight() - getAvatarImage().getImageHeight() - AndroidUtilities.dp(4), getAvatarImage().getImageWidth(), getAvatarImage().getImageHeight());
-                        getAvatarImage().setRoundRadius((int) (getAvatarImage().getImageHeight() / 2f));
+                        getAvatarImage().setRoundRadius(org.telegram.messenger.AvatarCornerHelper.getAvatarRoundRadiusPx(getAvatarImage().getImageHeight()));
                         getAvatarImage().draw(canvas);
                     } else if (type == TYPE_REACTIONS_DOUBLE_TAP) {
                         invalidate();

@@ -19497,10 +19497,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         if ((drawBackground || transitionParams.animateDrawBackground) && currentBackgroundDrawable != null && (currentPosition == null || isDrawSelectionBackground() && (currentMessageObject.isMusic() || currentMessageObject.isDocument())) && !(enterTransitionInProgress && !currentMessageObject.isVoice())) {
-            if (org.telegram.messenger.hihigram.HihigramBubbleBlur.shouldDraw() && currentBackgroundDrawable.getBounds() != null) {
-                org.telegram.messenger.hihigram.HihigramBubbleBlur.drawBackdrop(canvas,
-                        currentBackgroundDrawable.getBounds(), currentMessageObject.isOutOwner());
-            }
             float alphaInternal = this.alphaInternal;
             if (fromParent) {
                 alphaInternal *= getAlpha();

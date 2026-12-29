@@ -12826,21 +12826,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
-    private void applyHihigramProfileBadge(TLRPC.User user, TLRPC.Chat chat) {
-        try {
-            Drawable badge = org.telegram.messenger.hihigram.HihigramPeerBadges.createProfileBadge(user, chat);
-            if (badge == null) {
-                return;
-            }
-            Drawable existing = nameTextView.getRightDrawable3();
-            if (existing != null) {
-                badge = new org.telegram.messenger.hihigram.HihigramPeerBadges.ProfileBadgePair(existing, badge);
-            }
-            nameTextView.setRightDrawable3(badge);
-        } catch (Throwable ignored) {
-        }
-    }
-
     private Drawable getProfileBadgeDrawable(BadgeDTO badge) {
         if (badge == null || badge.documentId <= 0) {
             if (profileBadgeDrawable != null) profileBadgeDrawable.set((Drawable) null, false);
@@ -13212,7 +13197,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 // verification or mute indicators. Hihigram keeps its existing priority.
                 placeProfileBadge(apiBadgeDrawable, LocaleController.getString(R.string.HihigramBadge), true);
                 placeProfileBadge(exteraBadgeDrawable, BadgesController.getBadgeContentDescription(exteraBadge));
-                applyHihigramProfileBadge(user, null);
                 if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
                     leftIcon = getBotVerificationDrawable(user.bot_verification_icon, false);
@@ -13493,7 +13477,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 BadgeDTO exteraBadge = !isTopic ? BadgesController.getBadge(chat, currentAccount) : null;
                 placeProfileBadge(getProfileBadgeDrawable(exteraBadge), BadgesController.getBadgeContentDescription(exteraBadge));
-                applyHihigramProfileBadge(null, chat);
                 if (chat.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
                     nameTextView.setLeftDrawable(getBotVerificationDrawable(chat.bot_verification_icon, false));

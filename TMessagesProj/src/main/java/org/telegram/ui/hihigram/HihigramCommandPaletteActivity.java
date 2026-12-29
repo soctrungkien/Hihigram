@@ -32,6 +32,9 @@ public class HihigramCommandPaletteActivity extends HihigramSettingsPageActivity
         page.toggle(HihigramFeatureKeys.CMDPAL_ANONYMOUS,
                 LocaleController.getString(R.string.HihigramCommandPaletteAnonymous),
                 LocaleController.getString(R.string.HihigramCommandPaletteAnonymousAbout), false);
+        page.multiline(HihigramFeatureKeys.CMDPAL_ACTIONS,
+                LocaleController.getString(R.string.HihigramCommandPaletteActions),
+                LocaleController.getString(R.string.HihigramCommandPaletteActionsAbout), "");
 
         List<HihigramCommandPalette.Command> commands = HihigramCommandPalette.commands();
         page.info(LocaleController.formatString(R.string.HihigramCommandPaletteCommandCount,

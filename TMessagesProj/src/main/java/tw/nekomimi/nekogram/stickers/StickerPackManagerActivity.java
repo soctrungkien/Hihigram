@@ -169,6 +169,13 @@ public class StickerPackManagerActivity extends BaseFragment {
         }
     }
 
+    private void applySwitch(UItem item, View view, boolean checked) {
+        item.checked = checked;
+        if (view instanceof org.telegram.ui.Cells.NotificationsCheckCell) {
+            ((org.telegram.ui.Cells.NotificationsCheckCell) view).setChecked(checked);
+        }
+    }
+
     private void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
             case ID_OPEN_MANAGER:
@@ -185,7 +192,7 @@ public class StickerPackManagerActivity extends BaseFragment {
                 break;
             case ID_AUTO_EMOJI:
                 StickerPackPrefs.setAutoEmoji(!StickerPackPrefs.autoEmoji());
-                updateList();
+                applySwitch(item, view, StickerPackPrefs.autoEmoji());
                 break;
             case ID_FALLBACK_EMOJI:
                 StickerPackDialogs.showTextInput(this,
@@ -222,15 +229,15 @@ public class StickerPackManagerActivity extends BaseFragment {
                 break;
             case ID_RECENT_FIRST:
                 StickerPackPrefs.setRecentFirst(!StickerPackPrefs.recentFirst());
-                updateList();
+                applySwitch(item, view, StickerPackPrefs.recentFirst());
                 break;
             case ID_SKIP_DUPLICATES:
                 StickerPackPrefs.setSkipDuplicates(!StickerPackPrefs.skipDuplicates());
-                updateList();
+                applySwitch(item, view, StickerPackPrefs.skipDuplicates());
                 break;
             case ID_AUTO_REFRESH:
                 StickerPackPrefs.setAutoRefreshCache(!StickerPackPrefs.autoRefreshCache());
-                updateList();
+                applySwitch(item, view, StickerPackPrefs.autoRefreshCache());
                 break;
             case ID_CLEAR_CACHE:
                 StickerPackPrefs.clearCache();

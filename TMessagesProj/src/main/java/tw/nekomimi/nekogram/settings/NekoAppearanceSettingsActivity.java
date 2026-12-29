@@ -148,13 +148,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
     private final AbstractConfigCell mediaPreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.mediaPreview));
     private final AbstractConfigCell userAvatarsInMessagePreviewRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getUserAvatarsInMessagePreview()));
     private final AbstractConfigCell showOnlineBadgeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowOnlineBadge(), getString(R.string.HihigramOnlineBadgeAbout)));
-    private final AbstractConfigCell hihigramPeerBadgesRow = cellGroup.appendCell(new ConfigCellTextDetailIcon(
-            "HihigramPeerBadges",
-            getString(R.string.HihigramP2PeerBadgesTitle),
-            getString(R.string.HihigramPeerBadgesAbout),
-            0,
-            true,
-            () -> presentFragment(new org.telegram.ui.hihigram.HihigramPeerBadgesActivity())));
     private final AbstractConfigCell dividerDialogs = cellGroup.appendCell(new ConfigCellDivider());
     private final AbstractConfigCell headerFolder = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.Folder)));
     private final AbstractConfigCell filterTabsPreviewRow = cellGroup.appendCell(new ConfigCellCustom("FilterTabsPreview", ConfigCellCustom.CUSTOM_ITEM_FilterTabsPreview, false));
@@ -268,7 +261,6 @@ public class NekoAppearanceSettingsActivity extends BaseNekoXSettingsActivity {
                 mediaPreviewRow,
                 userAvatarsInMessagePreviewRow,
                 showOnlineBadgeRow,
-                hihigramPeerBadgesRow,
                 dividerDialogs
         );
         cellGroup.rows.removeAll(dialogsBlock);

@@ -126,6 +126,19 @@ public class HihigramProxyScraperActivity extends BaseFragment {
         return listView;
     }
 
+    @Override
+    public boolean isSupportEdgeToEdge() {
+        return true;
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        if (listView != null) {
+            listView.setPadding(left, listView.getPaddingTop(), right, listView.getPaddingBottom());
+            listView.setClipToPadding(false);
+        }
+    }
+
     private void fetch() {
         if (!NaConfig.INSTANCE.getHihigramProxyScraper().Bool()) {
             status = STATUS_DISABLED;

@@ -114,6 +114,18 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
         page.header(getString(R.string.HihigramPrivacyCenterPresetHeader));
         page.info(LocaleController.formatString(R.string.HihigramPrivacyCenterPresetStatus,
                 HihigramUnifiedPrivacy.getPreset(), HihigramUnifiedPrivacy.statusSummary()));
+        page.choice(HihigramFeatureKeys.PRIVACY_PRESET,
+                getString(R.string.HihigramPrivacyCenterPresetChoice),
+                getString(R.string.HihigramPrivacyCenterPresetChoiceAbout),
+                new String[]{
+                        getString(R.string.HihigramPrivacyCenterPresetBalanced),
+                        getString(R.string.HihigramPrivacyCenterPresetMaximum),
+                        getString(R.string.HihigramPrivacyCenterPresetCustom)
+                },
+                new String[]{HihigramUnifiedPrivacy.PRESET_BALANCED,
+                        HihigramUnifiedPrivacy.PRESET_MAXIMUM,
+                        HihigramUnifiedPrivacy.PRESET_CUSTOM},
+                HihigramUnifiedPrivacy.PRESET_CUSTOM);
         page.action(getString(R.string.HihigramPrivacyCenterPresetBalanced), getString(R.string.HihigramPrivacyCenterPresetBalancedAbout), a -> {
                     HihigramUnifiedPrivacy.applyBalanced();
                     HihigramUnifiedPrivacy.applyGhostLink();
@@ -202,6 +214,20 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
 
     @Override
     protected void onPreferenceChanged(String key) {
+        if (HihigramFeatureKeys.PRIVACY_PRESET.equals(key)) {
+            String preset = HihigramUnifiedPrivacy.getPreset();
+            if (HihigramUnifiedPrivacy.PRESET_BALANCED.equals(preset)) {
+                HihigramUnifiedPrivacy.applyBalanced();
+                HihigramUnifiedPrivacy.applyGhostLink();
+                HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
+            } else if (HihigramUnifiedPrivacy.PRESET_MAXIMUM.equals(preset)) {
+                HihigramUnifiedPrivacy.applyMaximum();
+                HihigramUnifiedPrivacy.applyGhostLink();
+                HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
+            }
+            rebuild();
+            return;
+        }
         if (HihigramFeatureKeys.SCREEN_PRIVACY_ENABLED.equals(key)
                 || HihigramFeatureKeys.SCREEN_PRIVACY_ALL.equals(key)
                 || HihigramFeatureKeys.SCREEN_PRIVACY_CHATS.equals(key)

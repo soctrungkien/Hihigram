@@ -80,7 +80,6 @@ public class NekoConfig {
     public static final ArrayList<DatacenterInfo> datacenterInfos = new ArrayList<>(5);
 
     // Configs
-    public static ConfigItem hihigramBubbleBlur = addConfig(tw.nekomimi.nekogram.hihigram.HihigramFeatureKeys.BUBBLE_BLUR, configTypeBool, true);
     public static ConfigItem unreadBadgeOnBackButton = addConfig("unreadBadgeOnBackButton", configTypeBool, false);
     public static ConfigItem forceCopy = addConfig("ForceCopy", configTypeBool, false);
     public static ConfigItem invertReply = addConfig("InvertReply", configTypeBool, false);

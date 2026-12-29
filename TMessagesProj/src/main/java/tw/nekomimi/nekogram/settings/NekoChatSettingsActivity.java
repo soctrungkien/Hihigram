@@ -171,7 +171,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
     private final AbstractConfigCell showForwardCountRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getShowForwardCount()));
     private final AbstractConfigCell blurMessagesRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getBlurMessages(), getString(R.string.HihigramBlurMessagesAbout)));
     private final AbstractConfigCell messageTransparencyRow = cellGroup.appendCell(new ConfigCellCustom("HihigramMessageTransparency", ConfigCellCustom.CUSTOM_ITEM_MessageTransparency, false));
-    private final AbstractConfigCell bubbleBlurRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.hihigramBubbleBlur, getString(R.string.HihigramBubbleBlurAbout), getString(R.string.HihigramBubbleBlurTitle)));
     private final AbstractConfigCell headerBubbleOutline = cellGroup.appendCell(new ConfigCellHeader(getString(R.string.HihigramBubbleOutlineTitle)));
     private final AbstractConfigCell bubbleOutlineEnabledRow = cellGroup.appendCell(new ConfigCellTextCheck(BubbleOutlineHelper.enabled));
     private final AbstractConfigCell bubbleOutlineForceRow = cellGroup.appendCell(new ConfigCellTextCheck(BubbleOutlineHelper.force, getString(R.string.HihigramBubbleOutlineForceInfo)));
@@ -712,12 +711,6 @@ public class NekoChatSettingsActivity extends BaseNekoXSettingsActivity implemen
         cellGroup.callBackSettingsChanged = (key, newValue) -> {
             if (key.equals(NaConfig.INSTANCE.getBlurMessages().getKey())) {
                 listAdapter.notifyItemChanged(cellGroup.rows.indexOf(messageTransparencyRow));
-                if (messageSettingsPreviewCell != null) {
-                    messageSettingsPreviewCell.refresh();
-                }
-                getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_ALL);
-            } else if (key.equals(NekoConfig.hihigramBubbleBlur.getKey())) {
-                listAdapter.notifyItemChanged(cellGroup.rows.indexOf(bubbleBlurRow));
                 if (messageSettingsPreviewCell != null) {
                     messageSettingsPreviewCell.refresh();
                 }

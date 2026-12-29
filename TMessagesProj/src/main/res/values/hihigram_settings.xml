@@ -68,9 +68,6 @@
     <string name="HihigramProfileBannerAbout">Set a local banner image for your profile. Only you can see it.</string>
     <string name="HihigramProfileBannerPick">Choose image</string>
     <string name="HihigramProfileBannerRemove">Remove banner</string>
-    <string name="HihigramBubbleBlurTitle">Blur chat bubble background</string>
-    <string name="HihigramBubbleBlurAbout">Add a frosted blur behind transparent chat bubbles for a glass effect.</string>
-    <string name="HihigramPeerBadgesAbout">Local badge and built-in status badge visibility.</string>
     <string name="HihigramOriginalNamesTitle">Show original names instead of contact names</string>
     <string name="HihigramOriginalNamesAbout">Use the profile name saved before a user was added to contacts, when available.</string>
     <string name="HihigramOriginalNamesClear">Clear saved original names</string>

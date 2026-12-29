@@ -32,6 +32,9 @@ public class HihigramLocalFirstActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramP2LocalFirstEnabled), true);
         page.toggle(HihigramFeatureKeys.LOCAL_FIRST_WARN_SYNC,
                 LocaleController.getString(R.string.HihigramP2LocalFirstWarnSync), true);
+        page.multiline(HihigramFeatureKeys.LOCAL_FIRST_NOTE,
+                LocaleController.getString(R.string.HihigramP2LocalFirstNote),
+                LocaleController.getString(R.string.HihigramP2LocalFirstNoteAbout), "");
         page.header(LocaleController.getString(R.string.HihigramP2LocalFirstChatsHeader));
         page.toggle(HihigramFeatureKeys.LOCAL_UNLIMITED_FOLDERS,
                 LocaleController.getString(R.string.HihigramP2LocalFirstFolders), false);

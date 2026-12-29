@@ -25,8 +25,6 @@ public class HihigramToolsActivity extends HihigramSettingsPageActivity {
         page.header(getString(R.string.HihigramToolsGroupAppearance));
         page.action(getString(R.string.HihigramP2AppearanceTitle), null,
                 a -> a.presentFragment(new HihigramAppearance2Activity()));
-        page.action(getString(R.string.HihigramP2PeerBadgesTitle), null,
-                a -> a.presentFragment(new HihigramPeerBadgesActivity()));
         page.action(getString(R.string.HihigramProfileHeaderTitle), null,
                 a -> a.presentFragment(new HihigramProfileHeaderActivity()));
         page.action(getString(R.string.HihigramP2ChatRemarksTitle), null,

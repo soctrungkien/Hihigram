@@ -31,6 +31,12 @@ public class HihigramUtilityToolsActivity extends HihigramSettingsPageActivity {
             page.info(LocaleController.formatString(R.string.HihigramUtilityToolsLastScan,
                     lastScan.length() > 200 ? lastScan.substring(0, 200) : lastScan));
         }
+        long lastCleanup = HihigramPrefs.getLong(HihigramFeatureKeys.UTIL_LAST_CLEANUP_AT, 0);
+        String lastCleanupText = lastCleanup <= 0
+                ? LocaleController.getString(R.string.HihigramUtilityToolsNever)
+                : new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+                        .format(new java.util.Date(lastCleanup));
+        page.info(LocaleController.formatString(R.string.HihigramUtilityToolsLastCleanup, lastCleanupText));
 
         page.header(LocaleController.getString(R.string.HihigramUtilityToolsStorageHeader));
         page.toggle(HihigramFeatureKeys.UTIL_DUPLICATE_SCAN,
@@ -69,6 +75,9 @@ public class HihigramUtilityToolsActivity extends HihigramSettingsPageActivity {
                 });
 
         page.header(LocaleController.getString(R.string.HihigramUtilityToolsChannelsHeader));
+        page.multiline(HihigramFeatureKeys.UTIL_CHANNEL_LEAVE_LIST,
+                LocaleController.getString(R.string.HihigramUtilityToolsChannelList),
+                LocaleController.getString(R.string.HihigramUtilityToolsChannelListAbout), "");
         page.toggle(HihigramFeatureKeys.UTIL_BATCH_LEAVE_CONFIRM,
                 LocaleController.getString(R.string.HihigramUtilityToolsLeaveConfirm),
                 LocaleController.getString(R.string.HihigramUtilityToolsLeaveConfirmAbout), true);
@@ -79,9 +88,17 @@ public class HihigramUtilityToolsActivity extends HihigramSettingsPageActivity {
         page.action(LocaleController.getString(R.string.HihigramUtilityToolsLeaveAction), LocaleController.getString(R.string.HihigramUtilityToolsLeaveActionAbout), a -> confirmLeaveChannels());
 
         page.header(LocaleController.getString(R.string.HihigramUtilityToolsSecurityHeader));
-        page.action(LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheck), LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheckAbout), a -> showMessage(LocaleController.getString(
-                                R.string.HihigramUtilityToolsSecurityCheck),
-                        HihigramUtilityTools.securityCheck()));
+        page.toggle(HihigramFeatureKeys.UTIL_SECURITY_CHECK,
+                LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheckToggle),
+                LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheckToggleAbout), true);
+        page.action(LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheck), LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheckAbout), a -> {
+                    if (!HihigramPrefs.getBool(HihigramFeatureKeys.UTIL_SECURITY_CHECK, true)) {
+                        toast(R.string.HihigramUtilityToolsSecurityCheckOff);
+                        return;
+                    }
+                    showMessage(LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheck),
+                            HihigramUtilityTools.securityCheck());
+                });
         page.toggle(HihigramFeatureKeys.UTIL_QUICKSHARE_SAFE_PATH,
                 LocaleController.getString(R.string.HihigramUtilityToolsQuickShare),
                 LocaleController.getString(R.string.HihigramUtilityToolsQuickShareAbout), false);

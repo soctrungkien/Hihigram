@@ -46,6 +46,29 @@ public class HihigramBackupHubActivity extends HihigramSettingsPageActivity {
                 new String[]{HihigramSyncBackup.PROVIDER_CLOUD,
                         HihigramSyncBackup.PROVIDER_WEBDAV, HihigramSyncBackup.PROVIDER_SELFHOST},
                 HihigramSyncBackup.PROVIDER_CLOUD);
+        page.text(HihigramFeatureKeys.BACKUP_HUB_WEBDAV_URL,
+                LocaleController.getString(R.string.HihigramBackupHubWebdavUrl),
+                LocaleController.getString(R.string.HihigramBackupHubWebdavUrlAbout), "");
+        page.text(HihigramFeatureKeys.BACKUP_HUB_WEBDAV_USER,
+                LocaleController.getString(R.string.HihigramBackupHubWebdavUser),
+                LocaleController.getString(R.string.HihigramBackupHubWebdavUserAbout), "");
+        page.text(HihigramFeatureKeys.BACKUP_HUB_WEBDAV_PASS,
+                LocaleController.getString(R.string.HihigramBackupHubWebdavPass),
+                LocaleController.getString(R.string.HihigramBackupHubWebdavPassAbout), "");
+        page.text(HihigramFeatureKeys.BACKUP_HUB_SELFHOST_URL,
+                LocaleController.getString(R.string.HihigramBackupHubSelfhostUrl),
+                LocaleController.getString(R.string.HihigramBackupHubSelfhostUrlAbout), "");
+        page.text(HihigramFeatureKeys.BACKUP_HUB_API_KEY,
+                LocaleController.getString(R.string.HihigramBackupHubApiKey),
+                LocaleController.getString(R.string.HihigramBackupHubApiKeyAbout), "");
+        page.choice(HihigramFeatureKeys.BACKUP_HUB_EXPORT_FORMAT,
+                LocaleController.getString(R.string.HihigramBackupHubExportFormat),
+                LocaleController.getString(R.string.HihigramBackupHubExportFormatAbout),
+                new String[]{
+                        LocaleController.getString(R.string.HihigramBackupHubExportFormatJson),
+                        LocaleController.getString(R.string.HihigramBackupHubExportFormatEncrypted)
+                },
+                new String[]{"json", "encrypted"}, "json");
         page.toggle(HihigramFeatureKeys.BACKUP_HUB_ENCRYPT,
                 LocaleController.getString(R.string.HihigramSyncHubEncrypt),
                 LocaleController.getString(R.string.HihigramSyncHubEncryptAbout), false);

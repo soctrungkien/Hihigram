@@ -289,10 +289,6 @@ public class SettingsHelper {
                 case "inbox":
                     fragment = new org.telegram.ui.hihigram.HihigramUnifiedInboxActivity();
                     break;
-                case "peer-badges":
-                case "badges":
-                    fragment = new org.telegram.ui.hihigram.HihigramPeerBadgesActivity();
-                    break;
                 case "communities-tools":
                     fragment = new org.telegram.ui.hihigram.HihigramCommunitiesActivity();
                     break;
@@ -353,7 +349,6 @@ public class SettingsHelper {
                 case "HihigramCollapseKeyboardAfterSend":
                 case "HihigramCollapseMessageMenu":
                 case "HihigramBlurMessages":
-                case "HihigramBubbleBlur":
                 case "HihigramMessageTransparency":
                     fragment = nekox_fragment = new NekoChatSettingsActivity();
                     break;

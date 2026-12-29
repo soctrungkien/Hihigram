@@ -22,6 +22,12 @@ public class HihigramAutomationActivity extends HihigramSettingsPageActivity {
         page.info(LocaleController.getString(R.string.HihigramAutomationInfo));
         page.info(LocaleController.formatString(R.string.HihigramAutomationRuleCount,
                 HihigramAutomation.parseRules().size()));
+        long lastRun = HihigramPrefs.getLong(HihigramFeatureKeys.AUTOMATION_LAST_RUN, 0);
+        String lastRunText = lastRun <= 0
+                ? LocaleController.getString(R.string.HihigramAutomationNever)
+                : new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+                        .format(new java.util.Date(lastRun));
+        page.info(LocaleController.formatString(R.string.HihigramAutomationLastRun, lastRunText));
         page.toggle(HihigramFeatureKeys.AUTOMATION_ENABLED,
                 LocaleController.getString(R.string.HihigramAutomationEnabled),
                 LocaleController.getString(R.string.HihigramAutomationEnabledAbout), false);
@@ -31,6 +37,9 @@ public class HihigramAutomationActivity extends HihigramSettingsPageActivity {
         page.multiline(HihigramFeatureKeys.AUTOMATION_RULES,
                 LocaleController.getString(R.string.HihigramAutomationRules),
                 LocaleController.getString(R.string.HihigramAutomationRulesAbout), "[]");
+        page.multiline(HihigramFeatureKeys.AUTOMATION_TEMPLATES,
+                LocaleController.getString(R.string.HihigramAutomationTemplates),
+                LocaleController.getString(R.string.HihigramAutomationTemplatesAbout), "");
         page.action(LocaleController.getString(R.string.HihigramAutomationLoadSample), LocaleController.getString(R.string.HihigramAutomationLoadSampleAbout), a -> {
                     HihigramPrefs.setString(HihigramFeatureKeys.AUTOMATION_RULES,
                             HihigramAutomation.defaultRulesJson());

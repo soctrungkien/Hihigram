@@ -31,9 +31,7 @@ public class HihigramAutomationActivity extends HihigramSettingsPageActivity {
         page.multiline(HihigramFeatureKeys.AUTOMATION_RULES,
                 LocaleController.getString(R.string.HihigramAutomationRules),
                 LocaleController.getString(R.string.HihigramAutomationRulesAbout), "[]");
-        page.action(LocaleController.getString(R.string.HihigramAutomationLoadSample),
-                LocaleController.getString(R.string.HihigramAutomationLoadSampleAbout), R.drawable.msg_settings,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramAutomationLoadSample), LocaleController.getString(R.string.HihigramAutomationLoadSampleAbout), a -> {
                     HihigramPrefs.setString(HihigramFeatureKeys.AUTOMATION_RULES,
                             HihigramAutomation.defaultRulesJson());
                     rebuild();
@@ -55,9 +53,7 @@ public class HihigramAutomationActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramAutomationQuietEndAbout), "24");
 
         page.header(LocaleController.getString(R.string.HihigramAutomationTestHeader));
-        page.action(LocaleController.getString(R.string.HihigramAutomationTest),
-                LocaleController.getString(R.string.HihigramAutomationTestAbout), R.drawable.msg_send,
-                a -> promptText(getString(R.string.HihigramAutomationTestHint), "", false, text -> {
+        page.action(LocaleController.getString(R.string.HihigramAutomationTest), LocaleController.getString(R.string.HihigramAutomationTestAbout), a -> promptText(getString(R.string.HihigramAutomationTestHint), "", false, text -> {
                     if (text == null || text.trim().isEmpty()) {
                         toast(R.string.HihigramAutomationTestHint);
                         return;
@@ -66,17 +62,13 @@ public class HihigramAutomationActivity extends HihigramSettingsPageActivity {
                             UserConfig.selectedAccount, text, "private");
                     showMessage(LocaleController.getString(R.string.HihigramAutomationTestResult), result);
                 }));
-        page.action(LocaleController.getString(R.string.HihigramAutomationLog),
-                LocaleController.getString(R.string.HihigramAutomationLogAbout), R.drawable.msg_info,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramAutomationLog), LocaleController.getString(R.string.HihigramAutomationLogAbout), a -> {
                     String log = HihigramPrefs.getString(HihigramFeatureKeys.AUTOMATION_LOG, "");
                     showMessage(LocaleController.getString(R.string.HihigramAutomationLog),
                             log.trim().isEmpty()
                                     ? LocaleController.getString(R.string.HihigramAutomationLogEmpty) : log);
                 });
-        page.action(LocaleController.getString(R.string.HihigramAutomationClearLog),
-                LocaleController.getString(R.string.HihigramAutomationClearLogAbout), R.drawable.msg_delete,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramAutomationClearLog), LocaleController.getString(R.string.HihigramAutomationClearLogAbout), a -> {
                     HihigramAutomation.clearLog();
                     toast(R.string.HihigramAutomationLogCleared);
                 });

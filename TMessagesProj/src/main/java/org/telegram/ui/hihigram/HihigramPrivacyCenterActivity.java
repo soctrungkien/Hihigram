@@ -66,34 +66,25 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
 
         page.header(getString(R.string.HihigramPrivacyCenterChatsHeader));
         page.info(LocaleController.formatString(R.string.HihigramPrivacyCenterChatsInfo, hiddenCount, lockedCount));
-        page.action(getString(R.string.HihigramPrivacyCenterHideChat),
-                getString(R.string.HihigramPrivacyCenterPickHide), R.drawable.msg_secret,
-                a -> selectChat(false));
-        page.action(getString(R.string.HihigramPrivacyCenterLockChat),
-                getString(R.string.HihigramPrivacyCenterPickLock), R.drawable.msg_permissions,
-                a -> selectChat(true));
-        page.action(getString(R.string.HihigramPrivacyCenterListsStatus),
-                getString(R.string.HihigramPrivacyCenterListsStatusAbout), R.drawable.msg_info,
-                a -> showListsStatus());
+        page.action(getString(R.string.HihigramPrivacyCenterHideChat), getString(R.string.HihigramPrivacyCenterPickHide), a -> selectChat(false));
+        page.action(getString(R.string.HihigramPrivacyCenterLockChat), getString(R.string.HihigramPrivacyCenterPickLock), a -> selectChat(true));
+        page.action(getString(R.string.HihigramPrivacyCenterListsStatus), getString(R.string.HihigramPrivacyCenterListsStatusAbout), a -> showListsStatus());
         page.toggle(HihigramFeatureKeys.HIDE_ARCHIVE_FROM_CHATS,
                 getString(R.string.HihigramPrivacyCenterHideArchive),
                 getString(R.string.HihigramPrivacyCenterHideArchiveAbout), false);
-        page.action(getString(R.string.HihigramPrivacyCenterClearHidden),
-                getString(R.string.HihigramPrivacyCenterClearHiddenAbout), R.drawable.msg_delete, a -> {
+        page.action(getString(R.string.HihigramPrivacyCenterClearHidden), getString(R.string.HihigramPrivacyCenterClearHiddenAbout), a -> {
                     HihigramPrivacyCenter.clearHiddenChats();
                     refresh();
                     notifyDialogsChanged();
                     toast(getString(R.string.HihigramPrivacyCenterCleared));
                 });
-        page.action(getString(R.string.HihigramPrivacyCenterClearLocked),
-                getString(R.string.HihigramPrivacyCenterClearLockedAbout), R.drawable.msg_delete, a -> {
+        page.action(getString(R.string.HihigramPrivacyCenterClearLocked), getString(R.string.HihigramPrivacyCenterClearLockedAbout), a -> {
                     HihigramPrivacyCenter.clearLockedChats();
                     refresh();
                     notifyDialogsChanged();
                     toast(getString(R.string.HihigramPrivacyCenterCleared));
                 });
-        page.action(getString(R.string.HihigramPrivacyCenterClearChatLists),
-                getString(R.string.HihigramPrivacyCenterClearChatListsAbout), R.drawable.msg_delete, a -> {
+        page.action(getString(R.string.HihigramPrivacyCenterClearChatLists), getString(R.string.HihigramPrivacyCenterClearChatListsAbout), a -> {
                     HihigramPrivacyCenter.setHiddenChats(new LinkedHashSet<>());
                     HihigramPrivacyCenter.setLockedChats(new LinkedHashSet<>());
                     refresh();
@@ -116,31 +107,21 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
                 getString(R.string.HihigramPrivacyCenterBiometricSecret), false);
         page.toggle(HihigramFeatureKeys.BIOMETRIC_FOR_CALLS_LOG,
                 getString(R.string.HihigramPrivacyCenterBiometricCalls), false);
-        page.action(getString(R.string.HihigramPrivacyCenterOpenSecurity),
-                getString(R.string.HihigramPrivacyCenterOpenSecurityAbout), R.drawable.msg_secret,
-                a -> a.presentFragment(new HihigramSecurityActivity(UserConfig.selectedAccount)));
-        page.action(getString(R.string.HihigramPrivacyCenterOpenPasscode),
-                getString(R.string.HihigramPrivacyCenterOpenPasscodeAbout), R.drawable.msg_permissions,
-                a -> a.presentFragment(new NekoPasscodeSettingsActivity()));
-        page.action(getString(R.string.HihigramPrivacyCenterOpenPasscodeGate),
-                getString(R.string.HihigramPrivacyCenterOpenPasscodeGateAbout), R.drawable.msg_permissions,
-                a -> a.presentFragment(PasscodeActivity.determineOpenFragment()));
+        page.action(getString(R.string.HihigramPrivacyCenterOpenSecurity), getString(R.string.HihigramPrivacyCenterOpenSecurityAbout), a -> a.presentFragment(new HihigramSecurityActivity(UserConfig.selectedAccount)));
+        page.action(getString(R.string.HihigramPrivacyCenterOpenPasscode), getString(R.string.HihigramPrivacyCenterOpenPasscodeAbout), a -> a.presentFragment(new NekoPasscodeSettingsActivity()));
+        page.action(getString(R.string.HihigramPrivacyCenterOpenPasscodeGate), getString(R.string.HihigramPrivacyCenterOpenPasscodeGateAbout), a -> a.presentFragment(PasscodeActivity.determineOpenFragment()));
 
         page.header(getString(R.string.HihigramPrivacyCenterPresetHeader));
         page.info(LocaleController.formatString(R.string.HihigramPrivacyCenterPresetStatus,
                 HihigramUnifiedPrivacy.getPreset(), HihigramUnifiedPrivacy.statusSummary()));
-        page.action(getString(R.string.HihigramPrivacyCenterPresetBalanced),
-                getString(R.string.HihigramPrivacyCenterPresetBalancedAbout), R.drawable.msg_secret,
-                a -> {
+        page.action(getString(R.string.HihigramPrivacyCenterPresetBalanced), getString(R.string.HihigramPrivacyCenterPresetBalancedAbout), a -> {
                     HihigramUnifiedPrivacy.applyBalanced();
                     HihigramUnifiedPrivacy.applyGhostLink();
                     HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
                     a.rebuild();
                     toast(R.string.HihigramPrivacyCenterPresetApplied);
                 });
-        page.action(getString(R.string.HihigramPrivacyCenterPresetMaximum),
-                getString(R.string.HihigramPrivacyCenterPresetMaximumAbout), R.drawable.msg_permissions,
-                a -> {
+        page.action(getString(R.string.HihigramPrivacyCenterPresetMaximum), getString(R.string.HihigramPrivacyCenterPresetMaximumAbout), a -> {
                     HihigramUnifiedPrivacy.applyMaximum();
                     HihigramUnifiedPrivacy.applyGhostLink();
                     HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
@@ -165,9 +146,7 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
         page.numeric(HihigramFeatureKeys.PRIVACY_APP_LOCK_TIMEOUT,
                 getString(R.string.HihigramPrivacyCenterAppLockTimeout),
                 getString(R.string.HihigramPrivacyCenterAppLockTimeoutAbout), "5");
-        page.action(getString(R.string.HihigramPrivacyCenterPortableExport),
-                getString(R.string.HihigramPrivacyCenterPortableExportAbout), R.drawable.msg_share,
-                a -> promptText(getString(R.string.HihigramPrivacyCenterPortableExport),
+        page.action(getString(R.string.HihigramPrivacyCenterPortableExport), getString(R.string.HihigramPrivacyCenterPortableExportAbout), a -> promptText(getString(R.string.HihigramPrivacyCenterPortableExport),
                         HihigramPrefs.getString(HihigramFeatureKeys.BACKUP_HUB_PASSPHRASE, ""),
                         false, value -> {
                             String pass = value == null ? "" : value.trim();
@@ -187,9 +166,7 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
                             }
                             toast(R.string.HihigramPrivacyCenterPortableExported);
                         }));
-        page.action(getString(R.string.HihigramPrivacyCenterPortableImport),
-                getString(R.string.HihigramPrivacyCenterPortableImportAbout), R.drawable.msg_saved,
-                a -> {
+        page.action(getString(R.string.HihigramPrivacyCenterPortableImport), getString(R.string.HihigramPrivacyCenterPortableImportAbout), a -> {
                     android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
                             getParentActivity().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                     String initial = "";

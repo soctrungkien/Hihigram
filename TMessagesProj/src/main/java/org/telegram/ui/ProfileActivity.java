@@ -715,6 +715,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int block_channel = 106;
     private final static int shadow_ban = 107;
     private final static int peek_online = 108;
+    private final static int hihigram_copy_name = 109;
 
     private Rect rect = new Rect();
 
@@ -3410,6 +3411,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TLRPC.User user = getMessagesController().getUser(userId);
                     if (AndroidUtilities.addToClipboard(getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user))) {
                         BulletinFactory.of(ProfileActivity.this).createCopyLinkBulletin().show();
+                    }
+                } else if (id == hihigram_copy_name) {
+                    String copyName = null;
+                    if (userId != 0) {
+                        TLRPC.User copyUser = getMessagesController().getUser(userId);
+                        if (copyUser != null) {
+                            copyName = UserObject.getUserName(copyUser);
+                        }
+                    } else if (chatId != 0) {
+                        TLRPC.Chat copyChat = getMessagesController().getChat(chatId);
+                        if (copyChat != null) {
+                            copyName = copyChat.title;
+                        }
+                    }
+                    if (!TextUtils.isEmpty(copyName) && AndroidUtilities.addToClipboard(copyName)) {
+                        BulletinFactory.of(ProfileActivity.this).createCopyBulletin(getString(R.string.HihigramCopyProfileNameCopied)).show();
                     }
                 } else if (id == set_username) {
                     presentFragment(new ChangeUsernameActivity());
@@ -12809,6 +12826,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void applyHihigramProfileBadge(TLRPC.User user, TLRPC.Chat chat) {
+        try {
+            Drawable badge = org.telegram.messenger.hihigram.HihigramPeerBadges.createProfileBadge(user, chat);
+            if (badge == null) {
+                return;
+            }
+            Drawable existing = nameTextView.getRightDrawable3();
+            if (existing != null) {
+                badge = new org.telegram.messenger.hihigram.HihigramPeerBadges.ProfileBadgePair(existing, badge);
+            }
+            nameTextView.setRightDrawable3(badge);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private Drawable getProfileBadgeDrawable(BadgeDTO badge) {
         if (badge == null || badge.documentId <= 0) {
             if (profileBadgeDrawable != null) profileBadgeDrawable.set((Drawable) null, false);
@@ -13180,6 +13212,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 // verification or mute indicators. Hihigram keeps its existing priority.
                 placeProfileBadge(apiBadgeDrawable, LocaleController.getString(R.string.HihigramBadge), true);
                 placeProfileBadge(exteraBadgeDrawable, BadgesController.getBadgeContentDescription(exteraBadge));
+                applyHihigramProfileBadge(user, null);
                 if (leftIcon == null && currentEncryptedChat == null && user.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
                     leftIcon = getBotVerificationDrawable(user.bot_verification_icon, false);
@@ -13424,6 +13457,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 nameTextView.setRightDrawableOnClick(null);
                 nameTextViewRightDrawableContentDescription = null;
                 nameTextViewRightDrawable2ContentDescription = null;
+                nameTextView.setRightDrawable3(null);
                 if (chat.scam || chat.fake) {
                     nameTextView.setRightDrawable2(getScamDrawable(chat.scam ? 0 : 1));
                     nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
@@ -13459,6 +13493,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 BadgeDTO exteraBadge = !isTopic ? BadgesController.getBadge(chat, currentAccount) : null;
                 placeProfileBadge(getProfileBadgeDrawable(exteraBadge), BadgesController.getBadgeContentDescription(exteraBadge));
+                applyHihigramProfileBadge(null, chat);
                 if (chat.bot_verification_icon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
                     nameTextView.setLeftDrawable(getBotVerificationDrawable(chat.bot_verification_icon, false));
@@ -14002,6 +14037,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (userId == 0 && !ChatObject.hasAdminRights(currentChat)) {
                     otherItem.addSubItem(report, R.drawable.msg_report, getString(R.string.ReportChat)).setColors(getThemedColor(Theme.key_text_RedRegular), getThemedColor(Theme.key_text_RedRegular));
                 }
+            }
+        }
+        if (org.telegram.messenger.hihigram.HihigramChatExtras.copyProfileNameEnabled()) {
+            String copyName = null;
+            if (userId != 0) {
+                TLRPC.User copyUser = getMessagesController().getUser(userId);
+                if (copyUser != null) {
+                    copyName = UserObject.getUserName(copyUser);
+                }
+            } else if (chatId != 0) {
+                TLRPC.Chat copyChat = getMessagesController().getChat(chatId);
+                if (copyChat != null) {
+                    copyName = copyChat.title;
+                }
+            }
+            if (!TextUtils.isEmpty(copyName)) {
+                otherItem.addSubItem(hihigram_copy_name, R.drawable.msg_copy, LocaleController.getString(R.string.HihigramCopyProfileNameAction));
             }
         }
         appendPluginProfileActionMenuItems();

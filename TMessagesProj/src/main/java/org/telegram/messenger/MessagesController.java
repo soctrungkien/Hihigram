@@ -5012,6 +5012,7 @@ public class MessagesController extends BaseController implements NotificationCe
         if (user == null) {
             return false;
         }
+        org.telegram.messenger.hihigram.HihigramOriginalNames.remember(user);
         applyServiceUserIdentity(user);
         if (user.id == com.exteragram.messenger.badges.ApiBadgeController.ALWAYS_BADGE_USER_ID) {
             // Always show Telegram's verified tick for this account.

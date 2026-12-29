@@ -83,6 +83,7 @@ public class SearchAdapterHelper {
     public int currentAccount = UserConfig.selectedAccount;
 
     private String lastFoundChannel;
+    private int uidSearchGeneration;
 
     private boolean allResultsAreGlobal;
     private boolean allowGlobalResults = true;
@@ -124,6 +125,7 @@ public class SearchAdapterHelper {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
         }
         pendingRequestIds.clear();
+        final int uidGeneration = ++uidSearchGeneration;
         if (query == null) {
             groupSearch.clear();
             groupSearchMap.clear();
@@ -135,9 +137,39 @@ public class SearchAdapterHelper {
             delegate.onDataSetChanged(searchId);
             return;
         }
+        final String originalQuery = query;
+        final long uidQuery = org.telegram.messenger.hihigram.HihigramSearch.parseUidQuery(originalQuery);
+        query = org.telegram.messenger.hihigram.HihigramSearch.normalizeQuery(originalQuery);
+        final String normalizedQuery = query;
+        final TLRPC.User[] uidResolved = new TLRPC.User[1];
 
         boolean hasChanged = false;
         ArrayList<Pair<TLObject, RequestDelegate>> requests = new ArrayList<>();
+        final Runnable applyUidResult = () -> {
+            TLRPC.User uidUser = uidResolved[0];
+            if (uidUser == null || globalSearchMap.indexOfKey(uidUser.id) >= 0) {
+                return;
+            }
+            if ((!allowBots && uidUser.bot) || (!allowSelf && uidUser.self) || uidUser.id == exceptDialogId || !filter(uidUser)) {
+                return;
+            }
+            globalSearch.add(uidUser);
+            globalSearchMap.put(uidUser.id, uidUser);
+            lastFoundUsername = normalizedQuery.toLowerCase();
+        };
+        if (uidQuery > 0) {
+            org.telegram.messenger.hihigram.HihigramUid.resolve(currentAccount, uidQuery, user -> {
+                if (uidGeneration != uidSearchGeneration || !delegate.canApplySearchResults(searchId)) {
+                    return;
+                }
+                if (user == null) {
+                    return;
+                }
+                uidResolved[0] = user;
+                applyUidResult.run();
+                delegate.onDataSetChanged(searchId);
+            });
+        }
         if (query.length() > 0) {
             if (channelId != 0) {
                 TLRPC.TL_channels_getParticipants req = new TLRPC.TL_channels_getParticipants();
@@ -150,14 +182,14 @@ public class SearchAdapterHelper {
                 } else {
                     req.filter = new TLRPC.TL_channelParticipantsSearch();
                 }
-                req.filter.q = query;
+                req.filter.q = normalizedQuery;
                 req.limit = 50;
                 req.offset = 0;
                 req.channel = MessagesController.getInstance(currentAccount).getInputChannel(channelId);
                 requests.add(new Pair<>(req, (response, error) -> {
                     if (error == null) {
                         TLRPC.TL_channels_channelParticipants res = (TLRPC.TL_channels_channelParticipants) response;
-                        lastFoundChannel = query.toLowerCase();
+                        lastFoundChannel = normalizedQuery.toLowerCase();
                         MessagesController.getInstance(currentAccount).putUsers(res.users, false);
                         MessagesController.getInstance(currentAccount).putChats(res.chats, false);
                         groupSearch.clear();
@@ -176,7 +208,7 @@ public class SearchAdapterHelper {
                     }
                 }));
             } else {
-                lastFoundChannel = query.toLowerCase();
+                lastFoundChannel = normalizedQuery.toLowerCase();
             }
         } else {
             groupSearch.clear();
@@ -186,7 +218,7 @@ public class SearchAdapterHelper {
         if (allowUsername) {
             if (query.length() > 0) {
                 TLRPC.TL_contacts_search req = new TLRPC.TL_contacts_search();
-                req.q = query;
+                req.q = normalizedQuery;
                 req.limit = 20;
                 requests.add(new Pair<>(req, (response, error) -> {
                     if (delegate.canApplySearchResults(searchId)) {
@@ -271,7 +303,8 @@ public class SearchAdapterHelper {
                                     }
                                 }
                             }
-                            lastFoundUsername = query.toLowerCase();
+                            applyUidResult.run();
+                            lastFoundUsername = normalizedQuery.toLowerCase();
                         }
                     }
                 }));
@@ -282,10 +315,10 @@ public class SearchAdapterHelper {
                 hasChanged = false;
             }
         }
-        if (!canAddGroupsOnly && phoneNumbers && query.startsWith("+") && query.length() > 3) {
+        if (!canAddGroupsOnly && phoneNumbers && normalizedQuery.startsWith("+") && normalizedQuery.length() > 3) {
             phonesSearch.clear();
             phoneSearchMap.clear();
-            String phone = PhoneFormat.stripExceptNumbers(query);
+            String phone = PhoneFormat.stripExceptNumbers(normalizedQuery);
             ArrayList<TLRPC.TL_contact> arrayList = ContactsController.getInstance(currentAccount).contacts;
             boolean hasFullMatch = false;
             for (int a = 0, N = arrayList.size(); a < N; a++) {

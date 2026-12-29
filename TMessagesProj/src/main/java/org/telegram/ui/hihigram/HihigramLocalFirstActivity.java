@@ -58,15 +58,11 @@ public class HihigramLocalFirstActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramP2LocalFirstInlineRules),
                 LocaleController.getString(R.string.HihigramP2LocalFirstInlineRulesAbout), "");
         page.header(LocaleController.getString(R.string.HihigramP2LocalFirstBackupHeader));
-        page.action(LocaleController.getString(R.string.HihigramP2LocalFirstExport),
-                LocaleController.getString(R.string.HihigramP2LocalFirstExportAbout), R.drawable.msg_share,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramP2LocalFirstExport), LocaleController.getString(R.string.HihigramP2LocalFirstExportAbout), a -> {
                     AndroidUtilities.addToClipboard(HihigramLocalFirst.exportJson());
                     toast(R.string.HihigramP2LocalFirstExported);
                 });
-        page.action(LocaleController.getString(R.string.HihigramP2LocalFirstImport),
-                LocaleController.getString(R.string.HihigramP2LocalFirstImportAbout), R.drawable.msg_saved,
-                a -> importFromClipboard());
+        page.action(LocaleController.getString(R.string.HihigramP2LocalFirstImport), LocaleController.getString(R.string.HihigramP2LocalFirstImportAbout), a -> importFromClipboard());
     }
 
     private void importFromClipboard() {

@@ -62,20 +62,15 @@ public class HihigramLinkCleanerActivity extends HihigramSettingsPageActivity {
         String lastResolved = HihigramPrefs.getString(HihigramFeatureKeys.LINK_SHIELD_LAST_RESOLVED, "");
         page.info(LocaleController.formatString(R.string.HihigramLinkShieldLastResolvedStatus,
                 lastResolved.isEmpty() ? "-" : lastResolved));
-        page.action(LocaleController.getString(R.string.HihigramLinkShieldResolveClipboard),
-                LocaleController.getString(R.string.HihigramLinkShieldResolveClipboardAbout),
-                R.drawable.msg_link, a -> resolveClipboard());
-        page.action(LocaleController.getString(R.string.HihigramLinkShieldShowLog),
-                LocaleController.getString(R.string.HihigramLinkShieldShowLogAbout),
-                R.drawable.msg_info, a -> showMessage(
+        page.action(LocaleController.getString(R.string.HihigramLinkShieldResolveClipboard), LocaleController.getString(R.string.HihigramLinkShieldResolveClipboardAbout), a -> resolveClipboard());
+        page.action(LocaleController.getString(R.string.HihigramLinkShieldShowLog), LocaleController.getString(R.string.HihigramLinkShieldShowLogAbout), a -> showMessage(
                         LocaleController.getString(R.string.HihigramLinkShieldShowLog),
                         HihigramLinkShield.logUi() && !HihigramLinkCleaner.recentLog().isEmpty()
                                 ? HihigramLinkCleaner.recentLog()
                                 : LocaleController.getString(R.string.HihigramLinkCleanerLogEmpty)));
 
         page.header(LocaleController.getString(R.string.HihigramLinkCleanerActionsHeader));
-        page.action(LocaleController.getString(R.string.HihigramLinkCleanerCleanClipboard),
-                LocaleController.getString(R.string.HihigramLinkCleanerCleanClipboardAbout), R.drawable.msg_link, a -> {
+        page.action(LocaleController.getString(R.string.HihigramLinkCleanerCleanClipboard), LocaleController.getString(R.string.HihigramLinkCleanerCleanClipboardAbout), a -> {
                     if (a.getParentActivity() == null) {
                         return;
                     }
@@ -93,8 +88,7 @@ public class HihigramLinkCleanerActivity extends HihigramSettingsPageActivity {
                     clipboard.setPrimaryClip(ClipData.newPlainText("url", cleaned));
                     toast(a, R.string.HihigramLinkCleanerClipboardDone);
                 });
-        page.action(LocaleController.getString(R.string.HihigramLinkCleanerShowLog),
-                LocaleController.getString(R.string.HihigramLinkCleanerShowLogAbout), R.drawable.msg_info, a -> {
+        page.action(LocaleController.getString(R.string.HihigramLinkCleanerShowLog), LocaleController.getString(R.string.HihigramLinkCleanerShowLogAbout), a -> {
                     String log = HihigramLinkCleaner.recentLog();
                     if (log == null || log.trim().isEmpty()) {
                         toast(a, R.string.HihigramLinkCleanerLogEmpty);

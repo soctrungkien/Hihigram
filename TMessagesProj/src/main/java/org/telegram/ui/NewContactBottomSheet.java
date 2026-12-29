@@ -1005,6 +1005,14 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
                         user = MessagesController.getInstance(currentAccount).getUser(did);
                     }
                 }
+                if (user == null) {
+                    long uid = org.telegram.messenger.hihigram.HihigramUid.parseUid(req.phone);
+                    if (uid > 0) {
+                        // Treat a numeric UID like a phone number as a fallback.
+                        org.telegram.messenger.hihigram.HihigramUid.resolve(currentAccount, uid, onUser::run);
+                        return;
+                    }
+                }
                 onUser.run(user);
             }));
         }

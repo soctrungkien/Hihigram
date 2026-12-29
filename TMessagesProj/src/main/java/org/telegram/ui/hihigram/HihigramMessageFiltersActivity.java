@@ -45,8 +45,6 @@ public class HihigramMessageFiltersActivity extends HihigramSettingsPageActivity
                 LocaleController.getString(R.string.HihigramFiltersEditHistory), false);
 
         page.header(LocaleController.getString(R.string.HihigramReader2Header));
-        page.action(LocaleController.getString(R.string.HihigramReader2Open),
-                LocaleController.getString(R.string.HihigramReader2OpenAbout), R.drawable.msg_channel,
-                a -> a.presentFragment(new HihigramReader2Activity()));
+        page.action(LocaleController.getString(R.string.HihigramReader2Open), LocaleController.getString(R.string.HihigramReader2OpenAbout), a -> a.presentFragment(new HihigramReader2Activity()));
     }
 }

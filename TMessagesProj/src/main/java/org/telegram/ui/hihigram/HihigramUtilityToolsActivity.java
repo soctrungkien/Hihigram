@@ -36,9 +36,7 @@ public class HihigramUtilityToolsActivity extends HihigramSettingsPageActivity {
         page.toggle(HihigramFeatureKeys.UTIL_DUPLICATE_SCAN,
                 LocaleController.getString(R.string.HihigramUtilityToolsDuplicateToggle),
                 LocaleController.getString(R.string.HihigramUtilityToolsDuplicateToggleAbout), false);
-        page.action(LocaleController.getString(R.string.HihigramUtilityToolsDuplicateScan),
-                LocaleController.getString(R.string.HihigramUtilityToolsDuplicateScanAbout), R.drawable.msg_saved,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramUtilityToolsDuplicateScan), LocaleController.getString(R.string.HihigramUtilityToolsDuplicateScanAbout), a -> {
                     toast(R.string.HihigramUtilityToolsDuplicateScanStarted);
                     Utilities.globalQueue.postRunnable(() -> {
                         final String result = HihigramUtilityTools.scanDuplicates();
@@ -55,9 +53,7 @@ public class HihigramUtilityToolsActivity extends HihigramSettingsPageActivity {
         page.numeric(HihigramFeatureKeys.UTIL_DOWNLOAD_RETENTION_DAYS,
                 LocaleController.getString(R.string.HihigramUtilityToolsRetention),
                 LocaleController.getString(R.string.HihigramUtilityToolsRetentionAbout), "30");
-        page.action(LocaleController.getString(R.string.HihigramUtilityToolsCleanup),
-                LocaleController.getString(R.string.HihigramUtilityToolsCleanupAbout), R.drawable.msg_delete,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramUtilityToolsCleanup), LocaleController.getString(R.string.HihigramUtilityToolsCleanupAbout), a -> {
                     toast(R.string.HihigramUtilityToolsCleanupStarted);
                     Utilities.globalQueue.postRunnable(() -> {
                         final String result = HihigramUtilityTools.cleanupOldDownloads();
@@ -76,20 +72,14 @@ public class HihigramUtilityToolsActivity extends HihigramSettingsPageActivity {
         page.toggle(HihigramFeatureKeys.UTIL_BATCH_LEAVE_CONFIRM,
                 LocaleController.getString(R.string.HihigramUtilityToolsLeaveConfirm),
                 LocaleController.getString(R.string.HihigramUtilityToolsLeaveConfirmAbout), true);
-        page.action(LocaleController.getString(R.string.HihigramUtilityToolsLeavePreview),
-                LocaleController.getString(R.string.HihigramUtilityToolsLeavePreviewAbout), R.drawable.msg_info,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramUtilityToolsLeavePreview), LocaleController.getString(R.string.HihigramUtilityToolsLeavePreviewAbout), a -> {
                     String preview = HihigramUtilityTools.previewChannelCandidates(UserConfig.selectedAccount);
                     showMessage(LocaleController.getString(R.string.HihigramUtilityToolsLeavePreview), preview);
                 });
-        page.action(LocaleController.getString(R.string.HihigramUtilityToolsLeaveAction),
-                LocaleController.getString(R.string.HihigramUtilityToolsLeaveActionAbout), R.drawable.msg_delete,
-                a -> confirmLeaveChannels());
+        page.action(LocaleController.getString(R.string.HihigramUtilityToolsLeaveAction), LocaleController.getString(R.string.HihigramUtilityToolsLeaveActionAbout), a -> confirmLeaveChannels());
 
         page.header(LocaleController.getString(R.string.HihigramUtilityToolsSecurityHeader));
-        page.action(LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheck),
-                LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheckAbout), R.drawable.msg_secret,
-                a -> showMessage(LocaleController.getString(
+        page.action(LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheck), LocaleController.getString(R.string.HihigramUtilityToolsSecurityCheckAbout), a -> showMessage(LocaleController.getString(
                                 R.string.HihigramUtilityToolsSecurityCheck),
                         HihigramUtilityTools.securityCheck()));
         page.toggle(HihigramFeatureKeys.UTIL_QUICKSHARE_SAFE_PATH,

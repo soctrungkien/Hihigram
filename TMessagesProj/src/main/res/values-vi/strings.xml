@@ -45,4 +45,10 @@
     <string name="ChannelRemovedFromChatsToast">Đã xóa kênh khỏi **Trò chuyện**.</string>
     <string name="SpeechToTextParagraphs">Chia thành đoạn văn</string>
     <string name="SpeechToTextParagraphsInfo">Chia bản chép lời dài hơn 300 ký tự thành các đoạn văn để dễ đọc hơn.</string>
+    <string name="Cancel">Hủy</string>
+    <string name="Copy">Sao chép</string>
+    <string name="Done">Xong</string>
+    <string name="OK">OK</string>
+    <string name="NotificationMessageText">%1$s: %2$s</string>
+    <string name="NotificationMessageGroupText">%1$s @ %2$s: %3$s</string>
 </resources>

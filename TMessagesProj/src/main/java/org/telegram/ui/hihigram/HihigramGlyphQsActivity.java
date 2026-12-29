@@ -26,14 +26,17 @@ public class HihigramGlyphQsActivity extends HihigramSettingsPageActivity {
         page.choice(HihigramFeatureKeys.GLYPH_PATTERN,
                 LocaleController.getString(R.string.HihigramP2GlyphPattern),
                 LocaleController.getString(R.string.HihigramP2GlyphPatternAbout),
-                new String[]{"Pulse", "Wave", "Solid", "Off"},
+                new String[]{
+                        LocaleController.getString(R.string.HihigramGlyphPatternPulse),
+                        LocaleController.getString(R.string.HihigramGlyphPatternWave),
+                        LocaleController.getString(R.string.HihigramGlyphPatternSolid),
+                        LocaleController.getString(R.string.HihigramGlyphPatternOff)
+                },
                 new String[]{"pulse", "wave", "solid", "off"}, "pulse");
         page.text(HihigramFeatureKeys.GLYPH_ACCENT_COLOR,
                 LocaleController.getString(R.string.HihigramP2GlyphAccent),
                 LocaleController.getString(R.string.HihigramP2GlyphAccentAbout), "#3390EC");
-        page.action(LocaleController.getString(R.string.HihigramP2GlyphPreview),
-                LocaleController.getString(R.string.HihigramP2GlyphPreviewAbout), R.drawable.msg_notifications,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramP2GlyphPreview), LocaleController.getString(R.string.HihigramP2GlyphPreviewAbout), a -> {
                     int color = HihigramGlyph.accentColor();
                     String text = LocaleController.formatString(R.string.HihigramP2GlyphPreviewResult,
                             HihigramGlyph.pattern(), color == 0 ? "invalid" : String.format("#%06X", 0xFFFFFF & color));
@@ -53,16 +56,14 @@ public class HihigramGlyphQsActivity extends HihigramSettingsPageActivity {
         page.toggle(HihigramFeatureKeys.QS_TILE_ANONYMOUS,
                 LocaleController.getString(R.string.HihigramP2QsAnonymous),
                 LocaleController.getString(R.string.HihigramP2QsAnonymousAbout), false);
-        page.action(LocaleController.getString(R.string.HihigramP2QsRequest),
-                LocaleController.getString(R.string.HihigramP2QsRequestAbout), R.drawable.msg_settings,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramP2QsRequest), LocaleController.getString(R.string.HihigramP2QsRequestAbout), a -> {
                     try {
                         android.service.quicksettings.TileService.requestListeningState(
                                 a.getParentActivity(),
                                 new ComponentName(a.getParentActivity(), HihigramQuickTileService.class));
                         toast(R.string.HihigramP2QsRequested);
                     } catch (Throwable t) {
-                        toast(t.getMessage() == null ? "Tile unavailable" : t.getMessage());
+                        toast(t.getMessage() == null ? getString(R.string.HihigramP2QsUnavailable) : t.getMessage());
                     }
                 });
     }

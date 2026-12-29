@@ -93,7 +93,11 @@ public class UserObject {
         if (user == null || isDeleted(user)) {
             return LocaleController.getString(R.string.HiddenName);
         }
-        String name = AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(ContactsController.formatName(user.first_name, user.last_name)));
+        String[] original = org.telegram.messenger.hihigram.HihigramOriginalNames.active(user);
+        String formatted = original != null
+                ? ContactsController.formatName(original[0], original[1])
+                : ContactsController.formatName(user.first_name, user.last_name);
+        String name = AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(formatted));
         return name.length() != 0 || TextUtils.isEmpty(user.phone) ? name : PhoneFormat.getInstance().format("+" + user.phone);
     }
 
@@ -145,11 +149,14 @@ public class UserObject {
         if (user == null || isDeleted(user)) {
             return "DELETED";
         }
-        String name = user.first_name;
+        String[] original = org.telegram.messenger.hihigram.HihigramOriginalNames.active(user);
+        String first = original != null ? original[0] : user.first_name;
+        String last = original != null ? original[1] : user.last_name;
+        String name = first;
         if (TextUtils.isEmpty(name)) {
-            name = user.last_name;
+            name = last;
         } else if (!allowShort && name.length() <= 2) {
-            return ContactsController.formatName(user.first_name, user.last_name);
+            return ContactsController.formatName(first, last);
         }
         return !TextUtils.isEmpty(name) ? MessageHelper.zalgoFilter(name) : LocaleController.getString(R.string.HiddenName);
     }
@@ -158,9 +165,11 @@ public class UserObject {
         if (user == null || isDeleted(user)) {
             return LocaleController.getString(R.string.HiddenName);
         }
-        String name = user.first_name;
+        String[] original = org.telegram.messenger.hihigram.HihigramOriginalNames.active(user);
+        String name = original != null ? original[0] : user.first_name;
+        String last = original != null ? original[1] : user.last_name;
         if (TextUtils.isEmpty(name)) {
-            name = user.last_name;
+            name = last;
         }
         if (name == null) {
             return LocaleController.getString(R.string.HiddenName);

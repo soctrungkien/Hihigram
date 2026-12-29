@@ -59,9 +59,7 @@ public class HihigramSubtitlesActivity extends HihigramSettingsPageActivity {
         page.numeric(HihigramFeatureKeys.SUB2_FONT_SIZE,
                 LocaleController.getString(R.string.HihigramSubtitlesFontSize),
                 LocaleController.getString(R.string.HihigramSubtitlesFontSizeAbout), "16");
-        page.action(LocaleController.getString(R.string.HihigramSubtitlesTest),
-                LocaleController.getString(R.string.HihigramSubtitlesTestAbout), R.drawable.msg_edit,
-                a -> promptText(getString(R.string.HihigramSubtitlesTestHint),
+        page.action(LocaleController.getString(R.string.HihigramSubtitlesTest), LocaleController.getString(R.string.HihigramSubtitlesTestAbout), a -> promptText(getString(R.string.HihigramSubtitlesTestHint),
                         "1\n00:00:01,000 --> 00:00:02,500\nXin chao\n", true, value -> {
                             List<HihigramSubtitles.Cue> cues = HihigramSubtitles.parseSrt(value);
                             if (cues.isEmpty()) {

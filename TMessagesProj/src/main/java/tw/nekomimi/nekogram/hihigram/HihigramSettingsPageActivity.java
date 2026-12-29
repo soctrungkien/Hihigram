@@ -3,26 +3,27 @@ package tw.nekomimi.nekogram.hihigram;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
-import android.graphics.Typeface;
-import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.Toast;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.EmptyTextProgressView;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Cells.RadioColorCell;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
@@ -59,7 +60,6 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
     private static final int ROW_TEXT = 3;
     private static final int ROW_CHOICE = 4;
     private static final int ROW_ACTION = 5;
-    private static final int ROW_CUSTOM = 6;
 
     protected static final class Row {
         int type;
@@ -73,13 +73,44 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
         boolean multiline;
         int iconResId;
         Action action;
-        Runnable custom;
-        UItem item;
+
+        private static String cleanHeader(String title) {
+            if (title == null) {
+                return null;
+            }
+            String value = title.trim();
+            if (value.endsWith(" section")) {
+                value = value.substring(0, value.length() - " section".length()).trim();
+            }
+            return value;
+        }
+
+        /** Auto-generated placeholder descriptions add noise in the UI, so hide them. */
+        private static CharSequence cleanSubtitle(CharSequence subtitle) {
+            if (subtitle == null) {
+                return null;
+            }
+            String value = subtitle.toString().trim();
+            if (value.isEmpty()) {
+                return null;
+            }
+            String lower = value.toLowerCase(Locale.ROOT);
+            if (lower.startsWith("options for ") && value.endsWith(".")) {
+                return null;
+            }
+            if (lower.startsWith("t\u00f9y ch\u1ecdn cho ") && value.endsWith(".")) {
+                return null;
+            }
+            if (lower.endsWith(" information") || lower.endsWith(" section")) {
+                return null;
+            }
+            return subtitle;
+        }
 
         static Row header(String title) {
             Row row = new Row();
             row.type = ROW_HEADER;
-            row.title = title;
+            row.title = cleanHeader(title);
             return row;
         }
 
@@ -95,7 +126,7 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
             row.type = ROW_TOGGLE;
             row.key = key;
             row.title = title;
-            row.subtitle = subtitle;
+            row.subtitle = cleanSubtitle(subtitle);
             row.defaultValue = String.valueOf(defaultValue);
             return row;
         }
@@ -105,7 +136,7 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
             row.type = ROW_TEXT;
             row.key = key;
             row.title = title;
-            row.subtitle = subtitle;
+            row.subtitle = cleanSubtitle(subtitle);
             row.defaultValue = defaultValue == null ? "" : defaultValue;
             return row;
         }
@@ -127,7 +158,7 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
             row.type = ROW_CHOICE;
             row.key = key;
             row.title = title;
-            row.subtitle = subtitle;
+            row.subtitle = cleanSubtitle(subtitle);
             row.labels = labels;
             row.values = values;
             row.defaultValue = defaultValue;
@@ -138,7 +169,7 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
             Row row = new Row();
             row.type = ROW_ACTION;
             row.title = title;
-            row.subtitle = subtitle;
+            row.subtitle = cleanSubtitle(subtitle);
             row.iconResId = iconResId;
             row.action = action;
             return row;
@@ -157,7 +188,7 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
         }
 
         public PageBuilder info(String text) {
-            if (!TextUtils.isEmpty(text)) {
+            if (!TextUtils.isEmpty(text) && !isPlaceholderInfo(text)) {
                 rows.add(Row.info(text));
             }
             return this;
@@ -206,13 +237,19 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
         }
 
         public PageBuilder action(String title, String subtitle, Action action) {
-            rows.add(Row.action(title, subtitle, R.drawable.msg_settings, action));
+            rows.add(Row.action(title, subtitle, 0, action));
             return this;
         }
 
-        public PageBuilder custom(Row row) {
-            rows.add(row);
-            return this;
+        private static boolean isPlaceholderInfo(String text) {
+            String lower = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+            if (lower.isEmpty()) {
+                return true;
+            }
+            if (lower.endsWith(" information") || lower.startsWith("options for ")) {
+                return true;
+            }
+            return lower.startsWith("th\u00f4ng tin ") && lower.length() < 60 && !lower.contains(":");
         }
 
         private List<Row> build() {
@@ -223,7 +260,7 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
     private final List<Row> rows = new ArrayList<>();
     private final List<Row> visibleRows = new ArrayList<>();
     private UniversalRecyclerView listView;
-    private EditText searchField;
+    private EmptyTextProgressView emptyView;
     private String searchQuery = "";
 
     @Override
@@ -233,7 +270,7 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
 
     /** Override to hide the shared search field on pages that do not need it. */
     protected boolean supportsSearch() {
-        return true;
+        return rows.size() >= 8;
     }
 
     @Override
@@ -270,43 +307,32 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
             }
         });
 
+        if (supportsSearch()) {
+            ActionBarMenuItem searchItem = simpleActionBar.createMenu()
+                    .addItem(0, R.drawable.outline_header_search)
+                    .setIsSearchField(true)
+                    .setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+                        @Override
+                        public void onSearchCollapse() {
+                            searchQuery = "";
+                            applyFilter();
+                            refresh();
+                        }
+
+                        @Override
+                        public void onTextChanged(EditText editText) {
+                            searchQuery = editText == null ? ""
+                                    : editText.getText().toString().trim().toLowerCase(Locale.ROOT);
+                            applyFilter();
+                            refresh();
+                        }
+                    });
+            searchItem.setSearchFieldHint(getString(R.string.HihigramSearchHint));
+            searchItem.setContentDescription(getString(R.string.Search));
+        }
+
         FrameLayout contentView = new FrameLayout(context);
         contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        int listTop = 0;
-        if (supportsSearch()) {
-            searchField = new EditText(context);
-            searchField.setSingleLine(true);
-            searchField.setHint(getString(R.string.HihigramSearchHint));
-            searchField.setTextSize(15);
-            searchField.setTypeface(Typeface.DEFAULT);
-            searchField.setPadding(AndroidUtilities.dp(14), 0, AndroidUtilities.dp(14), 0);
-            searchField.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            searchField.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText3));
-            searchField.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(10),
-                    Theme.getColor(Theme.key_windowBackgroundWhite)));
-            searchField.addTextChangedListener(new TextWatcher() {
-                @Override
-                public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                }
-
-                @Override
-                public void onTextChanged(CharSequence s, int start, int before, int count) {
-                    searchQuery = s == null ? "" : s.toString().trim().toLowerCase(Locale.ROOT);
-                    applyFilter();
-                    refresh();
-                }
-
-                @Override
-                public void afterTextChanged(Editable s) {
-                }
-            });
-            FrameLayout.LayoutParams searchLp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(46));
-            searchLp.gravity = Gravity.TOP;
-            searchLp.setMargins(AndroidUtilities.dp(10), AndroidUtilities.dp(8), AndroidUtilities.dp(10), 0);
-            contentView.addView(searchField, searchLp);
-            listTop = AndroidUtilities.dp(62);
-        }
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
         listView.setSections();
         listView.setSectionsDrawBackground(true);
@@ -314,8 +340,14 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
         FrameLayout.LayoutParams listLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
         listLp.gravity = Gravity.TOP;
-        listLp.topMargin = listTop;
         contentView.addView(listView, listLp);
+        emptyView = new EmptyTextProgressView(context);
+        emptyView.showTextView();
+        emptyView.setShowAtCenter(true);
+        emptyView.setText(getString(R.string.NoResult));
+        contentView.addView(emptyView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        listView.setEmptyView(emptyView);
         fragmentView = contentView;
         return fragmentView;
     }
@@ -373,8 +405,12 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
                 }
                 case ROW_TEXT: {
                     String value = HihigramPrefs.getString(row.key, row.defaultValue);
-                    items.add(UItem.asButton(i, R.drawable.msg_edit, row.title,
-                            TextUtils.isEmpty(value) ? (row.subtitle == null ? "" : row.subtitle) : value));
+                    CharSequence detail = TextUtils.isEmpty(value) ? row.subtitle : value;
+                    if (row.iconResId != 0) {
+                        items.add(UItem.asButton(i, row.iconResId, row.title, detail));
+                    } else {
+                        items.add(UItem.asButton(i, row.title, detail));
+                    }
                     break;
                 }
                 case ROW_CHOICE: {
@@ -388,13 +424,21 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
                             }
                         }
                     }
-                    items.add(UItem.asButton(i, row.iconResId != 0 ? row.iconResId : R.drawable.msg_settings,
-                            row.title, label));
+                    if (row.iconResId != 0) {
+                        items.add(UItem.asButton(i, row.iconResId, row.title, label));
+                    } else {
+                        items.add(UItem.asButton(i, row.title, label));
+                    }
                     break;
                 }
                 case ROW_ACTION:
-                    items.add(UItem.asButton(i, row.iconResId != 0 ? row.iconResId : R.drawable.msg_settings,
-                            row.title, row.subtitle));
+                    if (row.iconResId != 0) {
+                        items.add(UItem.asButton(i, row.iconResId, row.title, row.subtitle));
+                    } else if (TextUtils.isEmpty(row.subtitle)) {
+                        items.add(UItem.asButton(i, row.title));
+                    } else {
+                        items.add(UItem.asButton(i, row.title, row.subtitle));
+                    }
                     break;
                 default:
                     break;
@@ -505,17 +549,29 @@ public abstract class HihigramSettingsPageActivity extends BaseFragment {
         }
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
         builder.setTitle(row.title);
-        if (!TextUtils.isEmpty(row.subtitle)) {
-            builder.setMessage(row.subtitle);
+        LinearLayout linearLayout = new LinearLayout(getParentActivity());
+        linearLayout.setOrientation(LinearLayout.VERTICAL);
+        builder.setView(linearLayout);
+        for (int i = 0; i < row.labels.length; i++) {
+            final int index = i;
+            RadioColorCell cell = new RadioColorCell(getParentActivity(), getResourceProvider());
+            cell.setPadding(AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4), 0);
+            cell.setTag(i);
+            cell.setCheckColor(Theme.getColor(Theme.key_radioBackground, getResourceProvider()),
+                    Theme.getColor(Theme.key_dialogRadioBackgroundChecked, getResourceProvider()));
+            cell.setTextAndValue(row.labels[i], i == selected);
+            cell.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, getResourceProvider()), 2));
+            linearLayout.addView(cell);
+            cell.setOnClickListener(v -> {
+                int which = (Integer) v.getTag();
+                builder.getDismissRunnable().run();
+                if (which >= 0 && which < row.values.length) {
+                    HihigramPrefs.setString(row.key, row.values[which]);
+                    refresh();
+                    onPreferenceChanged(row.key);
+                }
+            });
         }
-        builder.setItems(row.labels, (dialog, which) -> {
-            dialog.dismiss();
-            if (which >= 0 && which < row.values.length) {
-                HihigramPrefs.setString(row.key, row.values[which]);
-                refresh();
-                onPreferenceChanged(row.key);
-            }
-        });
         builder.setNegativeButton(getString(R.string.Cancel), null);
         showDialog(builder.create());
     }

@@ -41,18 +41,15 @@ public class HihigramAdminToolsActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramAdminToolsCacheEnabled), false);
         page.numeric(HihigramFeatureKeys.EXTERNAL_STICKER_CACHE_SIZE_MB,
                 LocaleController.getString(R.string.HihigramAdminToolsCacheSize), "16-2048", "200");
-        page.action(LocaleController.getString(R.string.HihigramAdminToolsCacheStats),
-                LocaleController.getString(R.string.HihigramAdminToolsCacheStatsAbout), R.drawable.msg_info, a -> {
+        page.action(LocaleController.getString(R.string.HihigramAdminToolsCacheStats), LocaleController.getString(R.string.HihigramAdminToolsCacheStatsAbout), a -> {
                     long bytes = HihigramAdminTools.stickerCacheSizeBytes();
                     toast(a, HihigramMediaPrivacy.formatSize(bytes));
                 });
-        page.action(LocaleController.getString(R.string.HihigramAdminToolsCacheClear),
-                LocaleController.getString(R.string.HihigramAdminToolsCacheClearAbout), R.drawable.msg_delete, a -> {
+        page.action(LocaleController.getString(R.string.HihigramAdminToolsCacheClear), LocaleController.getString(R.string.HihigramAdminToolsCacheClearAbout), a -> {
                     HihigramAdminTools.clearStickerCache();
                     toast(a, a.getString(R.string.HihigramAdminToolsCacheCleared));
                 });
-        page.action(LocaleController.getString(R.string.HihigramAdminToolsCacheTrim),
-                LocaleController.getString(R.string.HihigramAdminToolsCacheTrimAbout), R.drawable.msg_clear, a -> {
+        page.action(LocaleController.getString(R.string.HihigramAdminToolsCacheTrim), LocaleController.getString(R.string.HihigramAdminToolsCacheTrimAbout), a -> {
                     long removed = HihigramAdminTools.trimStickerCache();
                     toast(a, HihigramMediaPrivacy.formatSize(removed));
                 });

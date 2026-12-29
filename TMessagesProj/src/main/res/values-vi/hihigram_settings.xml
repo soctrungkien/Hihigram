@@ -68,4 +68,17 @@
     <string name="HihigramProfileBannerAbout">Đặt ảnh bìa cục bộ cho hồ sơ của bạn. Chỉ bạn mới nhìn thấy.</string>
     <string name="HihigramProfileBannerPick">Chọn hình ảnh</string>
     <string name="HihigramProfileBannerRemove">Gỡ ảnh bìa</string>
+    <string name="HihigramBubbleBlurTitle">Làm mờ nền bong bóng trò chuyện</string>
+    <string name="HihigramBubbleBlurAbout">Thêm hiệu ứng mờ sau bong bóng trò chuyện trong suốt để tạo cảm giác kính.</string>
+    <string name="HihigramPeerBadgesAbout">Huy hiệu cục bộ và hiển thị huy hiệu trạng thái có sẵn.</string>
+    <string name="HihigramOriginalNamesTitle">Hiện tên gốc thay vì tên danh bạ</string>
+    <string name="HihigramOriginalNamesAbout">Dùng tên hồ sơ đã lưu trước khi thêm người dùng vào danh bạ, nếu có.</string>
+    <string name="HihigramOriginalNamesClear">Xóa tên gốc đã lưu</string>
+    <string name="HihigramOriginalNamesClearAbout">Xóa tất cả tên gốc đã lưu trên máy.</string>
+    <string name="HihigramOriginalNamesCleared">Đã xóa tên gốc đã lưu</string>
+    <string name="HihigramResetOriginalName">Đặt lại tên gốc</string>
+    <string name="HihigramResetOriginalNameTitle">Đặt lại tên gốc</string>
+    <string name="HihigramResetOriginalNameMessage">Khôi phục tên hồ sơ gốc của %1$s cho danh bạ này?</string>
+    <string name="HihigramResetOriginalNameNone">Chưa lưu tên gốc cho danh bạ này.</string>
+    <string name="HihigramAddPublicGroups">Thêm nhóm công khai</string>
 </resources>

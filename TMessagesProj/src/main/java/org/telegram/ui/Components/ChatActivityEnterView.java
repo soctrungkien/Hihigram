@@ -8859,10 +8859,15 @@ public class ChatActivityEnterView extends FrameLayout implements
 
                 ClipboardManager clipboard = (ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
                 ClipData clipData = clipboard.getPrimaryClip();
+                boolean handledImage = false;
                 if (clipData != null) {
                     if (clipData.getItemCount() == 1 && clipData.getDescription().hasMimeType("image/*") && !isEditingBusinessLink()) {
                         editPhoto(clipData.getItemAt(0).getUri(), clipData.getDescription().getMimeType(0));
+                        handledImage = true;
                     }
+                }
+                if (!handledImage && org.telegram.messenger.hihigram.HihigramChatExtras.plainTextPasteEnabled()) {
+                    return super.onTextContextMenuItem(android.R.id.pasteAsPlainText);
                 }
             }
             return super.onTextContextMenuItem(id);
@@ -9084,6 +9089,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             public boolean onTextContextMenuItem(int id) {
                 if (id == android.R.id.paste) {
                     hihigramCleanClipboardForPaste();
+                    if (org.telegram.messenger.hihigram.HihigramChatExtras.plainTextPasteEnabled()) {
+                        return super.onTextContextMenuItem(android.R.id.pasteAsPlainText);
+                    }
                     if (handleRichHtmlPaste()) {
                         return true;
                     }

@@ -39,13 +39,9 @@ public class HihigramCallRecordingActivity extends HihigramSettingsPageActivity 
         page.numeric(HihigramFeatureKeys.CALL_RECORD_KEEP_DAYS,
                 LocaleController.getString(R.string.HihigramP2CallRecordKeepDays),
                 LocaleController.getString(R.string.HihigramP2CallRecordKeepDaysAbout), "30");
-        page.action(LocaleController.getString(R.string.HihigramP2CallRecordLast),
-                HihigramCallRecorder.summary(), R.drawable.msg_voice_pip,
-                a -> showMessage(LocaleController.getString(R.string.HihigramP2CallRecordLast),
+        page.action(LocaleController.getString(R.string.HihigramP2CallRecordLast), HihigramCallRecorder.summary(), a -> showMessage(LocaleController.getString(R.string.HihigramP2CallRecordLast),
                         HihigramCallRecorder.summary()));
-        page.action(LocaleController.getString(R.string.HihigramP2CallRecordCleanup),
-                LocaleController.getString(R.string.HihigramP2CallRecordCleanupAbout), R.drawable.msg_delete,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramP2CallRecordCleanup), LocaleController.getString(R.string.HihigramP2CallRecordCleanupAbout), a -> {
                     int removed = HihigramCallRecorder.cleanupOldRecordings();
                     toast(LocaleController.formatString(R.string.HihigramP2CallRecordCleanupDone, removed));
                     rebuild();

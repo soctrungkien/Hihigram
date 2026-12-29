@@ -61,15 +61,12 @@ public class HihigramSystemTweaksActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramSystemTweaksTranslatorOnDevice), false);
         page.toggle(HihigramFeatureKeys.SYS_TRANSLATOR_AUTO_DETECT,
                 LocaleController.getString(R.string.HihigramSystemTweaksTranslatorAutoDetect), true);
-        page.action(LocaleController.getString(R.string.HihigramSystemTweaksTranslatorStatus),
-                LocaleController.formatString(R.string.HihigramSystemTweaksTranslatorStatusValue,
-                        HihigramTranslator2.modeLabel(), HihigramTranslator2.targetLanguage()),
-                R.drawable.msg_language,
-                a -> showMessage(LocaleController.getString(R.string.HihigramSystemTweaksTranslatorStatus),
-                        LocaleController.formatString(R.string.HihigramSystemTweaksTranslatorStatusValue,
-                                HihigramTranslator2.modeLabel(), HihigramTranslator2.targetLanguage())
-                                + "\nbubble=" + HihigramTranslator2.bubbleEnabled()
-                                + "\ncompose=" + HihigramTranslator2.composeEnabled()
-                                + "\nquick=" + HihigramTranslator2.quickTranslateEnabled()));
+        page.action(LocaleController.getString(R.string.HihigramSystemTweaksTranslatorStatus), LocaleController.formatString(R.string.HihigramSystemTweaksTranslatorStatusValue,
+                        HihigramTranslator2.modeLabel(), HihigramTranslator2.targetLanguage()), a -> showMessage(LocaleController.getString(R.string.HihigramSystemTweaksTranslatorStatus),
+                        LocaleController.formatString(R.string.HihigramSystemTweaksTranslatorStatusDetails,
+                                HihigramTranslator2.modeLabel(), HihigramTranslator2.targetLanguage(),
+                                HihigramTranslator2.bubbleEnabled() ? getString(R.string.HihigramOn) : getString(R.string.HihigramOff),
+                                HihigramTranslator2.composeEnabled() ? getString(R.string.HihigramOn) : getString(R.string.HihigramOff),
+                                HihigramTranslator2.quickTranslateEnabled() ? getString(R.string.HihigramOn) : getString(R.string.HihigramOff))));
     }
 }

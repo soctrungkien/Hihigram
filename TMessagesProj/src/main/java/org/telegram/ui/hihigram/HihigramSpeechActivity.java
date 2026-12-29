@@ -52,10 +52,7 @@ public class HihigramSpeechActivity extends HihigramSettingsPageActivity {
                 getString(R.string.HihigramSpeechTtsRateTitle),
                 getString(R.string.HihigramSpeechTtsRateAbout),
                 "1.0");
-        page.action(getString(R.string.HihigramSpeechTestVoiceTitle),
-                getString(R.string.HihigramSpeechTestVoiceAbout),
-                R.drawable.msg_voice_pip,
-                a -> testVoice());
+        page.action(getString(R.string.HihigramSpeechTestVoiceTitle), getString(R.string.HihigramSpeechTestVoiceAbout), a -> testVoice());
 
         page.header(getString(R.string.HihigramSpeechSttHeader));
         page.toggle(HihigramFeatureKeys.OFFLINE_STT_ENABLED,
@@ -70,10 +67,7 @@ public class HihigramSpeechActivity extends HihigramSettingsPageActivity {
                 getString(R.string.HihigramSpeechSttLanguageTitle),
                 getString(R.string.HihigramSpeechSttLanguageAbout),
                 "");
-        page.action(getString(R.string.HihigramSpeechTestSttTitle),
-                getString(R.string.HihigramSpeechTestSttAbout),
-                R.drawable.msg_settings,
-                a -> showRecognitionStatus());
+        page.action(getString(R.string.HihigramSpeechTestSttTitle), getString(R.string.HihigramSpeechTestSttAbout), a -> showRecognitionStatus());
 
         page.header(getString(R.string.HihigramSpeechAiHeader));
         page.toggle(HihigramFeatureKeys.AI_STT_POSTPROCESS,
@@ -102,9 +96,7 @@ public class HihigramSpeechActivity extends HihigramSettingsPageActivity {
                         org.telegram.messenger.hihigram.HihigramSubtitles.MODE_SYSTEM,
                         org.telegram.messenger.hihigram.HihigramSubtitles.MODE_ONLINE},
                 org.telegram.messenger.hihigram.HihigramSubtitles.MODE_OFFLINE);
-        page.action(getString(R.string.HihigramSubtitlesTitle),
-                getString(R.string.HihigramSubtitlesOpenAbout), R.drawable.msg_voice_pip,
-                a -> a.presentFragment(new HihigramSubtitlesActivity()));
+        page.action(getString(R.string.HihigramSubtitlesTitle), getString(R.string.HihigramSubtitlesOpenAbout), a -> a.presentFragment(new HihigramSubtitlesActivity()));
     }
 
     @Override

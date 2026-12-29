@@ -52,16 +52,12 @@ public class HihigramReadingCheckpointsActivity extends HihigramSettingsPageActi
             String title = checkpoint.title.isEmpty()
                     ? LocaleController.formatString(R.string.HihigramReadingChatId, checkpoint.dialogId)
                     : checkpoint.title;
-            page.action(title,
-                    LocaleController.formatString(R.string.HihigramReadingResume, checkpoint.messageId),
-                    R.drawable.msg_saved,
-                    a -> openCheckpoint(checkpoint));
+            page.action(title, LocaleController.formatString(R.string.HihigramReadingResume, checkpoint.messageId), a -> openCheckpoint(checkpoint));
         }
         if (checkpoints.isEmpty()) {
             page.info(LocaleController.getString(R.string.HihigramReadingEmpty));
         }
-        page.action(LocaleController.getString(R.string.HihigramReadingClearAll),
-                LocaleController.getString(R.string.HihigramReadingClearAllAbout), R.drawable.msg_delete, a -> {
+        page.action(LocaleController.getString(R.string.HihigramReadingClearAll), LocaleController.getString(R.string.HihigramReadingClearAllAbout), a -> {
                     HihigramReadingCheckpoints.clear(account);
                     if (a.getParentActivity() != null) {
                         Toast.makeText(a.getParentActivity(), R.string.HihigramReadingCleared, Toast.LENGTH_SHORT).show();

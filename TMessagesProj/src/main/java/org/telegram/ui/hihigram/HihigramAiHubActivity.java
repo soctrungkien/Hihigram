@@ -40,14 +40,8 @@ public class HihigramAiHubActivity extends HihigramSettingsPageActivity {
         page.info(getString(R.string.HihigramAiHubInfo));
 
         page.header(getString(R.string.HihigramAiHubProvidersHeader));
-        page.action(getString(R.string.HihigramAiHubChatSettingsTitle),
-                getString(R.string.HihigramAiHubChatSettingsAbout),
-                R.drawable.ai_chat,
-                a -> a.presentFragment(new AiPreferencesActivity()));
-        page.action(getString(R.string.HihigramAiHubTranslatorSettingsTitle),
-                getString(R.string.HihigramAiHubTranslatorSettingsAbout),
-                R.drawable.msg_language,
-                a -> a.presentFragment(new NekoTranslatorSettingsActivity()));
+        page.action(getString(R.string.HihigramAiHubChatSettingsTitle), getString(R.string.HihigramAiHubChatSettingsAbout), a -> a.presentFragment(new AiPreferencesActivity()));
+        page.action(getString(R.string.HihigramAiHubTranslatorSettingsTitle), getString(R.string.HihigramAiHubTranslatorSettingsAbout), a -> a.presentFragment(new NekoTranslatorSettingsActivity()));
         page.choice(HihigramFeatureKeys.AI_API_FORMAT,
                 getString(R.string.HihigramAiHubApiFormatTitle),
                 getString(R.string.HihigramAiHubApiFormatAbout),
@@ -154,30 +148,17 @@ public class HihigramAiHubActivity extends HihigramSettingsPageActivity {
         page.text(HihigramFeatureKeys.AI_QUOTE_TEMPLATE,
                 getString(R.string.HihigramAiHubUnifiedQuoteTemplate),
                 getString(R.string.HihigramAiHubUnifiedQuoteTemplateAbout), "");
-        page.action(getString(R.string.HihigramAiHubUnifiedHistory),
-                getString(R.string.HihigramAiHubUnifiedHistoryAbout), R.drawable.msg_info,
-                a -> showTextDialog(getString(R.string.HihigramAiHubUnifiedHistory),
+        page.action(getString(R.string.HihigramAiHubUnifiedHistory), getString(R.string.HihigramAiHubUnifiedHistoryAbout), a -> showTextDialog(getString(R.string.HihigramAiHubUnifiedHistory),
                         HihigramPrefs.getString(HihigramFeatureKeys.AI_HISTORY_JSON, "[]"), true));
-        page.action(getString(R.string.HihigramAiHubUnifiedClearHistory),
-                getString(R.string.HihigramAiHubUnifiedClearHistoryAbout), R.drawable.msg_delete,
-                a -> {
+        page.action(getString(R.string.HihigramAiHubUnifiedClearHistory), getString(R.string.HihigramAiHubUnifiedClearHistoryAbout), a -> {
                     HihigramPrefs.setString(HihigramFeatureKeys.AI_HISTORY_JSON, "[]");
                     toast(R.string.HihigramAiHubUnifiedHistoryCleared);
                 });
 
         page.header(getString(R.string.HihigramAiHubActionsHeader));
-        page.action(getString(R.string.HihigramAiHubTestConfigTitle),
-                getString(R.string.HihigramAiHubTestConfigAbout),
-                R.drawable.msg_settings,
-                a -> showValidationDialog());
-        page.action(getString(R.string.HihigramAiHubFetchModelsTitle),
-                getString(R.string.HihigramAiHubFetchModelsAbout),
-                R.drawable.msg_saved,
-                a -> fetchModels());
-        page.action(getString(R.string.HihigramAiHubExportTitle),
-                getString(R.string.HihigramAiHubExportAbout),
-                R.drawable.msg_edit,
-                a -> showExportDialog());
+        page.action(getString(R.string.HihigramAiHubTestConfigTitle), getString(R.string.HihigramAiHubTestConfigAbout), a -> showValidationDialog());
+        page.action(getString(R.string.HihigramAiHubFetchModelsTitle), getString(R.string.HihigramAiHubFetchModelsAbout), a -> fetchModels());
+        page.action(getString(R.string.HihigramAiHubExportTitle), getString(R.string.HihigramAiHubExportAbout), a -> showExportDialog());
     }
 
     @Override

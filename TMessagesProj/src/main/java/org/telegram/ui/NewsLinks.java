@@ -691,6 +691,13 @@ public class NewsLinks {
                     long did = DialogObject.getPeerDialogId(r.peer);
                     if (did >= 0) user = controller().getUser(did);
                 }
+                if (user == null) {
+                    long uid = org.telegram.messenger.hihigram.HihigramUid.parseUid(PhoneFormat.stripExceptNumbers(phone));
+                    if (uid > 0) {
+                        org.telegram.messenger.hihigram.HihigramUid.resolve(currentAccount(), uid, open::run);
+                        return;
+                    }
+                }
                 open.run(user);
             }));
             progress.onCancel(() -> connections.cancelRequest(reqId, true));

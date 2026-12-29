@@ -26,18 +26,12 @@ public class HihigramChatRemarksActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramP2ChatRemarksEnabledAbout), false);
         page.info(LocaleController.formatString(R.string.HihigramP2ChatRemarksCount,
                 HihigramChatRemarks.entries().size()));
-        page.action(LocaleController.getString(R.string.HihigramP2ChatRemarksEdit),
-                LocaleController.getString(R.string.HihigramP2ChatRemarksEditAbout), R.drawable.msg_edit,
-                a -> editRemark());
-        page.action(LocaleController.getString(R.string.HihigramP2ChatRemarksList),
-                LocaleController.getString(R.string.HihigramP2ChatRemarksListAbout), R.drawable.msg_info,
-                a -> showRemarks());
+        page.action(LocaleController.getString(R.string.HihigramP2ChatRemarksEdit), LocaleController.getString(R.string.HihigramP2ChatRemarksEditAbout), a -> editRemark());
+        page.action(LocaleController.getString(R.string.HihigramP2ChatRemarksList), LocaleController.getString(R.string.HihigramP2ChatRemarksListAbout), a -> showRemarks());
         page.multiline(HihigramFeatureKeys.CHAT_REMARKS_MAP,
                 LocaleController.getString(R.string.HihigramP2ChatRemarksJson),
                 LocaleController.getString(R.string.HihigramP2ChatRemarksJsonAbout), "{}");
-        page.action(LocaleController.getString(R.string.HihigramP2ChatRemarksClear),
-                LocaleController.getString(R.string.HihigramP2ChatRemarksClearAbout), R.drawable.msg_delete,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramP2ChatRemarksClear), LocaleController.getString(R.string.HihigramP2ChatRemarksClearAbout), a -> {
                     HihigramPrefs.setString(HihigramFeatureKeys.CHAT_REMARKS_MAP, "{}");
                     rebuild();
                     toast(R.string.HihigramP2ChatRemarksCleared);

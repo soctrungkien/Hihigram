@@ -57,28 +57,20 @@ public class HihigramBackupHubActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramBackupHubIntervalAbout), "24");
 
         page.header(LocaleController.getString(R.string.HihigramBackupHubSnapshotHeader));
-        page.action(LocaleController.getString(R.string.HihigramBackupHubCreateSnapshot),
-                LocaleController.getString(R.string.HihigramBackupHubCreateSnapshotAbout), R.drawable.msg_saved,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramBackupHubCreateSnapshot), LocaleController.getString(R.string.HihigramBackupHubCreateSnapshotAbout), a -> {
                     String payload = HihigramSyncBackup.createSnapshot("backup-hub");
                     rebuild();
                     toast(!payload.isEmpty() ? R.string.HihigramBackupHubSnapshotDone
                             : R.string.HihigramBackupHubSnapshotFailed);
                 });
-        page.action(LocaleController.getString(R.string.HihigramBackupHubRestoreSnapshot),
-                LocaleController.getString(R.string.HihigramBackupHubRestoreSnapshotAbout), R.drawable.msg_settings,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramBackupHubRestoreSnapshot), LocaleController.getString(R.string.HihigramBackupHubRestoreSnapshotAbout), a -> {
                     boolean ok = HihigramSyncBackup.restoreLatestSnapshot();
                     toast(ok ? R.string.HihigramBackupHubRestoreDone : R.string.HihigramBackupHubRestoreFailed);
                 });
 
         page.header(LocaleController.getString(R.string.HihigramBackupHubPortableHeader));
-        page.action(LocaleController.getString(R.string.HihigramBackupHubExportPortable),
-                LocaleController.getString(R.string.HihigramBackupHubExportPortableAbout), R.drawable.msg_share,
-                a -> exportPortable());
-        page.action(LocaleController.getString(R.string.HihigramBackupHubImportPortable),
-                LocaleController.getString(R.string.HihigramBackupHubImportPortableAbout), R.drawable.msg_saved,
-                a -> importPortable());
+        page.action(LocaleController.getString(R.string.HihigramBackupHubExportPortable), LocaleController.getString(R.string.HihigramBackupHubExportPortableAbout), a -> exportPortable());
+        page.action(LocaleController.getString(R.string.HihigramBackupHubImportPortable), LocaleController.getString(R.string.HihigramBackupHubImportPortableAbout), a -> importPortable());
 
         page.header(LocaleController.getString(R.string.HihigramBackupHubChatHeader));
         page.choice(HihigramFeatureKeys.BACKUP_CHAT_EXPORT_FORMAT,
@@ -86,14 +78,10 @@ public class HihigramBackupHubActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramBackupHubChatFormatAbout),
                 new String[]{"TXT", "PDF"}, new String[]{HihigramChatExporter.FORMAT_TXT,
                         HihigramChatExporter.FORMAT_PDF}, HihigramChatExporter.FORMAT_TXT);
-        page.action(LocaleController.getString(R.string.HihigramBackupHubExportChatCache),
-                LocaleController.getString(R.string.HihigramBackupHubExportChatCacheAbout), R.drawable.msg_channel,
-                a -> exportChatCache());
+        page.action(LocaleController.getString(R.string.HihigramBackupHubExportChatCache), LocaleController.getString(R.string.HihigramBackupHubExportChatCacheAbout), a -> exportChatCache());
 
         page.header(LocaleController.getString(R.string.HihigramBackupHubManualHeader));
-        page.action(LocaleController.getString(R.string.HihigramBackupHubExportSettings),
-                LocaleController.getString(R.string.HihigramBackupHubExportSettingsAbout), R.drawable.msg_share,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramBackupHubExportSettings), LocaleController.getString(R.string.HihigramBackupHubExportSettingsAbout), a -> {
                     try {
                         String json = tw.nekomimi.nekogram.helpers.SettingsBackupHelper
                                 .backupSettingsJson(false, 2, true);
@@ -104,9 +92,7 @@ public class HihigramBackupHubActivity extends HihigramSettingsPageActivity {
                                 t.getMessage() == null ? t.toString() : t.getMessage());
                     }
                 });
-        page.action(LocaleController.getString(R.string.HihigramBackupHubImportSettings),
-                LocaleController.getString(R.string.HihigramBackupHubImportSettingsAbout), R.drawable.msg_edit,
-                a -> promptText(getString(R.string.HihigramBackupHubImportSettings), clipboardText(), true, value -> {
+        page.action(LocaleController.getString(R.string.HihigramBackupHubImportSettings), LocaleController.getString(R.string.HihigramBackupHubImportSettingsAbout), a -> promptText(getString(R.string.HihigramBackupHubImportSettings), clipboardText(), true, value -> {
                     try {
                         tw.nekomimi.nekogram.helpers.SettingsBackupHelper.importSettings(
                                 tw.nekomimi.nekogram.utils.GsonUtil.toJsonObject(value.trim()));

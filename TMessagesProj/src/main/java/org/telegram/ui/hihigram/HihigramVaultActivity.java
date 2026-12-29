@@ -43,13 +43,11 @@ public class HihigramVaultActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramVaultAutoLock), "0-1440", "5");
 
         page.header(LocaleController.getString(R.string.HihigramVaultDataHeader));
-        page.action(LocaleController.getString(R.string.HihigramVaultShowCount),
-                LocaleController.getString(R.string.HihigramVaultShowCountAbout), R.drawable.msg_info, a -> {
+        page.action(LocaleController.getString(R.string.HihigramVaultShowCount), LocaleController.getString(R.string.HihigramVaultShowCountAbout), a -> {
                     int count = HihigramVault.count(UserConfig.selectedAccount);
                     toast(a, LocaleController.formatString(R.string.HihigramVaultCountResult, count));
                 });
-        page.action(LocaleController.getString(R.string.HihigramVaultCopyBackup),
-                LocaleController.getString(R.string.HihigramVaultCopyBackupAbout), R.drawable.msg_share, a -> {
+        page.action(LocaleController.getString(R.string.HihigramVaultCopyBackup), LocaleController.getString(R.string.HihigramVaultCopyBackupAbout), a -> {
                     String backup = HihigramVault.exportBackup();
                     if (backup == null || backup.isEmpty()) {
                         toast(a, getString(R.string.HihigramVaultBackupEmpty));
@@ -63,8 +61,7 @@ public class HihigramVaultActivity extends HihigramSettingsPageActivity {
                     }
                     toast(a, getString(R.string.HihigramVaultBackupCopied));
                 });
-        page.action(LocaleController.getString(R.string.HihigramVaultClear),
-                LocaleController.getString(R.string.HihigramVaultClearAbout), R.drawable.msg_delete, a -> {
+        page.action(LocaleController.getString(R.string.HihigramVaultClear), LocaleController.getString(R.string.HihigramVaultClearAbout), a -> {
                     HihigramVault.clearAll();
                     toast(a, getString(R.string.HihigramVaultCleared));
                 });

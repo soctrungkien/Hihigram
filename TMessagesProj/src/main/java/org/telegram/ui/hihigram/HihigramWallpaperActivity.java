@@ -34,15 +34,11 @@ public class HihigramWallpaperActivity extends HihigramSettingsPageActivity {
         page.text(HihigramFeatureKeys.CUSTOM_WALLPAPER_URI,
                 getString(R.string.HihigramWallpaperImageUri),
                 getString(R.string.HihigramWallpaperUriHint), "");
-        page.action(getString(R.string.HihigramWallpaperPickImage),
-                getString(R.string.HihigramWallpaperPickImageAbout), R.drawable.msg_gallery,
-                a -> launchPicker(false));
+        page.action(getString(R.string.HihigramWallpaperPickImage), getString(R.string.HihigramWallpaperPickImageAbout), a -> launchPicker(false));
         page.text(HihigramFeatureKeys.CUSTOM_WALLPAPER_VIDEO_URI,
                 getString(R.string.HihigramWallpaperVideoUri),
                 getString(R.string.HihigramWallpaperUriHint), "");
-        page.action(getString(R.string.HihigramWallpaperPickVideo),
-                getString(R.string.HihigramWallpaperPickVideoAbout), R.drawable.msg_video,
-                a -> launchPicker(true));
+        page.action(getString(R.string.HihigramWallpaperPickVideo), getString(R.string.HihigramWallpaperPickVideoAbout), a -> launchPicker(true));
         page.numeric(HihigramFeatureKeys.CUSTOM_WALLPAPER_DIM,
                 getString(R.string.HihigramWallpaperDim),
                 getString(R.string.HihigramWallpaperDimAbout), "0");
@@ -50,8 +46,7 @@ public class HihigramWallpaperActivity extends HihigramSettingsPageActivity {
         page.text(HihigramFeatureKeys.SAVED_MESSAGES_CUSTOM_CHAT,
                 getString(R.string.HihigramWallpaperSavedChat),
                 getString(R.string.HihigramWallpaperSavedChatHint), "");
-        page.action(getString(R.string.HihigramWallpaperClear),
-                getString(R.string.HihigramWallpaperClearAbout), R.drawable.msg_delete, a -> {
+        page.action(getString(R.string.HihigramWallpaperClear), getString(R.string.HihigramWallpaperClearAbout), a -> {
                     HihigramPrefs.setString(HihigramFeatureKeys.CUSTOM_WALLPAPER_URI, "");
                     HihigramPrefs.setString(HihigramFeatureKeys.CUSTOM_WALLPAPER_VIDEO_URI, "");
                     HihigramWallpaperManager.clearPerChat();

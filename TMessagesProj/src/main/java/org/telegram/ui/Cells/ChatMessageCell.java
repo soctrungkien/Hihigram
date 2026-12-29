@@ -16188,9 +16188,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         String emoji = currentMessageObject.getDiceEmoji();
         int diceResult = currentMessageObject.getDiceValue();
         // 🎲: show the rolled number as an overlay on the animation itself.
-        lottieDrawable.setResultText("\uD83C\uDFB2".equals(emoji) && diceResult >= 1 && diceResult <= 6
-                && xyz.nextalone.nagram.NaConfig.INSTANCE.getShowDiceResultOverlay().Bool()
-                ? String.valueOf(diceResult) : null);
+        // Show the rolled value as a localized overlay for every supported dice emoji.
+        lottieDrawable.setResultText(xyz.nextalone.nagram.NaConfig.INSTANCE.getShowDiceResultOverlay().Bool()
+                ? org.telegram.messenger.hihigram.HihigramDice.describeDice(emoji, diceResult) : null);
         TLRPC.TL_messages_stickerSet stickerSet = MediaDataController.getInstance(currentAccount).getStickerSetByEmojiOrName(emoji);
         if (stickerSet == null) {
             MediaDataController.getInstance(currentAccount).loadStickersByEmojiOrName(emoji, true, true);
@@ -19497,6 +19497,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         if ((drawBackground || transitionParams.animateDrawBackground) && currentBackgroundDrawable != null && (currentPosition == null || isDrawSelectionBackground() && (currentMessageObject.isMusic() || currentMessageObject.isDocument())) && !(enterTransitionInProgress && !currentMessageObject.isVoice())) {
+            if (org.telegram.messenger.hihigram.HihigramBubbleBlur.shouldDraw() && currentBackgroundDrawable.getBounds() != null) {
+                org.telegram.messenger.hihigram.HihigramBubbleBlur.drawBackdrop(canvas,
+                        currentBackgroundDrawable.getBounds(), currentMessageObject.isOutOwner());
+            }
             float alphaInternal = this.alphaInternal;
             if (fromParent) {
                 alphaInternal *= getAlpha();

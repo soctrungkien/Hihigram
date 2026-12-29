@@ -1,8 +1,11 @@
 package org.telegram.ui.hihigram;
 
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.hihigram.HihigramMiscTweaks;
+import org.telegram.messenger.hihigram.HihigramOriginalNames;
 
 import tw.nekomimi.nekogram.hihigram.HihigramFeatureKeys;
 import tw.nekomimi.nekogram.hihigram.HihigramSettingsPageActivity;
@@ -39,13 +42,22 @@ public class HihigramMiscTweaksActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramMiscTweaksIpStrategyAbout),
                 new String[]{
                         LocaleController.getString(R.string.HihigramMiscTweaksIpSystem),
-                        "IPv4", "IPv6",
+                        LocaleController.getString(R.string.HihigramMiscTweaksIpV4),
+                        LocaleController.getString(R.string.HihigramMiscTweaksIpV6),
                         LocaleController.getString(R.string.HihigramMiscTweaksIpPreferV4),
                         LocaleController.getString(R.string.HihigramMiscTweaksIpPreferV6)
                 },
                 new String[]{"system", "ipv4", "ipv6", "prefer_ipv4", "prefer_ipv6"}, "system");
 
         page.header(LocaleController.getString(R.string.HihigramMiscTweaksBehaviorHeader));
+        page.toggle(HihigramFeatureKeys.ORIGINAL_NAMES_ENABLED,
+                LocaleController.getString(R.string.HihigramOriginalNamesTitle),
+                LocaleController.getString(R.string.HihigramOriginalNamesAbout), false);
+        page.action(LocaleController.getString(R.string.HihigramOriginalNamesClear),
+                LocaleController.getString(R.string.HihigramOriginalNamesClearAbout), a -> {
+                    HihigramOriginalNames.clear();
+                    toast(R.string.HihigramOriginalNamesCleared);
+                });
         page.toggle(HihigramFeatureKeys.MISC_FAKE_HIGH_PERFORMANCE,
                 LocaleController.getString(R.string.HihigramMiscTweaksFakePerformance), false);
         page.toggle(HihigramFeatureKeys.MISC_FORCE_VIDEO_REWIND,
@@ -66,9 +78,7 @@ public class HihigramMiscTweaksActivity extends HihigramSettingsPageActivity {
                 new String[]{"default", "profile", "menu"}, "default");
         page.text(HihigramFeatureKeys.MISC_DELETED_GIFTS,
                 LocaleController.getString(R.string.HihigramMiscTweaksDeletedGifts), "", "");
-        page.action(LocaleController.getString(R.string.HihigramMiscTweaksPreview),
-                LocaleController.getString(R.string.HihigramMiscTweaksPreviewAbout), R.drawable.msg_info,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramMiscTweaksPreview), LocaleController.getString(R.string.HihigramMiscTweaksPreviewAbout), a -> {
                     String text = LocaleController.formatString(R.string.HihigramMiscTweaksPreviewValue,
                             HihigramMiscTweaks.customGreat(), HihigramMiscTweaks.customPoor(),
                             HihigramMiscTweaks.customChannelLabel().isEmpty()
@@ -76,5 +86,13 @@ public class HihigramMiscTweaksActivity extends HihigramSettingsPageActivity {
                             HihigramMiscTweaks.customIpStrategy());
                     showMessage(LocaleController.getString(R.string.HihigramMiscTweaksPreview), text);
                 });
+    }
+
+    @Override
+    protected void onPreferenceChanged(String key) {
+        if (HihigramFeatureKeys.ORIGINAL_NAMES_ENABLED.equals(key)) {
+            getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces,
+                    MessagesController.UPDATE_MASK_NAME);
+        }
     }
 }

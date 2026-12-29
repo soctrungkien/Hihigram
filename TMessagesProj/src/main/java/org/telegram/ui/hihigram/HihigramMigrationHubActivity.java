@@ -45,9 +45,7 @@ public class HihigramMigrationHubActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramMigrationAutoBackup), true);
 
         page.header(LocaleController.getString(R.string.HihigramMigrationBundleHeader));
-        page.action(LocaleController.getString(R.string.HihigramMigrationExport),
-                LocaleController.getString(R.string.HihigramMigrationExportAbout), R.drawable.msg_share,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramMigrationExport), LocaleController.getString(R.string.HihigramMigrationExportAbout), a -> {
                     String bundle = HihigramMigrationHub.exportBundle();
                     if (bundle.isEmpty()) {
                         toast(R.string.HihigramMigrationExportFailed);
@@ -57,16 +55,12 @@ public class HihigramMigrationHubActivity extends HihigramSettingsPageActivity {
                     rebuild();
                     toast(R.string.HihigramMigrationExported);
                 });
-        page.action(LocaleController.getString(R.string.HihigramMigrationImport),
-                LocaleController.getString(R.string.HihigramMigrationImportAbout), R.drawable.msg_saved,
-                a -> promptText(getString(R.string.HihigramMigrationImport), clipboardText(), true, value -> {
+        page.action(LocaleController.getString(R.string.HihigramMigrationImport), LocaleController.getString(R.string.HihigramMigrationImportAbout), a -> promptText(getString(R.string.HihigramMigrationImport), clipboardText(), true, value -> {
                     boolean ok = HihigramMigrationHub.importBundle(value);
                     rebuild();
                     toast(ok ? R.string.HihigramMigrationImported : R.string.HihigramMigrationImportFailed);
                 }));
-        page.action(LocaleController.getString(R.string.HihigramMigrationRollback),
-                LocaleController.getString(R.string.HihigramMigrationRollbackAbout), R.drawable.msg_delete,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramMigrationRollback), LocaleController.getString(R.string.HihigramMigrationRollbackAbout), a -> {
                     boolean ok = HihigramMigrationHub.rollbackLastMigration();
                     rebuild();
                     toast(ok ? R.string.HihigramMigrationRollbackDone
@@ -77,19 +71,13 @@ public class HihigramMigrationHubActivity extends HihigramSettingsPageActivity {
         page.text(HihigramFeatureKeys.MIGRATION_AYU_DB_PATH,
                 LocaleController.getString(R.string.HihigramMigrationAyuPath),
                 LocaleController.getString(R.string.HihigramMigrationAyuPathAbout), "");
-        page.action(LocaleController.getString(R.string.HihigramMigrationAyuSuggest),
-                LocaleController.getString(R.string.HihigramMigrationAyuSuggestAbout), R.drawable.msg_info,
-                a -> showSuggestions());
-        page.action(LocaleController.getString(R.string.HihigramMigrationAyuInspect),
-                LocaleController.getString(R.string.HihigramMigrationAyuInspectAbout), R.drawable.msg_info,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramMigrationAyuSuggest), LocaleController.getString(R.string.HihigramMigrationAyuSuggestAbout), a -> showSuggestions());
+        page.action(LocaleController.getString(R.string.HihigramMigrationAyuInspect), LocaleController.getString(R.string.HihigramMigrationAyuInspectAbout), a -> {
                     HihigramMigrationHub.MergeReport report = HihigramMigrationHub.inspectAyuDb(
                             HihigramPrefs.getString(HihigramFeatureKeys.MIGRATION_AYU_DB_PATH, ""));
                     showMessage(LocaleController.getString(R.string.HihigramMigrationAyuInspect), report.message);
                 });
-        page.action(LocaleController.getString(R.string.HihigramMigrationAyuMerge),
-                LocaleController.getString(R.string.HihigramMigrationAyuMergeAbout), R.drawable.msg_settings,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramMigrationAyuMerge), LocaleController.getString(R.string.HihigramMigrationAyuMergeAbout), a -> {
                     final String path = HihigramPrefs.getString(HihigramFeatureKeys.MIGRATION_AYU_DB_PATH, "");
                     toast(R.string.HihigramMigrationAyuMergeStarted);
                     Utilities.globalQueue.postRunnable(() -> {

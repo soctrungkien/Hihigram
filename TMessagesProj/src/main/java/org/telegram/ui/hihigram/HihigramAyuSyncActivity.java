@@ -32,12 +32,8 @@ public class HihigramAyuSyncActivity extends HihigramSettingsPageActivity {
         page.toggle(HihigramFeatureKeys.AYU_SYNC_READ_STATE,
                 LocaleController.getString(R.string.HihigramP2AyuSyncReadState),
                 LocaleController.getString(R.string.HihigramP2AyuSyncReadStateAbout), false);
-        page.action(LocaleController.getString(R.string.HihigramP2AyuSyncPush),
-                LocaleController.getString(R.string.HihigramP2AyuSyncPushAbout), R.drawable.msg_send,
-                a -> sync(true));
-        page.action(LocaleController.getString(R.string.HihigramP2AyuSyncPull),
-                LocaleController.getString(R.string.HihigramP2AyuSyncPullAbout), R.drawable.msg_saved,
-                a -> sync(false));
+        page.action(LocaleController.getString(R.string.HihigramP2AyuSyncPush), LocaleController.getString(R.string.HihigramP2AyuSyncPushAbout), a -> sync(true));
+        page.action(LocaleController.getString(R.string.HihigramP2AyuSyncPull), LocaleController.getString(R.string.HihigramP2AyuSyncPullAbout), a -> sync(false));
 
         page.header(LocaleController.getString(R.string.HihigramP2AyuSyncWalHeader));
         page.toggle(HihigramFeatureKeys.AYU_SYNC_WAL,

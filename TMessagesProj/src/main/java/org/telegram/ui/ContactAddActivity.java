@@ -37,6 +37,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.ImageLoader;
 import org.telegram.messenger.ImageLocation;
@@ -100,6 +101,7 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
     private TextCell suggestPhoto;
     private TextCell setAvatarCell;
     private TextCell oldPhotoCell;
+    private TextCell resetNameCell;
     private TextCell suggestBirthday;
 
     private MessagesController.DialogPhotos dialogPhotos;
@@ -207,6 +209,7 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
                     if (firstNameField.getText().length() != 0) {
                         final TLRPC.User user = getMessagesController().getUser(user_id);
                         final TLRPC.UserFull userInfo = getMessagesController().getUserFull(user_id);
+                        org.telegram.messenger.hihigram.HihigramOriginalNames.remember(user);
                         user.first_name = firstNameField.getText().toString();
                         user.last_name = lastNameField.getText().toString();
                         user.contact = true;
@@ -469,6 +472,12 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
                         }, resourcesProvider).show();
             });
 
+            resetNameCell = new TextCell(context, resourcesProvider);
+            resetNameCell.setText(LocaleController.getString(R.string.HihigramResetOriginalName), false);
+            resetNameCell.setBackground(Theme.getSelectorDrawable(true, resourcesProvider));
+            resetNameCell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
+            resetNameCell.setOnClickListener(v -> resetOriginalName());
+
             suggestBirthday = new TextCell(context, resourcesProvider);
             suggestBirthday.setTextAndIcon(LocaleController.formatString(R.string.UserSuggestBirthday), R.drawable.menu_birthday, false);
             suggestBirthday.setBackground(Theme.getSelectorDrawable(true, resourcesProvider));
@@ -566,6 +575,7 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
             if (user != null && user.photo != null && user.photo.personal) {
                 items.add(UItem.asCustom(oldPhotoCell));
             }
+            items.add(UItem.asCustom(resetNameCell));
 
             items.add(UItem.asShadow(null));
             items.add(UItem.asButton(1, getString(R.string.DeleteContact)).red());
@@ -609,6 +619,54 @@ public class ContactAddActivity extends BaseFragment implements NotificationCent
                 }
             }, 200);
         }
+    }
+
+    private void resetOriginalName() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final TLRPC.User user = getMessagesController().getUser(user_id);
+        if (user == null) {
+            return;
+        }
+        final String[] original = org.telegram.messenger.hihigram.HihigramOriginalNames.get(user_id);
+        if (original == null) {
+            AlertsCreator.createSimpleAlert(getParentActivity(),
+                    getString(R.string.HihigramResetOriginalNameTitle),
+                    getString(R.string.HihigramResetOriginalNameNone),
+                    resourcesProvider).show();
+            return;
+        }
+        AlertsCreator.createSimpleAlert(getParentActivity(),
+                getString(R.string.HihigramResetOriginalNameTitle),
+                formatString(R.string.HihigramResetOriginalNameMessage,
+                        ContactsController.formatName(user.first_name, user.last_name)),
+                getString(R.string.Reset), () -> {
+                    TLRPC.User current = getMessagesController().getUser(user_id);
+                    if (current == null) {
+                        return;
+                    }
+                    current.first_name = original[0];
+                    current.last_name = original[1];
+                    current.contact = true;
+                    getMessagesController().putUser(current, false);
+                    TLRPC.TL_textWithEntities note = noteField != null ? noteField.getTextWithEntities() : null;
+                    getContactsController().addContact(current, note, false);
+                    if (firstNameField != null) {
+                        firstNameField.setText(original[0]);
+                    }
+                    if (lastNameField != null) {
+                        lastNameField.setText(original[1]);
+                    }
+                    if (firstNameField != null && firstNameField.editText != null) {
+                        AndroidUtilities.hideKeyboard(firstNameField.editText);
+                    }
+                    getNotificationCenter().postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_NAME);
+                    getNotificationCenter().postNotificationName(NotificationCenter.peerSettingsDidLoad, user_id);
+                    if (listView != null) {
+                        listView.adapter.update(true);
+                    }
+                }, resourcesProvider).show();
     }
 
     private void onItemClick(UItem item, View view, int position, float x, float y) {

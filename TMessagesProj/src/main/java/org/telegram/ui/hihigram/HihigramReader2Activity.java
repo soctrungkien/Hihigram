@@ -26,15 +26,9 @@ public class HihigramReader2Activity extends HihigramSettingsPageActivity {
         page.info(LocaleController.formatString(R.string.HihigramReader2BookmarkCount, bookmarks.size()));
 
         page.header(LocaleController.getString(R.string.HihigramReader2BookmarksHeader));
-        page.action(LocaleController.getString(R.string.HihigramReader2AddBookmark),
-                LocaleController.getString(R.string.HihigramReader2AddBookmarkAbout), R.drawable.msg_saved,
-                a -> addBookmark());
-        page.action(LocaleController.getString(R.string.HihigramReader2ShowBookmarks),
-                LocaleController.getString(R.string.HihigramReader2ShowBookmarksAbout), R.drawable.msg_info,
-                a -> showBookmarks());
-        page.action(LocaleController.getString(R.string.HihigramReader2RemoveBookmark),
-                LocaleController.getString(R.string.HihigramReader2RemoveBookmarkAbout), R.drawable.msg_delete,
-                a -> removeBookmark());
+        page.action(LocaleController.getString(R.string.HihigramReader2AddBookmark), LocaleController.getString(R.string.HihigramReader2AddBookmarkAbout), a -> addBookmark());
+        page.action(LocaleController.getString(R.string.HihigramReader2ShowBookmarks), LocaleController.getString(R.string.HihigramReader2ShowBookmarksAbout), a -> showBookmarks());
+        page.action(LocaleController.getString(R.string.HihigramReader2RemoveBookmark), LocaleController.getString(R.string.HihigramReader2RemoveBookmarkAbout), a -> removeBookmark());
 
         page.header(LocaleController.getString(R.string.HihigramReader2ReadingHeader));
         page.toggle(HihigramFeatureKeys.READER2_SPOILER_COLLAPSE,

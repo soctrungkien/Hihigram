@@ -7621,7 +7621,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         updateVisibleRows(0, false);
         updateProxyButton(false, true);
         updateStoriesVisibility(false);
-        if (NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool()) {
+        if (NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool() || org.telegram.messenger.hihigram.HihigramChatExtras.hideNewChatFabEnabled()) {
             floatingButtonHidden = true;
             updateFloatingButtonVisibility(true);
         }
@@ -9370,7 +9370,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean shouldShowFloatingButtons() {
-        return !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden);
+        return !(onlySelect && initialDialogsType != 10 || folderId != 0 || communityId != 0 || inPreviewMode || (searching && !onlySelect) || floatingButtonHidden || org.telegram.messenger.hihigram.HihigramChatExtras.hideNewChatFabEnabled());
     }
 
     private boolean shouldUseMainTabsStyleForFolders() {
@@ -11899,7 +11899,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private void hideFloatingButton(boolean hide) {
         final boolean hideTabsOnScroll = hide || rightSlidingDialogContainer.hasFragment();
 
-        if (NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool()) {
+        if (NaConfig.INSTANCE.getDisableDialogsFloatingButton().Bool() || org.telegram.messenger.hihigram.HihigramChatExtras.hideNewChatFabEnabled()) {
             floatingForceVisible = false;
             hide = true;
         }

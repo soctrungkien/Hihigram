@@ -83,6 +83,20 @@ public class UserNameResolver {
                     }
                     return;
                 }
+                final boolean numeric = AndroidUtilities.isNumeric(username);
+                final long uid = numeric ? org.telegram.messenger.hihigram.HihigramUid.parseUid(username) : 0;
+                if (uid > 0) {
+                    // A Telegram numeric id is accepted wherever a phone number is expected.
+                    org.telegram.messenger.hihigram.HihigramUid.resolve(currentAccount, uid, user -> {
+                        if (user != null) {
+                            resolvedCache.put(username, new CachedPeer(user.id));
+                        }
+                        for (int i = 0; i < finalConsumers.size(); i++) {
+                            finalConsumers.get(i).run(user != null ? user.id : null);
+                        }
+                    });
+                    return;
+                }
                 for (int i = 0; i < finalConsumers.size(); i++) {
                     finalConsumers.get(i).run(null);
                 }

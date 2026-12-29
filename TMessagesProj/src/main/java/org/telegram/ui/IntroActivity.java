@@ -296,7 +296,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         introLogoView = new ImageView(context);
         introLogoView.setScaleType(ImageView.ScaleType.FIT_CENTER);
         introLogoView.setContentDescription(LocaleController.getString(R.string.AppName));
-        introLogoView.setAlpha(0.55f);
+        introLogoView.setAlpha(1f);
         Bitmap introLogo = loadCircularLogo(dp(150));
         if (introLogo != null) {
             introLogoView.setImageBitmap(introLogo);
@@ -313,8 +313,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
                 bottomPages.setPageOffset(position, positionOffset);
                 if (introLogoView != null) {
-                    // Dim at rest, gone halfway through a swipe, back on the next page.
-                    introLogoView.setAlpha(0.55f * Math.abs((float) Math.cos(Math.PI * (position + positionOffset))));
+                    // The Hihigram mark belongs to the first page only and stays fully opaque there.
+                    float alpha = position == 0 ? 1f - Math.max(0f, Math.min(1f, positionOffset)) : 0f;
+                    introLogoView.setAlpha(alpha);
+                    introLogoView.setVisibility(alpha > 0.001f ? View.VISIBLE : View.INVISIBLE);
                 }
 
                 float width = viewPager.getMeasuredWidth();
@@ -328,6 +330,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             @Override
             public void onPageSelected(int i) {
                 currentViewPagerPage = i;
+                if (introLogoView != null) {
+                    introLogoView.setAlpha(i == 0 ? 1f : 0f);
+                    introLogoView.setVisibility(i == 0 ? View.VISIBLE : View.INVISIBLE);
+                }
             }
 
             @Override

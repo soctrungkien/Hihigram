@@ -46,11 +46,7 @@ public class HihigramFeed2Activity extends HihigramSettingsPageActivity {
         page.toggle(HihigramFeatureKeys.FEED_AUTO_MARK_READ,
                 LocaleController.getString(R.string.HihigramP2Feed2AutoMarkRead),
                 LocaleController.getString(R.string.HihigramP2Feed2AutoMarkReadAbout), false);
-        page.action(LocaleController.getString(R.string.HihigramP2Feed2Summary),
-                HihigramFeed2.describe(), R.drawable.msg_info,
-                a -> showMessage(LocaleController.getString(R.string.HihigramP2Feed2Summary), HihigramFeed2.describe()));
-        page.action(LocaleController.getString(R.string.HihigramP2Feed2Open),
-                LocaleController.getString(R.string.HihigramP2Feed2OpenAbout), R.drawable.msg_channel,
-                a -> a.presentFragment(new com.exteragram.messenger.feed.ui.FeedActivity()));
+        page.action(LocaleController.getString(R.string.HihigramP2Feed2Summary), HihigramFeed2.describe(), a -> showMessage(LocaleController.getString(R.string.HihigramP2Feed2Summary), HihigramFeed2.describe()));
+        page.action(LocaleController.getString(R.string.HihigramP2Feed2Open), LocaleController.getString(R.string.HihigramP2Feed2OpenAbout), a -> a.presentFragment(new com.exteragram.messenger.feed.ui.FeedActivity()));
     }
 }

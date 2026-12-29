@@ -125,7 +125,7 @@ public class MessageSettingsPreviewCell extends FrameLayout {
                                 getAvatarImage().getImageWidth(),
                                 getAvatarImage().getImageHeight()
                         );
-                        getAvatarImage().setRoundRadius((int) (getAvatarImage().getImageHeight() / 2f));
+                        getAvatarImage().setRoundRadius(org.telegram.messenger.AvatarCornerHelper.getAvatarRoundRadiusPx(getAvatarImage().getImageHeight()));
                         getAvatarImage().draw(canvas);
 
                         boolean onlineEnabled = NaConfig.INSTANCE.getShowOnlineStatus().Bool();

@@ -64,18 +64,14 @@ public class HihigramPlayer2Activity extends HihigramSettingsPageActivity {
         page.numeric(HihigramFeatureKeys.PLAYER2_SEEK_STEP,
                 LocaleController.getString(R.string.HihigramPlayer2SeekStep),
                 LocaleController.getString(R.string.HihigramPlayer2SeekStepAbout), "10");
-        page.action(LocaleController.getString(R.string.HihigramPlayer2Summary),
-                LocaleController.formatString(R.string.HihigramPlayer2SummaryValue,
+        page.action(LocaleController.getString(R.string.HihigramPlayer2Summary), LocaleController.formatString(R.string.HihigramPlayer2SummaryValue,
                         HihigramPlayer2.style(), HihigramPlayer2.decoder(),
-                        HihigramPlayer2.lyricsSize(), HihigramPlayer2.seekStep()),
-                R.drawable.msg_info,
-                a -> showMessage(LocaleController.getString(R.string.HihigramPlayer2Summary),
-                        "style=" + HihigramPlayer2.style()
-                                + "\ndecoder=" + HihigramPlayer2.decoder()
-                                + "\ncanvas=" + HihigramPlayer2.canvasStyle()
-                                + "\nlyricsSize=" + HihigramPlayer2.lyricsSize()
-                                + "\nseekStep=" + HihigramPlayer2.seekStep()
-                                + "\nparticles=" + HihigramPlayer2.particles()
-                                + "\nrhythm=" + HihigramPlayer2.rhythm()));
+                        HihigramPlayer2.lyricsSize(), HihigramPlayer2.seekStep()), a -> showMessage(LocaleController.getString(R.string.HihigramPlayer2Summary),
+                        LocaleController.formatString(R.string.HihigramPlayer2SummaryDetails,
+                                HihigramPlayer2.style(), HihigramPlayer2.decoder(),
+                                HihigramPlayer2.canvasStyle(), String.valueOf(HihigramPlayer2.lyricsSize()),
+                                String.valueOf(HihigramPlayer2.seekStep()),
+                                HihigramPlayer2.particles() ? getString(R.string.HihigramOn) : getString(R.string.HihigramOff),
+                                HihigramPlayer2.rhythm() ? getString(R.string.HihigramOn) : getString(R.string.HihigramOff))));
     }
 }

@@ -52077,6 +52077,13 @@ public class ChatActivity extends BaseFragment implements
                         user = getMessagesController().getUser(did);
                     }
                 }
+                if (user == null) {
+                    long uid = org.telegram.messenger.hihigram.HihigramUid.parseUid(PhoneFormat.stripExceptNumbers(phone));
+                    if (uid > 0) {
+                        org.telegram.messenger.hihigram.HihigramUid.resolve(currentAccount, uid, open::run);
+                        return;
+                    }
+                }
                 open.run(user);
             }));
             progress.onCancel(() -> getConnectionsManager().cancelRequest(reqId, true));

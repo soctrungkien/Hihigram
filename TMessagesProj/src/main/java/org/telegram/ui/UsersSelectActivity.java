@@ -123,6 +123,7 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
     private boolean searching;
     private LongSparseArray<GroupCreateSpan> selectedContacts = new LongSparseArray<>();
     private ArrayList<GroupCreateSpan> allSpans = new ArrayList<>();
+    private final ArrayList<Long> publicQuickOrder = new ArrayList<>();
     private GroupCreateSpan currentDeletingSpan;
 
     private int fieldY;
@@ -453,6 +454,7 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
         searchWas = false;
         allSpans.clear();
         selectedContacts.clear();
+        publicQuickOrder.clear();
         currentDeletingSpan = null;
 
         if (type == TYPE_AUTO_DELETE_EXISTING_CHATS) {
@@ -482,6 +484,8 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
                     adapter.checkAllAdministrated();
                 } else if (id == 3) {
                     adapter.checkAllForum();
+                } else if (id == 4) {
+                    adapter.checkAllPublic();
                 }
             }
         });
@@ -492,6 +496,7 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
             headerItem.setContentDescription(LocaleController.getString("AccDescrMoreOptions", R.string.AccDescrMoreOptions));
             headerItem.addSubItem(2, R.drawable.group_admin, LocaleController.getString("CheckAllAdministrated", R.string.CheckAllAdministrated));
             headerItem.addSubItem(3, R.drawable.msg_viewintopic, LocaleController.getString("CheckAllForum", R.string.CheckAllForum));
+            headerItem.addSubItem(4, R.drawable.msg2_chats_add, LocaleController.getString(R.string.HihigramAddPublicGroups));
         }
 
         fragmentView = new ViewGroup(context) {
@@ -1038,6 +1043,20 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
             }
             result.add(selectedContacts.keyAt(a));
         }
+        if (!publicQuickOrder.isEmpty()) {
+            ArrayList<Long> ordered = new ArrayList<>(result.size());
+            for (Long uid : publicQuickOrder) {
+                if (result.contains(uid) && !ordered.contains(uid)) {
+                    ordered.add(uid);
+                }
+            }
+            for (Long uid : result) {
+                if (!ordered.contains(uid)) {
+                    ordered.add(uid);
+                }
+            }
+            result = ordered;
+        }
         if (delegate != null) {
             delegate.didSelectChats(result, filterFlags);
         }
@@ -1205,6 +1224,40 @@ public class UsersSelectActivity extends BaseFragment implements NotificationCen
                         span.setOnClickListener(UsersSelectActivity.this);
                     }
                 }
+            }
+            updateHint();
+            AndroidUtilities.hideKeyboard(editText);
+            if (editText.length() > 0) {
+                editText.setText(null);
+            }
+            checkVisibleRows();
+        }
+
+        public void checkAllPublic() {
+            ArrayList<TLRPC.Chat> publicChats = new ArrayList<>();
+            for (Object object : contacts) {
+                if (object instanceof TLRPC.Chat) {
+                    TLRPC.Chat chat = (TLRPC.Chat) object;
+                    if (ChatObject.getPublicUsername(chat) != null && !ChatObject.isChannelAndNotMegaGroup(chat)) {
+                        publicChats.add(chat);
+                    }
+                }
+            }
+            publicChats.sort((a, b) -> Integer.compare(b.participants_count, a.participants_count));
+            publicQuickOrder.clear();
+            for (TLRPC.Chat chat : publicChats) {
+                publicQuickOrder.add(-chat.id);
+            }
+            for (TLRPC.Chat chat : publicChats) {
+                if (selectedCount >= 200) {
+                    break;
+                }
+                GroupCreateSpan span = new GroupCreateSpan(editText.getContext(), chat);
+                if (selectedContacts.indexOfKey(span.getUid()) >= 0) {
+                    continue;
+                }
+                spansContainer.addSpan(span, true);
+                span.setOnClickListener(UsersSelectActivity.this);
             }
             updateHint();
             AndroidUtilities.hideKeyboard(editText);

@@ -4773,6 +4773,15 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         }
         replyToMsg = pseudoReplySource;
 
+        if (!DialogObject.isEncryptedDialog(peer) && !TextUtils.isEmpty(message)) {
+            org.telegram.messenger.hihigram.HihigramChatExtras.MentionResult mentionResult =
+                    org.telegram.messenger.hihigram.HihigramChatExtras.mentionById(currentAccount, message, entities);
+            if (mentionResult != null) {
+                message = mentionResult.message;
+                entities = mentionResult.entities;
+            }
+        }
+
         String originalPath = null;
         if (params != null && params.containsKey("originalPath")) {
             originalPath = params.get("originalPath");

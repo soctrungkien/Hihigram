@@ -68,14 +68,12 @@ public class HihigramMenuEditorActivity extends HihigramSettingsPageActivity {
         page.header(LocaleController.getString(R.string.HihigramMenuEditorJsonHeader));
         page.multiline(HihigramFeatureKeys.MENU_EDITOR_JSON,
                 LocaleController.getString(R.string.HihigramMenuEditorJson), null, "");
-        page.action(LocaleController.getString(R.string.HihigramMenuEditorExport),
-                LocaleController.getString(R.string.HihigramMenuEditorExportAbout), R.drawable.msg_share, a -> {
+        page.action(LocaleController.getString(R.string.HihigramMenuEditorExport), LocaleController.getString(R.string.HihigramMenuEditorExportAbout), a -> {
                     HihigramPrefs.setString(HihigramFeatureKeys.MENU_EDITOR_JSON, HihigramMenuEditor.exportJson());
                     a.refresh();
                     toast(a, R.string.HihigramMenuEditorExported);
                 });
-        page.action(LocaleController.getString(R.string.HihigramMenuEditorImport),
-                LocaleController.getString(R.string.HihigramMenuEditorImportAbout), R.drawable.msg_settings, a -> {
+        page.action(LocaleController.getString(R.string.HihigramMenuEditorImport), LocaleController.getString(R.string.HihigramMenuEditorImportAbout), a -> {
                     boolean ok = HihigramMenuEditor.importJson(HihigramPrefs.getString(HihigramFeatureKeys.MENU_EDITOR_JSON, ""));
                     a.refresh();
                     toast(a, ok ? R.string.HihigramMenuEditorImported : R.string.HihigramMenuEditorImportFailed);

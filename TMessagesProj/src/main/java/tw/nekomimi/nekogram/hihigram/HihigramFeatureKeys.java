@@ -221,6 +221,12 @@ public final class HihigramFeatureKeys {
     public static final String PEER_BADGES_ENABLED = "HihigramPeerBadgesEnabled";
     public static final String PEER_BADGES_MASK = "HihigramPeerBadgesMask";
     public static final String PEER_BADGES_SURFACE = "HihigramPeerBadgesSurface";
+    public static final String LOCAL_BADGE_ENABLED = "HihigramLocalBadgeEnabled";
+    public static final String LOCAL_BADGE_SURFACE = "HihigramLocalBadgeSurface";
+    public static final String LOCAL_BADGE_PRESET = "HihigramLocalBadgePreset";
+    public static final String LOCAL_BADGE_LABEL = "HihigramLocalBadgeLabel";
+    public static final String LOCAL_BADGE_COLOR = "HihigramLocalBadgeColor";
+    public static final String LOCAL_BADGE_ALL_PEERS = "HihigramLocalBadgeAllPeers";
 
     // P2-4 Chat remarks
     public static final String CHAT_REMARKS_ENABLED = "HihigramChatRemarksEnabled";
@@ -438,6 +444,7 @@ public final class HihigramFeatureKeys {
     public static final String MENU2_REORDER = "HihigramMenu2Reorder";
     public static final String MENU2_PER_CHAT_TYPE = "HihigramMenu2PerChatType";
     public static final String MENU2_BLUR = "HihigramMenu2Blur";
+    public static final String BUBBLE_BLUR = "HihigramBubbleBlur";
     public static final String MENU2_SEARCH = "HihigramMenu2Search";
     public static final String MENU2_ORDER_CHAT = "HihigramMenu2OrderChat";
     public static final String MENU2_ORDER_MESSAGE = "HihigramMenu2OrderMessage";
@@ -469,6 +476,17 @@ public final class HihigramFeatureKeys {
     public static final String MIGRATION_DRY_RUN = "HihigramMigrationDryRun";
     public static final String MIGRATION_AUTO_BACKUP = "HihigramMigrationAutoBackup";
     public static final String MIGRATION_LAST_RESULT = "HihigramMigrationLastResult";
+
+    // Original profile names before a user is saved as a contact
+    public static final String ORIGINAL_NAMES_ENABLED = "HihigramOriginalNamesEnabled";
+    public static final String ORIGINAL_NAMES_MAP = "HihigramOriginalNamesMap";
+
+    // Fork extras (composer / chat list / profile)
+    public static final String PLAIN_TEXT_PASTE = "HihigramPlainTextPaste";
+    public static final String MENTION_BY_ID = "HihigramMentionById";
+    public static final String HIDE_NEW_CHAT_FAB = "HihigramHideNewChatFab";
+    public static final String COPY_PROFILE_NAME = "HihigramCopyProfileName";
+    public static final String DEFAULT_HIDE_FORWARD_SENDER = "HihigramDefaultHideForwardSender";
 
     // Shared internal/state keys
     public static final String VERSION_SEEN = "HihigramToolsVersionSeen";

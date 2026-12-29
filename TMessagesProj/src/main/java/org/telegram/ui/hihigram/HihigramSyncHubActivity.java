@@ -72,34 +72,22 @@ public class HihigramSyncHubActivity extends HihigramSettingsPageActivity {
                 LocaleController.getString(R.string.HihigramSyncHubReadStateToggleAbout), false);
 
         page.header(LocaleController.getString(R.string.HihigramSyncHubVersionsHeader));
-        page.action(LocaleController.getString(R.string.HihigramSyncHubSnapshot),
-                LocaleController.getString(R.string.HihigramSyncHubSnapshotAbout), R.drawable.msg_saved,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramSyncHubSnapshot), LocaleController.getString(R.string.HihigramSyncHubSnapshotAbout), a -> {
                     String payload = HihigramSyncBackup.createSnapshot("manual");
                     rebuild();
                     toast(!payload.isEmpty() ? R.string.HihigramSyncHubSnapshotCreated
                             : R.string.HihigramSyncHubSnapshotFailed);
                 });
-        page.action(LocaleController.getString(R.string.HihigramSyncHubRestoreLatest),
-                LocaleController.getString(R.string.HihigramSyncHubRestoreLatestAbout), R.drawable.msg_settings,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramSyncHubRestoreLatest), LocaleController.getString(R.string.HihigramSyncHubRestoreLatestAbout), a -> {
                     boolean ok = HihigramSyncBackup.restoreLatestSnapshot();
                     toast(ok ? R.string.HihigramSyncHubRestoreDone : R.string.HihigramSyncHubRestoreFailed);
                 });
-        page.action(LocaleController.getString(R.string.HihigramSyncHubVersions),
-                LocaleController.getString(R.string.HihigramSyncHubVersionsAbout), R.drawable.msg_info,
-                a -> showVersions());
+        page.action(LocaleController.getString(R.string.HihigramSyncHubVersions), LocaleController.getString(R.string.HihigramSyncHubVersionsAbout), a -> showVersions());
 
         page.header(LocaleController.getString(R.string.HihigramSyncHubTransferHeader));
-        page.action(LocaleController.getString(R.string.HihigramSyncHubUpload),
-                LocaleController.getString(R.string.HihigramSyncHubUploadAbout), R.drawable.msg_share,
-                a -> uploadBackup());
-        page.action(LocaleController.getString(R.string.HihigramSyncHubDownload),
-                LocaleController.getString(R.string.HihigramSyncHubDownloadAbout), R.drawable.msg_saved,
-                a -> downloadBackup());
-        page.action(LocaleController.getString(R.string.HihigramSyncHubExportReadState),
-                LocaleController.getString(R.string.HihigramSyncHubExportReadStateAbout), R.drawable.msg_share,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramSyncHubUpload), LocaleController.getString(R.string.HihigramSyncHubUploadAbout), a -> uploadBackup());
+        page.action(LocaleController.getString(R.string.HihigramSyncHubDownload), LocaleController.getString(R.string.HihigramSyncHubDownloadAbout), a -> downloadBackup());
+        page.action(LocaleController.getString(R.string.HihigramSyncHubExportReadState), LocaleController.getString(R.string.HihigramSyncHubExportReadStateAbout), a -> {
                     String json = HihigramSyncBackup.exportReadState(UserConfig.selectedAccount);
                     if (json.isEmpty()) {
                         toast(R.string.HihigramSyncHubReadStateEmpty);
@@ -108,22 +96,16 @@ public class HihigramSyncHubActivity extends HihigramSettingsPageActivity {
                         toast(R.string.HihigramSyncHubReadStateExported);
                     }
                 });
-        page.action(LocaleController.getString(R.string.HihigramSyncHubImportReadState),
-                LocaleController.getString(R.string.HihigramSyncHubImportReadStateAbout), R.drawable.msg_saved,
-                a -> importReadState());
+        page.action(LocaleController.getString(R.string.HihigramSyncHubImportReadState), LocaleController.getString(R.string.HihigramSyncHubImportReadStateAbout), a -> importReadState());
 
         page.header(LocaleController.getString(R.string.HihigramSyncHubQrHeader));
-        page.action(LocaleController.getString(R.string.HihigramSyncHubQrShow),
-                LocaleController.getString(R.string.HihigramSyncHubQrShowAbout), R.drawable.msg_qrcode,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramSyncHubQrShow), LocaleController.getString(R.string.HihigramSyncHubQrShowAbout), a -> {
                     String uri = HihigramSyncBackup.buildPairingUri();
                     HihigramPrefs.setString(HihigramFeatureKeys.SYNC_HUB_QR_PAIRING, uri);
                     AndroidUtilities.addToClipboard(uri);
                     showMessage(LocaleController.getString(R.string.HihigramSyncHubQrShow), uri);
                 });
-        page.action(LocaleController.getString(R.string.HihigramSyncHubQrImport),
-                LocaleController.getString(R.string.HihigramSyncHubQrImportAbout), R.drawable.msg_settings,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramSyncHubQrImport), LocaleController.getString(R.string.HihigramSyncHubQrImportAbout), a -> {
                     String initial = clipboardText();
                     promptText(getString(R.string.HihigramSyncHubQrImport), initial, true, value -> {
                         boolean ok = HihigramSyncBackup.importPairingUri(value);

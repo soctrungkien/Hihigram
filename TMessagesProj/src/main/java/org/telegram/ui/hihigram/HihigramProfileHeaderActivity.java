@@ -43,19 +43,13 @@ public class HihigramProfileHeaderActivity extends HihigramSettingsPageActivity 
                         LocaleController.getString(R.string.HihigramProfileHeaderSourceBoth)
                 },
                 new String[]{"id_estimate", "observed", "both"}, "id_estimate");
-        page.action(LocaleController.getString(R.string.HihigramProfileHeaderShowObserved),
-                LocaleController.getString(R.string.HihigramProfileHeaderShowObservedAbout), R.drawable.msg_info,
-                a -> showMessage(LocaleController.getString(R.string.HihigramProfileHeaderShowObserved),
+        page.action(LocaleController.getString(R.string.HihigramProfileHeaderShowObserved), LocaleController.getString(R.string.HihigramProfileHeaderShowObservedAbout), a -> showMessage(LocaleController.getString(R.string.HihigramProfileHeaderShowObserved),
                         HihigramProfileHeader.exportObserved()));
-        page.action(LocaleController.getString(R.string.HihigramProfileHeaderClearObserved),
-                LocaleController.getString(R.string.HihigramProfileHeaderClearObservedAbout), R.drawable.msg_delete,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramProfileHeaderClearObserved), LocaleController.getString(R.string.HihigramProfileHeaderClearObservedAbout), a -> {
                     HihigramProfileHeader.clearObserved();
                     toast(R.string.HihigramProfileHeaderObservedCleared);
                 });
-        page.action(LocaleController.getString(R.string.HihigramProfileHeaderPreview),
-                LocaleController.getString(R.string.HihigramProfileHeaderPreviewAbout), R.drawable.msg_edit,
-                a -> {
+        page.action(LocaleController.getString(R.string.HihigramProfileHeaderPreview), LocaleController.getString(R.string.HihigramProfileHeaderPreviewAbout), a -> {
                     String title = HihigramProfileHeader.customAppTitle();
                     String identity = HihigramProfileHeader.appIdentityName();
                     String text = LocaleController.formatString(R.string.HihigramProfileHeaderPreviewValue,

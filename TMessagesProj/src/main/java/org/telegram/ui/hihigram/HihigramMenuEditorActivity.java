@@ -35,6 +35,36 @@ public class HihigramMenuEditorActivity extends HihigramSettingsPageActivity {
         page.multiline(HihigramFeatureKeys.HIDDEN_DIALOG_MENU_ITEMS,
                 LocaleController.getString(R.string.HihigramMenuEditorDialog), null, "");
         page.info(LocaleController.getString(R.string.HihigramMenuEditorKeysInfo));
+        page.header(LocaleController.getString(R.string.HihigramMenu2Header));
+        page.info(LocaleController.getString(R.string.HihigramMenu2Info));
+        page.toggle(HihigramFeatureKeys.MENU2_REORDER,
+                LocaleController.getString(R.string.HihigramMenu2Reorder),
+                LocaleController.getString(R.string.HihigramMenu2ReorderAbout), false);
+        page.toggle(HihigramFeatureKeys.MENU2_PER_CHAT_TYPE,
+                LocaleController.getString(R.string.HihigramMenu2PerChatType),
+                LocaleController.getString(R.string.HihigramMenu2PerChatTypeAbout), false);
+        page.toggle(HihigramFeatureKeys.MENU2_BLUR,
+                LocaleController.getString(R.string.HihigramMenu2Blur),
+                LocaleController.getString(R.string.HihigramMenu2BlurAbout), false);
+        page.toggle(HihigramFeatureKeys.MENU2_SEARCH,
+                LocaleController.getString(R.string.HihigramMenu2Search),
+                LocaleController.getString(R.string.HihigramMenu2SearchAbout), true);
+        page.multiline(HihigramFeatureKeys.MENU2_ORDER_CHAT,
+                LocaleController.getString(R.string.HihigramMenu2OrderChat), "");
+        page.multiline(HihigramFeatureKeys.MENU2_ORDER_MESSAGE,
+                LocaleController.getString(R.string.HihigramMenu2OrderMessage), "");
+        page.choice(HihigramFeatureKeys.MENU2_ORDER_CHAT_TYPE,
+                LocaleController.getString(R.string.HihigramMenu2OrderChatType),
+                LocaleController.getString(R.string.HihigramMenu2OrderChatTypeAbout),
+                new String[]{
+                        LocaleController.getString(R.string.HihigramMenu2ChatTypeAll),
+                        LocaleController.getString(R.string.HihigramMenu2ChatTypePrivate),
+                        LocaleController.getString(R.string.HihigramMenu2ChatTypeGroup),
+                        LocaleController.getString(R.string.HihigramMenu2ChatTypeChannel),
+                        LocaleController.getString(R.string.HihigramMenu2ChatTypeBot)
+                },
+                new String[]{"all", "private", "group", "channel", "bot"}, "all");
+
         page.header(LocaleController.getString(R.string.HihigramMenuEditorJsonHeader));
         page.multiline(HihigramFeatureKeys.MENU_EDITOR_JSON,
                 LocaleController.getString(R.string.HihigramMenuEditorJson), null, "");

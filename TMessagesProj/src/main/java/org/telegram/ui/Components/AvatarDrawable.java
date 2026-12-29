@@ -60,6 +60,7 @@ public class AvatarDrawable extends Drawable {
     private boolean isProfile;
     private boolean drawDeleted;
     private int avatarType;
+    private long peerId;
     private float archivedAvatarProgress;
     private float scaleSize = 1f;
     private StringBuilder stringBuilder = new StringBuilder(5);
@@ -231,6 +232,7 @@ public class AvatarDrawable extends Drawable {
                     user.color != null ? UserObject.getColorId(user) : null,
                     UserObject.getPeerColorForAvatar(currentAccount, user)
             );
+            peerId = user.id;
             if (replaceBlockedMyInfo) {
                 setColor(0xFFBEBEBE);
             }
@@ -398,6 +400,7 @@ public class AvatarDrawable extends Drawable {
     public void setInfo(int currentAccount, TLRPC.Chat chat) {
         if (chat != null) {
             setInfo(chat.id, chat.title, null, null, chat != null && chat.color != null ? ChatObject.getColorId(chat) : null, ChatObject.getPeerColorForAvatar(currentAccount, chat));
+            peerId = -chat.id;
         }
     }
 
@@ -407,6 +410,7 @@ public class AvatarDrawable extends Drawable {
     public void setInfo(int currentAccount, TLRPC.ChatInvite chat) {
         if (chat != null) {
             setInfo(0, chat.title, null, null, chat.chat != null && chat.chat.color != null ? ChatObject.getColorId(chat.chat) : null, ChatObject.getPeerColorForAvatar(currentAccount, chat.chat));
+            peerId = 0;
         }
     }
 
@@ -450,6 +454,7 @@ public class AvatarDrawable extends Drawable {
     }
 
     public void setInfo(long id) {
+        peerId = id;
         invalidateTextLayout = true;
         hasGradient = true;
         hasAdvancedGradient = false;
@@ -469,6 +474,7 @@ public class AvatarDrawable extends Drawable {
     }
 
     public void setInfo(long id, String firstName, String lastName, String custom, Integer customColor, MessagesController.PeerColor profileColor, boolean advancedGradient) {
+        peerId = id;
         invalidateTextLayout = true;
         if (advancedGradient) {
             hasGradient = false;
@@ -816,6 +822,9 @@ public class AvatarDrawable extends Drawable {
             }
         }
         canvas.restore();
+        if (peerId != 0 && avatarType == AVATAR_TYPE_NORMAL && customIconDrawable == null && !isProfile && !drawDeleted) {
+            org.telegram.messenger.hihigram.HihigramPeerBadges.drawAvatarBadges(canvas, bounds, peerId);
+        }
     }
 
     @Override

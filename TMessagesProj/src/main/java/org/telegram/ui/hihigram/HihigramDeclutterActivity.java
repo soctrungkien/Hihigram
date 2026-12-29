@@ -68,6 +68,43 @@ public class HihigramDeclutterActivity extends HihigramSettingsPageActivity {
         page.toggle(HihigramFeatureKeys.HIDE_PREMIUM_EMOJI_SEARCH, org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterHidePremiumSearch), false);
         page.toggle(HihigramFeatureKeys.HIDE_PREMIUM_EMOJI_SUGGESTIONS, org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterHidePremiumSuggestions), false);
 
+        page.header(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterStudioHeader));
+        page.info(org.telegram.messenger.LocaleController.formatString(
+                R.string.HihigramDeclutterStudioStatus,
+                org.telegram.messenger.hihigram.HihigramDeclutterStudio.hiddenCount(),
+                org.telegram.messenger.hihigram.HihigramDeclutterStudio.totalCount(),
+                org.telegram.messenger.hihigram.HihigramDeclutterStudio.lastPreset()));
+        page.toggle(HihigramFeatureKeys.DECLUTTER_MINIMAL_MODE,
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterMinimalMode),
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterMinimalModeAbout), false);
+        page.toggle(HihigramFeatureKeys.DECLUTTER_HIDE_EXTRA_ADS,
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterHideExtraAds),
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterHideExtraAdsAbout), false);
+        page.toggle(HihigramFeatureKeys.DECLUTTER_HIDE_PREMIUM_CLUTTER,
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterHidePremiumClutter),
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterHidePremiumClutterAbout), false);
+        page.action(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterStudioMinimal),
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterStudioMinimalAbout),
+                R.drawable.msg_clear, a -> {
+                    org.telegram.messenger.hihigram.HihigramDeclutterStudio.applyMinimal();
+                    flash(a, R.string.HihigramDeclutterPresetApplied);
+                });
+        page.action(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterStudioPreview),
+                org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterStudioPreviewAbout),
+                R.drawable.msg_info, a -> {
+                    java.util.List<String> lines =
+                            org.telegram.messenger.hihigram.HihigramDeclutterStudio.previewLines();
+                    StringBuilder builder = new StringBuilder();
+                    for (String line : lines) {
+                        if (builder.length() > 0) {
+                            builder.append('\n');
+                        }
+                        builder.append(line);
+                    }
+                    showMessage(org.telegram.messenger.LocaleController.getString(
+                            R.string.HihigramDeclutterStudioPreview), builder.toString());
+                });
+
         page.header(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterPresetsHeader));
         page.action(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterPresetClean), org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterPresetCleanAbout), R.drawable.msg_clear, a -> {
             String[] keys = {
@@ -82,9 +119,7 @@ public class HihigramDeclutterActivity extends HihigramSettingsPageActivity {
                     HihigramFeatureKeys.HIDE_PROFILE_STARS, HihigramFeatureKeys.HIDE_PROFILE_BALANCE,
                     HihigramFeatureKeys.HIDE_PROFILE_SEND_MONEY, HihigramFeatureKeys.HIDE_ACTION_SEND_GIFT
             };
-            for (String key : keys) {
-                HihigramPrefs.setBool(key, true);
-            }
+            org.telegram.messenger.hihigram.HihigramDeclutterStudio.applyClean();
             flash(a, R.string.HihigramDeclutterPresetApplied);
         });
         page.action(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterPresetPrivacy), org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterPresetPrivacyAbout), R.drawable.msg_secret, a -> {
@@ -93,9 +128,7 @@ public class HihigramDeclutterActivity extends HihigramSettingsPageActivity {
             HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_PROFILE_BALANCE, true);
             HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_ACTION_LIVE_STREAM, true);
             HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_ACTION_ARCHIVED_STORIES, true);
-            HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_ACTION_REPORT, true);
-            HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_GREETING_BUTTON, true);
-            HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_ARTICLES_EDITOR, true);
+            org.telegram.messenger.hihigram.HihigramDeclutterStudio.applyPrivacy();
             flash(a, R.string.HihigramDeclutterPresetApplied);
         });
         page.action(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterPresetPerformance), org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterPresetPerformanceAbout), R.drawable.msg_theme, a -> {
@@ -103,8 +136,7 @@ public class HihigramDeclutterActivity extends HihigramSettingsPageActivity {
             HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_PREMIUM_EMOJI_KEYBOARD, true);
             HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_PREMIUM_EMOJI_RECENTS, true);
             HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_PREMIUM_EMOJI_SEARCH, true);
-            HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_PREMIUM_EMOJI_SUGGESTIONS, true);
-            HihigramPrefs.setBool(HihigramFeatureKeys.HIDE_TELEGRAM_AI_BUTTON, true);
+            org.telegram.messenger.hihigram.HihigramDeclutterStudio.applyPerformance();
             flash(a, R.string.HihigramDeclutterPresetApplied);
         });
         page.action(org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterReset), org.telegram.messenger.LocaleController.getString(R.string.HihigramDeclutterResetAbout), R.drawable.msg_delete, a -> {

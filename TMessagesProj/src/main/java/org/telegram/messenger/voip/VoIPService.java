@@ -4431,6 +4431,10 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 
 	@Override
 	public void onDestroy() {
+		try {
+			org.telegram.messenger.hihigram.HihigramCallRecorder.stop();
+		} catch (Throwable ignored) {
+		}
 		if (BuildVars.LOGS_ENABLED) {
 			FileLog.d("=============== VoIPService STOPPING ===============");
 		}
@@ -5113,6 +5117,15 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 		currentState = state;
 		if (currentState == STATE_ESTABLISHED) {
 			destroyConverting();
+			try {
+				org.telegram.messenger.hihigram.HihigramCallRecorder.startIfEnabled();
+			} catch (Throwable ignored) {
+			}
+		} else if (state == STATE_ENDED || state == STATE_HANGING_UP || state == STATE_FAILED || state == STATE_BUSY) {
+			try {
+				org.telegram.messenger.hihigram.HihigramCallRecorder.stop();
+			} catch (Throwable ignored) {
+			}
 		}
 		if (USE_CONNECTION_SERVICE && state == STATE_ESTABLISHED /*&& !wasEstablished*/ && systemCallConnection != null) {
 			systemCallConnection.setActive();

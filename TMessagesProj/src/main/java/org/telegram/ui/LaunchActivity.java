@@ -2305,6 +2305,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @SuppressLint("Range")
     private boolean handleIntentInternal(Intent intent, boolean isNew, boolean restore, boolean fromPassword, Browser.Progress progress, boolean rebuildFragments, boolean openedTelegram) {
+        try {
+            if (intent != null) {
+                String hihigramOpen = intent.getStringExtra("hihigram_open");
+                if (hihigramOpen != null) {
+                    org.telegram.messenger.hihigram.HihigramCommandPalette.setPendingDestination(hihigramOpen);
+                    intent.removeExtra("hihigram_open");
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         if (GiftInfoBottomSheet.handleIntent(intent, progress)) {
             return true;
         }
@@ -8283,6 +8293,14 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
+        try {
+            org.telegram.ui.ActionBar.BaseFragment hihigramFragment =
+                    org.telegram.messenger.hihigram.HihigramCommandPalette.consumePendingFragment();
+            if (hihigramFragment != null) {
+                presentFragment(hihigramFragment);
+            }
+        } catch (Throwable ignored) {
+        }
         updateCurrentConnectionState(currentAccount);
         if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
             PhotoViewer.getInstance().onResume();

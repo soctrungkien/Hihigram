@@ -46,6 +46,30 @@ public class HihigramCameraActivity extends HihigramSettingsPageActivity {
         page.toggle(HihigramFeatureKeys.CAMERA_GRID_ENABLED,
                 LocaleController.getString(R.string.HihigramCameraGrid),
                 LocaleController.getString(R.string.HihigramCameraGridAbout), false);
+        page.header(LocaleController.getString(R.string.HihigramCamera2Header));
+        page.info(LocaleController.getString(R.string.HihigramCamera2Info));
+        page.choice(HihigramFeatureKeys.CAMERA2_PRESET,
+                LocaleController.getString(R.string.HihigramCamera2Preset),
+                LocaleController.getString(R.string.HihigramCamera2PresetAbout),
+                new String[]{
+                        LocaleController.getString(R.string.HihigramCamera2PresetAuto),
+                        LocaleController.getString(R.string.HihigramCamera2PresetQuality),
+                        LocaleController.getString(R.string.HihigramCamera2PresetSpeed),
+                        LocaleController.getString(R.string.HihigramCamera2PresetLowLight)
+                },
+                new String[]{"auto", "quality", "speed", "low_light"}, "auto");
+        page.numeric(HihigramFeatureKeys.CAMERA2_ZOOM,
+                LocaleController.getString(R.string.HihigramCamera2Zoom),
+                LocaleController.getString(R.string.HihigramCamera2ZoomAbout), "1.0");
+        page.toggle(HihigramFeatureKeys.CAMERA2_FALLBACK_SAFE,
+                LocaleController.getString(R.string.HihigramCamera2FallbackSafe),
+                LocaleController.getString(R.string.HihigramCamera2FallbackSafeAbout), true);
+        page.toggle(HihigramFeatureKeys.CAMERA2_PRO_MODE,
+                LocaleController.getString(R.string.HihigramCamera2ProMode),
+                LocaleController.getString(R.string.HihigramCamera2ProModeAbout), false);
+        page.toggle(HihigramFeatureKeys.CAMERA2_HDR,
+                LocaleController.getString(R.string.HihigramCamera2Hdr),
+                LocaleController.getString(R.string.HihigramCamera2HdrAbout), false);
         page.info(LocaleController.getString(R.string.HihigramCameraEngineInfo));
         page.info(LocaleController.getString(R.string.HihigramCameraNotice));
     }

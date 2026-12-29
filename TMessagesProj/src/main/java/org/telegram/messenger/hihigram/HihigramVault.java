@@ -347,4 +347,155 @@ public final class HihigramVault {
     public static String exportJson(int account) {
         return exportPlainJson(account);
     }
+
+    // ---------------------------------------------------------------------
+    // Portable passphrase backup (PBKDF2-HMAC-SHA256 + AES-256-GCM)
+    // ---------------------------------------------------------------------
+
+    private static final String PORTABLE_FORMAT = "hihigram-portable-v1";
+    private static final int PORTABLE_ITERATIONS = 120000;
+    private static final int PORTABLE_SALT = 16;
+
+    private static byte[] derivePortableKey(String passphrase, byte[] salt, int iterations) throws Exception {
+        javax.crypto.SecretKeyFactory factory =
+                javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        javax.crypto.spec.PBEKeySpec spec = new javax.crypto.spec.PBEKeySpec(
+                passphrase.toCharArray(), salt, iterations, 256);
+        byte[] key = factory.generateSecret(spec).getEncoded();
+        spec.clearPassword();
+        return key;
+    }
+
+    /**
+     * Exports the whole vault (all accounts) encrypted with a user passphrase so
+     * it can be restored on another device. Returns an empty string on failure.
+     */
+    public static String exportPortable(String passphrase) {
+        if (TextUtils.isEmpty(passphrase)) {
+            return "";
+        }
+        synchronized (LOCK) {
+            try {
+                JSONArray array = readArray();
+                byte[] salt = new byte[PORTABLE_SALT];
+                new java.security.SecureRandom().nextBytes(salt);
+                byte[] keyBytes = derivePortableKey(passphrase, salt, PORTABLE_ITERATIONS);
+                javax.crypto.SecretKey key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
+                javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key);
+                byte[] iv = cipher.getIV();
+                byte[] encrypted = cipher.doFinal(array.toString().getBytes(StandardCharsets.UTF_8));
+                JSONObject output = new JSONObject();
+                output.put("format", PORTABLE_FORMAT);
+                output.put("kdf", "PBKDF2WithHmacSHA256");
+                output.put("iterations", PORTABLE_ITERATIONS);
+                output.put("salt", Base64.encodeToString(salt, Base64.NO_WRAP));
+                output.put("iv", Base64.encodeToString(iv, Base64.NO_WRAP));
+                output.put("data", Base64.encodeToString(encrypted, Base64.NO_WRAP));
+                output.put("entries", array.length());
+                return output.toString();
+            } catch (Exception e) {
+                FileLog.e(e);
+                return "";
+            }
+        }
+    }
+
+    /** Encrypts an arbitrary JSON payload with the same portable envelope. */
+    public static String encryptPortable(String json, String passphrase) {
+        if (TextUtils.isEmpty(passphrase) || json == null) {
+            return "";
+        }
+        try {
+            byte[] salt = new byte[PORTABLE_SALT];
+            new java.security.SecureRandom().nextBytes(salt);
+            byte[] keyBytes = derivePortableKey(passphrase, salt, PORTABLE_ITERATIONS);
+            javax.crypto.SecretKey key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.ENCRYPT_MODE, key);
+            byte[] encrypted = cipher.doFinal(json.getBytes(StandardCharsets.UTF_8));
+            JSONObject output = new JSONObject();
+            output.put("format", PORTABLE_FORMAT);
+            output.put("kdf", "PBKDF2WithHmacSHA256");
+            output.put("iterations", PORTABLE_ITERATIONS);
+            output.put("salt", Base64.encodeToString(salt, Base64.NO_WRAP));
+            output.put("iv", Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP));
+            output.put("data", Base64.encodeToString(encrypted, Base64.NO_WRAP));
+            return output.toString();
+        } catch (Exception e) {
+            FileLog.e(e);
+            return "";
+        }
+    }
+
+    /** Decrypts a portable envelope created by {@link #encryptPortable(String, String)}. */
+    public static String decryptPortable(String payload, String passphrase) {
+        if (TextUtils.isEmpty(payload) || TextUtils.isEmpty(passphrase)) {
+            return null;
+        }
+        try {
+            JSONObject object = new JSONObject(payload.trim());
+            if (!PORTABLE_FORMAT.equals(object.optString("format"))) {
+                return null;
+            }
+            int iterations = object.optInt("iterations", PORTABLE_ITERATIONS);
+            if (iterations < 10000 || iterations > 2000000) {
+                return null;
+            }
+            byte[] salt = Base64.decode(object.getString("salt"), Base64.DEFAULT);
+            byte[] iv = Base64.decode(object.getString("iv"), Base64.DEFAULT);
+            byte[] data = Base64.decode(object.getString("data"), Base64.DEFAULT);
+            byte[] keyBytes = derivePortableKey(passphrase, salt, iterations);
+            javax.crypto.SecretKey key = new javax.crypto.spec.SecretKeySpec(keyBytes, "AES");
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key,
+                    new GCMParameterSpec(128, iv));
+            return new String(cipher.doFinal(data), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean importPortable(String payload, String passphrase) {
+        if (TextUtils.isEmpty(passphrase)) {
+            return false;
+        }
+        String plain = decryptPortable(payload, passphrase);
+        if (plain == null) {
+            return false;
+        }
+        synchronized (LOCK) {
+            try {
+                JSONArray incoming = new JSONArray(plain);
+                // Merge by (type, account, dialogId, messageId, date) to keep both devices' history.
+                JSONArray current = readArray();
+                java.util.HashSet<String> keys = new java.util.HashSet<>();
+                for (int i = 0; i < current.length(); i++) {
+                    JSONObject o = current.optJSONObject(i);
+                    if (o != null) {
+                        keys.add(identity(o));
+                    }
+                }
+                for (int i = 0; i < incoming.length(); i++) {
+                    JSONObject o = incoming.optJSONObject(i);
+                    if (o != null && keys.add(identity(o))) {
+                        current.put(o);
+                    }
+                }
+                while (current.length() > MAX_ENTRIES) {
+                    current.remove(0);
+                }
+                return writeArray(current);
+            } catch (Exception e) {
+                FileLog.e(e);
+                return false;
+            }
+        }
+    }
+
+    private static String identity(JSONObject o) {
+        return o.optString("type", "deleted") + "|" + o.optInt("account", 0) + "|"
+                + o.optLong("dialogId", 0) + "|" + o.optInt("messageId", 0) + "|"
+                + o.optLong("date", 0);
+    }
 }

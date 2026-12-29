@@ -3,6 +3,7 @@ package org.telegram.ui.hihigram;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.widget.Toast;
 
 import org.telegram.messenger.ApplicationLoader;
@@ -14,6 +15,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.hihigram.HihigramBiometricGate;
 import org.telegram.messenger.hihigram.HihigramPrivacyCenter;
 import org.telegram.messenger.hihigram.HihigramScreenPrivacy;
+import org.telegram.messenger.hihigram.HihigramUnifiedPrivacy;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.DialogsActivity;
@@ -23,6 +25,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 import tw.nekomimi.nekogram.hihigram.HihigramFeatureKeys;
+import tw.nekomimi.nekogram.hihigram.HihigramPrefs;
 import tw.nekomimi.nekogram.hihigram.HihigramSettingsPageActivity;
 import tw.nekomimi.nekogram.settings.HihigramSecurityActivity;
 import tw.nekomimi.nekogram.settings.NekoPasscodeSettingsActivity;
@@ -123,6 +126,93 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
                 getString(R.string.HihigramPrivacyCenterOpenPasscodeGateAbout), R.drawable.msg_permissions,
                 a -> a.presentFragment(PasscodeActivity.determineOpenFragment()));
 
+        page.header(getString(R.string.HihigramPrivacyCenterPresetHeader));
+        page.info(LocaleController.formatString(R.string.HihigramPrivacyCenterPresetStatus,
+                HihigramUnifiedPrivacy.getPreset(), HihigramUnifiedPrivacy.statusSummary()));
+        page.action(getString(R.string.HihigramPrivacyCenterPresetBalanced),
+                getString(R.string.HihigramPrivacyCenterPresetBalancedAbout), R.drawable.msg_secret,
+                a -> {
+                    HihigramUnifiedPrivacy.applyBalanced();
+                    HihigramUnifiedPrivacy.applyGhostLink();
+                    HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
+                    a.rebuild();
+                    toast(R.string.HihigramPrivacyCenterPresetApplied);
+                });
+        page.action(getString(R.string.HihigramPrivacyCenterPresetMaximum),
+                getString(R.string.HihigramPrivacyCenterPresetMaximumAbout), R.drawable.msg_permissions,
+                a -> {
+                    HihigramUnifiedPrivacy.applyMaximum();
+                    HihigramUnifiedPrivacy.applyGhostLink();
+                    HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
+                    a.rebuild();
+                    toast(R.string.HihigramPrivacyCenterPresetApplied);
+                });
+        page.toggle(HihigramFeatureKeys.PRIVACY_BIOMETRIC_UNLOCK,
+                getString(R.string.HihigramPrivacyCenterBiometricUnlock),
+                getString(R.string.HihigramPrivacyCenterBiometricUnlockAbout), false);
+        page.toggle(HihigramFeatureKeys.PRIVACY_PASSPHRASE_VAULT,
+                getString(R.string.HihigramPrivacyCenterPassphraseVault),
+                getString(R.string.HihigramPrivacyCenterPassphraseVaultAbout), false);
+        page.toggle(HihigramFeatureKeys.PRIVACY_PORTABLE_BACKUP,
+                getString(R.string.HihigramPrivacyCenterPortableBackup),
+                getString(R.string.HihigramPrivacyCenterPortableBackupAbout), true);
+        page.toggle(HihigramFeatureKeys.PRIVACY_GHOST_LINK,
+                getString(R.string.HihigramPrivacyCenterGhostLink),
+                getString(R.string.HihigramPrivacyCenterGhostLinkAbout), false);
+        page.toggle(HihigramFeatureKeys.PRIVACY_SCREENSHOT_GUARD,
+                getString(R.string.HihigramPrivacyCenterScreenshotGuard),
+                getString(R.string.HihigramPrivacyCenterScreenshotGuardAbout), false);
+        page.numeric(HihigramFeatureKeys.PRIVACY_APP_LOCK_TIMEOUT,
+                getString(R.string.HihigramPrivacyCenterAppLockTimeout),
+                getString(R.string.HihigramPrivacyCenterAppLockTimeoutAbout), "5");
+        page.action(getString(R.string.HihigramPrivacyCenterPortableExport),
+                getString(R.string.HihigramPrivacyCenterPortableExportAbout), R.drawable.msg_share,
+                a -> promptText(getString(R.string.HihigramPrivacyCenterPortableExport),
+                        HihigramPrefs.getString(HihigramFeatureKeys.BACKUP_HUB_PASSPHRASE, ""),
+                        false, value -> {
+                            String pass = value == null ? "" : value.trim();
+                            if (pass.length() < 4) {
+                                toast(R.string.HihigramPrivacyCenterPortablePassShort);
+                                return;
+                            }
+                            String payload = HihigramUnifiedPrivacy.exportPortableBackup(pass);
+                            if (TextUtils.isEmpty(payload)) {
+                                toast(R.string.HihigramPrivacyCenterPortableExportFailed);
+                                return;
+                            }
+                            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                                    getParentActivity().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                            if (clipboard != null) {
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("backup", payload));
+                            }
+                            toast(R.string.HihigramPrivacyCenterPortableExported);
+                        }));
+        page.action(getString(R.string.HihigramPrivacyCenterPortableImport),
+                getString(R.string.HihigramPrivacyCenterPortableImportAbout), R.drawable.msg_saved,
+                a -> {
+                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                            getParentActivity().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                    String initial = "";
+                    if (clipboard != null && clipboard.hasPrimaryClip() && clipboard.getPrimaryClip() != null
+                            && clipboard.getPrimaryClip().getItemCount() > 0) {
+                        CharSequence text = clipboard.getPrimaryClip().getItemAt(0).coerceToText(getParentActivity());
+                        initial = text == null ? "" : text.toString();
+                    }
+                    final String payload = initial;
+                    promptText(getString(R.string.HihigramPrivacyCenterPortableImport), payload, true, value -> {
+                        promptText(getString(R.string.HihigramPrivacyCenterPortableImport),
+                                HihigramPrefs.getString(HihigramFeatureKeys.BACKUP_HUB_PASSPHRASE, ""),
+                                false, pass -> {
+                                    boolean ok = HihigramUnifiedPrivacy.importPortableBackup(
+                                            value == null ? "" : value.trim(),
+                                            pass == null ? "" : pass.trim());
+                                    a.rebuild();
+                                    toast(ok ? R.string.HihigramPrivacyCenterPortableImported
+                                            : R.string.HihigramPrivacyCenterPortableImportFailed);
+                                });
+                    });
+                });
+
         page.header(getString(R.string.HihigramPrivacyCenterExtraHeader));
         page.toggle(HihigramFeatureKeys.FORCE_HIDE_LOCK_SCREEN_POPUP,
                 getString(R.string.HihigramPrivacyCenterHideLockPopup),
@@ -140,6 +230,13 @@ public class HihigramPrivacyCenterActivity extends HihigramSettingsPageActivity 
                 || HihigramFeatureKeys.SCREEN_PRIVACY_CHATS.equals(key)
                 || HihigramFeatureKeys.SCREEN_PRIVACY_SETTINGS.equals(key)
                 || HihigramFeatureKeys.SCREEN_PRIVACY_MEDIA.equals(key)) {
+            HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
+        }
+        if (HihigramFeatureKeys.PRIVACY_GHOST_LINK.equals(key)) {
+            HihigramUnifiedPrivacy.applyGhostLink();
+        }
+        if (HihigramFeatureKeys.PRIVACY_SCREENSHOT_GUARD.equals(key)
+                || HihigramFeatureKeys.SCREEN_PRIVACY_ALL.equals(key)) {
             HihigramScreenPrivacy.applyFor(getParentActivity(), HihigramScreenPrivacy.CATEGORY_SETTINGS);
         }
         if (HihigramFeatureKeys.HIDE_ARCHIVE_FROM_CHATS.equals(key)

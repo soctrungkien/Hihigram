@@ -69,7 +69,9 @@ import com.google.common.collect.Lists;
 import com.exteragram.messenger.notifications.AccountNotifications;
 import com.exteragram.messenger.notifications.NotificationAvatars;
 
+import org.telegram.messenger.hihigram.HihigramAutomation;
 import org.telegram.messenger.hihigram.HihigramDeclutter;
+import org.telegram.messenger.hihigram.HihigramGlyph;
 import org.telegram.messenger.hihigram.HihigramNotificationRules;
 import org.telegram.messenger.hihigram.HihigramPrivacyCenter;
 import org.telegram.messenger.hihigram.KeywordReminders;
@@ -1525,6 +1527,7 @@ public class NotificationsController extends BaseController implements Notificat
                     popupArrayAdd.removeAll(popupArrayRemove);
                     continue;
                 }
+                HihigramAutomation.handleIncoming(currentAccount, messageObject);
                 if (messageObject.messageOwner != null && (messageObject.isImportedForward() ||
                         messageObject.messageOwner.action instanceof TLRPC.TL_messageActionSetMessagesTTL ||
                         messageObject.messageOwner.silent && (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionContactSignUp || messageObject.messageOwner.action instanceof TLRPC.TL_messageActionUserJoined)) ||
@@ -2052,6 +2055,7 @@ public class NotificationsController extends BaseController implements Notificat
                     if (!localRules.shouldAllow(messageObject) || hihigramSuppressNotification(messageObject)) {
                         continue;
                     }
+                    HihigramAutomation.handleIncoming(currentAccount, messageObject);
                     long dialog_id = messageObject.getDialogId();
                     long original_dialog_id = dialog_id;
                     long topicId = getPushTopicId(messageObject);
@@ -2133,6 +2137,7 @@ public class NotificationsController extends BaseController implements Notificat
                             || hihigramSuppressNotification(messageObject)) {
                         continue;
                     }
+                    HihigramAutomation.handleIncoming(currentAccount, messageObject);
                     if (messageObject.isReactionPush && pendingReadReactionsSession == session) {
                         for (Pair<Long, HashSet<Integer>> pending : pendingReadReactions) {
                             if (matchesReadReaction(messageObject, pending)) {
@@ -5215,7 +5220,7 @@ public class NotificationsController extends BaseController implements Notificat
                     .setGroupSummary(true)
                     .setShowWhen(true)
                     .setWhen(((long) lastMessageObject.messageOwner.date) * 1000)
-                    .setColor(NekoXConfig.getNotificationColor());
+                    .setColor(HihigramGlyph.notificationColorOrDefault(NekoXConfig.getNotificationColor()));
 
             long[] vibrationPattern = null;
             Uri sound = null;
@@ -6262,7 +6267,7 @@ public class NotificationsController extends BaseController implements Notificat
                     .setContentText(text.toString())
                     .setAutoCancel(true)
                     .setNumber(dialogKey.story ? storyPushMessages.size() : messageObjects.size())
-                    .setColor(NekoXConfig.getNotificationColor())
+                    .setColor(HihigramGlyph.notificationColorOrDefault(NekoXConfig.getNotificationColor()))
                     .setGroupSummary(false)
                     .setWhen(date)
                     .setShowWhen(true)

@@ -36,6 +36,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.ShareBroadcastReceiver;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.hihigram.HihigramLinkCleaner;
+import org.telegram.messenger.hihigram.HihigramLinkShield;
 import org.telegram.messenger.support.customtabs.CustomTabsCallback;
 import org.telegram.messenger.support.customtabs.CustomTabsClient;
 import org.telegram.messenger.support.customtabs.CustomTabsIntent;
@@ -387,6 +388,13 @@ public class Browser {
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
+            }
+            final String cleanScheme2 = uri.getScheme();
+            if (("http".equalsIgnoreCase(cleanScheme2) || "https".equalsIgnoreCase(cleanScheme2))
+                    && !HihigramLinkShield.isNetworkAllowed(context)) {
+                Toast.makeText(context, LocaleController.getString(R.string.HihigramLinkShieldNetworkBlocked),
+                        Toast.LENGTH_SHORT).show();
+                return;
             }
         }
         final int currentAccount = UserConfig.selectedAccount;

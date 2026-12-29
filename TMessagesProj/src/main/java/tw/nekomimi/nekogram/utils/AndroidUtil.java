@@ -128,6 +128,12 @@ public class AndroidUtil {
     }
 
     public static void disableHapticFeedback(View view) {
+        if (org.telegram.messenger.hihigram.HihigramSystemTweaks.disableHaptic() && view != null) {
+            try {
+                view.setHapticFeedbackEnabled(false);
+            } catch (Throwable ignored) {
+            }
+        }
         if (view != null) {
             view.setHapticFeedbackEnabled(false);
             if (view instanceof ViewGroup group) {

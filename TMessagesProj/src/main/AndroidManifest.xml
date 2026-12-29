@@ -1162,6 +1162,17 @@
 
         <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
 
+        <service
+            android:name="org.telegram.ui.hihigram.HihigramQuickTileService"
+            android:label="@string/HihigramP2QsTileLabel"
+            android:icon="@drawable/msg_secret"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
     </application>
 
 </manifest>

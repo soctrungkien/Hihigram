@@ -11865,6 +11865,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else if (user.status != null) {
                         sort = user.status.expires;
                     }
+                    if (org.telegram.messenger.hihigram.HihigramProfileHeader.groupContactsFirst()
+                            && user.contact && !user.self && !user.bot) {
+                        sort = Math.max(sort, currentTime + 1000);
+                    }
                 }
                 sortNum.add(sort);
             }
@@ -13094,6 +13098,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else {
                 isOnline[0] = false;
                 newString2 = LocaleController.formatUserStatus(currentAccount, user, isOnline, shortStatus ? new boolean[1] : null);
+                try {
+                    org.telegram.messenger.hihigram.HihigramProfileHeader.observeUser(user.id,
+                            user.status == null ? 0 : user.status.expires);
+                    if (!isOnline[0]) {
+                        String hihigramFallback = org.telegram.messenger.hihigram.HihigramProfileHeader
+                                .lastSeenFallback(user);
+                        if (!android.text.TextUtils.isEmpty(hihigramFallback)) {
+                            newString2 = hihigramFallback;
+                        }
+                    }
+                } catch (Throwable ignored) {
+                }
                 hiddenStatusButton = user != null && !isOnline[0] && !getUserConfig().isPremium() && user.status != null && (user.status instanceof TLRPC.TL_userStatusRecently || user.status instanceof TLRPC.TL_userStatusLastMonth || user.status instanceof TLRPC.TL_userStatusLastWeek) && user.status.by_me;
                 if (onlineTextView != null && !mediaHeaderVisible) {
                     int key = isOnline[0] && peerColor == null ? Theme.key_profile_status : Theme.key_actionBarDefaultSubtitle;

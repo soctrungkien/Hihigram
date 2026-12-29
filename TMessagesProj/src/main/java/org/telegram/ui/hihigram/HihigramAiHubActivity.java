@@ -19,6 +19,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import java.util.List;
 
 import tw.nekomimi.nekogram.hihigram.HihigramFeatureKeys;
+import tw.nekomimi.nekogram.hihigram.HihigramPrefs;
 import tw.nekomimi.nekogram.hihigram.HihigramSettingsPageActivity;
 import tw.nekomimi.nekogram.llm.net.OpenAICompatClient;
 import tw.nekomimi.nekogram.settings.NekoTranslatorSettingsActivity;
@@ -129,6 +130,40 @@ public class HihigramAiHubActivity extends HihigramSettingsPageActivity {
                 getString(R.string.HihigramAiHubSttPromptTitle),
                 getString(R.string.HihigramAiHubSttPromptAbout),
                 "");
+
+        page.header(getString(R.string.HihigramAiHubUnifiedHeader));
+        page.info(getString(R.string.HihigramAiHubUnifiedInfo));
+        page.text(HihigramFeatureKeys.AI_PROVIDER,
+                getString(R.string.HihigramAiHubUnifiedProvider),
+                getString(R.string.HihigramAiHubUnifiedProviderAbout), "");
+        page.text(HihigramFeatureKeys.AI_MODEL_NAME,
+                getString(R.string.HihigramAiHubUnifiedModel),
+                getString(R.string.HihigramAiHubUnifiedModelAbout), "");
+        page.multiline(HihigramFeatureKeys.AI_SUMMARY_PROMPT,
+                getString(R.string.HihigramAiHubUnifiedSummaryPrompt),
+                getString(R.string.HihigramAiHubUnifiedSummaryPromptAbout), "");
+        page.toggle(HihigramFeatureKeys.AI_AUTO_SUMMARY,
+                getString(R.string.HihigramAiHubUnifiedAutoSummary),
+                getString(R.string.HihigramAiHubUnifiedAutoSummaryAbout), false);
+        page.text(HihigramFeatureKeys.AI_STT_LANGUAGE,
+                getString(R.string.HihigramAiHubUnifiedSttLanguage),
+                getString(R.string.HihigramAiHubUnifiedSttLanguageAbout), "");
+        page.text(HihigramFeatureKeys.AI_MCP_TOOLS,
+                getString(R.string.HihigramAiHubUnifiedMcpTools),
+                getString(R.string.HihigramAiHubUnifiedMcpToolsAbout), "");
+        page.text(HihigramFeatureKeys.AI_QUOTE_TEMPLATE,
+                getString(R.string.HihigramAiHubUnifiedQuoteTemplate),
+                getString(R.string.HihigramAiHubUnifiedQuoteTemplateAbout), "");
+        page.action(getString(R.string.HihigramAiHubUnifiedHistory),
+                getString(R.string.HihigramAiHubUnifiedHistoryAbout), R.drawable.msg_info,
+                a -> showTextDialog(getString(R.string.HihigramAiHubUnifiedHistory),
+                        HihigramPrefs.getString(HihigramFeatureKeys.AI_HISTORY_JSON, "[]"), true));
+        page.action(getString(R.string.HihigramAiHubUnifiedClearHistory),
+                getString(R.string.HihigramAiHubUnifiedClearHistoryAbout), R.drawable.msg_delete,
+                a -> {
+                    HihigramPrefs.setString(HihigramFeatureKeys.AI_HISTORY_JSON, "[]");
+                    toast(R.string.HihigramAiHubUnifiedHistoryCleared);
+                });
 
         page.header(getString(R.string.HihigramAiHubActionsHeader));
         page.action(getString(R.string.HihigramAiHubTestConfigTitle),

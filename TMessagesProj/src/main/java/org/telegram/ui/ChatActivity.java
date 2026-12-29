@@ -22968,7 +22968,8 @@ public class ChatActivity extends BaseFragment implements
         } else if (chatMode == MODE_PINNED) {
             avatarContainer.setTitle(LocaleController.formatPluralString("PinnedMessagesCount", getPinnedMessagesCount()));
         } else if (currentChat != null) {
-            avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title)), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
+            avatarContainer.setTitle(org.telegram.messenger.hihigram.HihigramChatRemarks.decorateTitle(dialog_id,
+                    AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(currentChat.title))), currentChat.scam, currentChat.fake, currentChat.verified, false, currentChat.emoji_status, animated);
         } else if (currentUser != null) {
             if (currentUser.self) {
                 avatarContainer.setTitle(LocaleController.getString(R.string.SavedMessages));
@@ -22980,10 +22981,12 @@ public class ChatActivity extends BaseFragment implements
                 if (!TextUtils.isEmpty(currentUser.phone)) {
                     avatarContainer.setTitle(PhoneFormat.getInstance().format("+" + currentUser.phone), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), UserObject.getEmojiStatusForDisplay(currentUser), animated);
                 } else {
-                    avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), UserObject.getEmojiStatusForDisplay(currentUser), animated);
+                    avatarContainer.setTitle(org.telegram.messenger.hihigram.HihigramChatRemarks.decorateTitle(dialog_id,
+                            AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser)))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), UserObject.getEmojiStatusForDisplay(currentUser), animated);
                 }
             } else {
-                avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? UserObject.getEmojiStatusForDisplay(currentUser) : null, animated);
+                avatarContainer.setTitle(org.telegram.messenger.hihigram.HihigramChatRemarks.decorateTitle(dialog_id,
+                        AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser)))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? UserObject.getEmojiStatusForDisplay(currentUser) : null, animated);
             }
         }
         if (chatMode == MODE_DEFAULT && !isTopic && !isThreadChat() && !UserObject.isReplyUser(currentUser)) {

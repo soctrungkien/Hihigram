@@ -4,30 +4,13 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
-import org.telegram.ui.hihigram.HihigramAdminToolsActivity;
-import org.telegram.ui.hihigram.HihigramAiHubActivity;
-import org.telegram.ui.hihigram.HihigramCameraActivity;
-import org.telegram.ui.hihigram.HihigramCommunitiesActivity;
-import org.telegram.ui.hihigram.HihigramDeclutterActivity;
-import org.telegram.ui.hihigram.HihigramLinkCleanerActivity;
-import org.telegram.ui.hihigram.HihigramMediaPrivacyActivity;
-import org.telegram.ui.hihigram.HihigramMenuEditorActivity;
-import org.telegram.ui.hihigram.HihigramMessageFiltersActivity;
-import org.telegram.ui.hihigram.HihigramPinnedContentActivity;
-import org.telegram.ui.hihigram.HihigramPipPlaybackActivity;
-import org.telegram.ui.hihigram.HihigramPrivacyCenterActivity;
-import org.telegram.ui.hihigram.HihigramReadingCheckpointsActivity;
-import org.telegram.ui.hihigram.HihigramSendUxActivity;
-import org.telegram.ui.hihigram.HihigramSpeechActivity;
-import org.telegram.ui.hihigram.HihigramUnifiedInboxActivity;
-import org.telegram.ui.hihigram.HihigramVaultActivity;
-import org.telegram.ui.hihigram.HihigramWallpaperActivity;
 
 import tw.nekomimi.nekogram.hihigram.HihigramSettingsPageActivity;
 
 /**
- * Entry screen for the P0/P1 feature suite. Each row opens a dedicated group
- * page; every preference is persisted in nkmrcfg through HihigramPrefs.
+ * Entry screen for the Hihigram P0/P1/P2 feature suite and the 15 new ideas.
+ * Every row opens a dedicated group page; every preference is stored in nkmrcfg
+ * through HihigramPrefs under a Hihigram-prefixed key.
  */
 public class HihigramToolsActivity extends HihigramSettingsPageActivity {
 
@@ -113,6 +96,91 @@ public class HihigramToolsActivity extends HihigramSettingsPageActivity {
                 getString(R.string.HihigramGroupCommunitiesAbout),
                 R.drawable.msg_groups,
                 a -> a.presentFragment(new HihigramCommunitiesActivity()));
+
+        page.header(getString(R.string.HihigramToolsP2Header));
+        page.action(getString(R.string.HihigramP2AppearanceTitle),
+                getString(R.string.HihigramP2AppearanceAbout), R.drawable.msg_theme,
+                a -> a.presentFragment(new HihigramAppearance2Activity()));
+        page.action(getString(R.string.HihigramP2PeerBadgesTitle),
+                getString(R.string.HihigramP2PeerBadgesAbout), R.drawable.msg_sticker,
+                a -> a.presentFragment(new HihigramPeerBadgesActivity()));
+        page.action(getString(R.string.HihigramP2ChatRemarksTitle),
+                getString(R.string.HihigramP2ChatRemarksAbout), R.drawable.msg_edit,
+                a -> a.presentFragment(new HihigramChatRemarksActivity()));
+        page.action(getString(R.string.HihigramP2LocalFirstTitle),
+                getString(R.string.HihigramP2LocalFirstAbout), R.drawable.msg_saved,
+                a -> a.presentFragment(new HihigramLocalFirstActivity()));
+        page.action(getString(R.string.HihigramP2AyuSyncTitle),
+                getString(R.string.HihigramP2AyuSyncAbout), R.drawable.msg_settings,
+                a -> a.presentFragment(new HihigramAyuSyncActivity()));
+        page.action(getString(R.string.HihigramP2CallRecordTitle),
+                getString(R.string.HihigramP2CallRecordAbout), R.drawable.msg_voice_pip,
+                a -> a.presentFragment(new HihigramCallRecordingActivity()));
+        page.action(getString(R.string.HihigramP2GlyphQsTitle),
+                getString(R.string.HihigramP2GlyphQsAbout), R.drawable.msg_notifications,
+                a -> a.presentFragment(new HihigramGlyphQsActivity()));
+        page.action(getString(R.string.HihigramP2Feed2Title),
+                getString(R.string.HihigramP2Feed2About), R.drawable.msg_channel,
+                a -> a.presentFragment(new HihigramFeed2Activity()));
+        page.action(getString(R.string.HihigramP2BackupHubTitle),
+                getString(R.string.HihigramP2BackupHubAbout), R.drawable.msg_saved,
+                a -> a.presentFragment(new HihigramBackupHubActivity()));
+        page.action(getString(R.string.HihigramP2UtilityTitle),
+                getString(R.string.HihigramP2UtilityAbout), R.drawable.msg_settings,
+                a -> a.presentFragment(new HihigramUtilityToolsActivity()));
+        page.action(getString(R.string.HihigramP2ProfileHeaderTitle),
+                getString(R.string.HihigramP2ProfileHeaderAbout), R.drawable.msg_info,
+                a -> a.presentFragment(new HihigramProfileHeaderActivity()));
+        page.action(getString(R.string.HihigramP2SystemTweaksTitle),
+                getString(R.string.HihigramP2SystemTweaksAbout), R.drawable.msg_settings,
+                a -> a.presentFragment(new HihigramSystemTweaksActivity()));
+        page.action(getString(R.string.HihigramP2MiscTweaksTitle),
+                getString(R.string.HihigramP2MiscTweaksAbout), R.drawable.msg_edit,
+                a -> a.presentFragment(new HihigramMiscTweaksActivity()));
+
+        page.header(getString(R.string.HihigramToolsIdeasHeader));
+        page.action(getString(R.string.HihigramIdeaUnifiedPrivacyTitle),
+                getString(R.string.HihigramIdeaUnifiedPrivacyAbout), R.drawable.msg_secret,
+                a -> a.presentFragment(new HihigramPrivacyCenterActivity()));
+        page.action(getString(R.string.HihigramIdeaDeclutterStudioTitle),
+                getString(R.string.HihigramIdeaDeclutterStudioAbout), R.drawable.msg_settings,
+                a -> a.presentFragment(new HihigramDeclutterActivity()));
+        page.action(getString(R.string.HihigramIdeaAiHubTitle),
+                getString(R.string.HihigramIdeaAiHubAbout), R.drawable.ai_chat,
+                a -> a.presentFragment(new HihigramAiHubActivity()));
+        page.action(getString(R.string.HihigramIdeaAutomationTitle),
+                getString(R.string.HihigramIdeaAutomationAbout), R.drawable.msg_settings,
+                a -> a.presentFragment(new HihigramAutomationActivity()));
+        page.action(getString(R.string.HihigramIdeaReader2Title),
+                getString(R.string.HihigramIdeaReader2About), R.drawable.msg_channel,
+                a -> a.presentFragment(new HihigramReader2Activity()));
+        page.action(getString(R.string.HihigramIdeaSyncHubTitle),
+                getString(R.string.HihigramIdeaSyncHubAbout), R.drawable.msg_saved,
+                a -> a.presentFragment(new HihigramSyncHubActivity()));
+        page.action(getString(R.string.HihigramIdeaLinkShieldTitle),
+                getString(R.string.HihigramIdeaLinkShieldAbout), R.drawable.msg_link,
+                a -> a.presentFragment(new HihigramLinkCleanerActivity()));
+        page.action(getString(R.string.HihigramIdeaPlayer2Title),
+                getString(R.string.HihigramIdeaPlayer2About), R.drawable.msg_voice_pip,
+                a -> a.presentFragment(new HihigramPlayer2Activity()));
+        page.action(getString(R.string.HihigramIdeaLocalFirstTitle),
+                getString(R.string.HihigramIdeaLocalFirstAbout), R.drawable.msg_saved,
+                a -> a.presentFragment(new HihigramLocalFirstActivity()));
+        page.action(getString(R.string.HihigramIdeaCamera2Title),
+                getString(R.string.HihigramIdeaCamera2About), R.drawable.camera,
+                a -> a.presentFragment(new HihigramCameraActivity()));
+        page.action(getString(R.string.HihigramIdeaMenuEditorTitle),
+                getString(R.string.HihigramIdeaMenuEditorAbout), R.drawable.msg_edit,
+                a -> a.presentFragment(new HihigramMenuEditorActivity()));
+        page.action(getString(R.string.HihigramIdeaSpeechSubtitlesTitle),
+                getString(R.string.HihigramIdeaSpeechSubtitlesAbout), R.drawable.msg_voice_pip,
+                a -> a.presentFragment(new HihigramSubtitlesActivity()));
+        page.action(getString(R.string.HihigramIdeaCommandPaletteTitle),
+                getString(R.string.HihigramIdeaCommandPaletteAbout), R.drawable.msg_settings,
+                a -> a.presentFragment(new HihigramCommandPaletteActivity()));
+        page.action(getString(R.string.HihigramIdeaMigrationHubTitle),
+                getString(R.string.HihigramIdeaMigrationHubAbout), R.drawable.msg_saved,
+                a -> a.presentFragment(new HihigramMigrationHubActivity()));
         page.info(getString(R.string.HihigramToolsFooter));
     }
 }

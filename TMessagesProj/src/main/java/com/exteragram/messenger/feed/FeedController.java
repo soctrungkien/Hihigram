@@ -857,7 +857,22 @@ public class FeedController implements NotificationCenter.NotificationCenterDele
         for (int i = 0; i < source.size(); i++) {
             result.add(new MessageObject(currentAccount, source.get(i), null, usersById, chatsById, null, null, true, true, 0L, false, false, false, 4));
         }
-        return result;
+        try {
+            ArrayList<MessageObject> filtered = org.telegram.messenger.hihigram.HihigramFeed2.filterMessages(result);
+            if (org.telegram.messenger.hihigram.HihigramFeed2.hideMuted() && !filtered.isEmpty()) {
+                ArrayList<MessageObject> unmuted = new ArrayList<>(filtered.size());
+                MessagesController controller = MessagesController.getInstance(currentAccount);
+                for (MessageObject message : filtered) {
+                    if (message != null && !controller.isDialogMuted(message.getDialogId())) {
+                        unmuted.add(message);
+                    }
+                }
+                filtered = unmuted;
+            }
+            return filtered;
+        } catch (Throwable ignored) {
+            return result;
+        }
     }
 
     public void loadChannels(ChannelsCallback callback) {

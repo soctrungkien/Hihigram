@@ -84,6 +84,27 @@ public class HihigramSpeechActivity extends HihigramSettingsPageActivity {
                 getString(R.string.HihigramSpeechAiPromptTitle),
                 getString(R.string.HihigramSpeechAiPromptAbout),
                 "");
+
+        page.header(getString(R.string.HihigramSubtitlesTitle));
+        page.info(getString(R.string.HihigramSubtitlesInfo));
+        page.toggle(HihigramFeatureKeys.SUB2_ENABLED,
+                getString(R.string.HihigramSubtitlesEnabled),
+                getString(R.string.HihigramSubtitlesEnabledAbout), false);
+        page.choice(HihigramFeatureKeys.SUB2_MODE,
+                getString(R.string.HihigramSubtitlesMode),
+                getString(R.string.HihigramSubtitlesModeAbout),
+                new String[]{
+                        getString(R.string.HihigramSubtitlesModeOffline),
+                        getString(R.string.HihigramSubtitlesModeSystem),
+                        getString(R.string.HihigramSubtitlesModeOnline)
+                },
+                new String[]{org.telegram.messenger.hihigram.HihigramSubtitles.MODE_OFFLINE,
+                        org.telegram.messenger.hihigram.HihigramSubtitles.MODE_SYSTEM,
+                        org.telegram.messenger.hihigram.HihigramSubtitles.MODE_ONLINE},
+                org.telegram.messenger.hihigram.HihigramSubtitles.MODE_OFFLINE);
+        page.action(getString(R.string.HihigramSubtitlesTitle),
+                getString(R.string.HihigramSubtitlesOpenAbout), R.drawable.msg_voice_pip,
+                a -> a.presentFragment(new HihigramSubtitlesActivity()));
     }
 
     @Override

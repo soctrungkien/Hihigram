@@ -204,6 +204,272 @@ public final class HihigramFeatureKeys {
     public static final String IGNORE_MENTIONS = "HihigramIgnoreMentions";
     public static final String SILENCE_NON_CONTACTS = "HihigramSilenceNonContacts";
 
+    // P2-1 Appearance, M3 and liquid glass
+    public static final String APPEARANCE_M3_LIST_STYLE = "HihigramAppearanceM3ListStyle";
+    public static final String APPEARANCE_M3_PLAYER_STYLE = "HihigramAppearanceM3PlayerStyle";
+    public static final String APPEARANCE_M3_QR_STYLE = "HihigramAppearanceM3QrStyle";
+    public static final String APPEARANCE_PLAYER_STYLE = "HihigramAppearancePlayerStyle";
+    public static final String APPEARANCE_PLAYER_CANVAS = "HihigramAppearancePlayerCanvas";
+    public static final String APPEARANCE_PLAYER_LYRICS_STYLE = "HihigramAppearancePlayerLyricsStyle";
+    public static final String APPEARANCE_LIQUID_GLASS = "HihigramAppearanceLiquidGlass";
+    public static final String APPEARANCE_LIQUID_GLASS_ANGLE = "HihigramAppearanceLiquidGlassAngle";
+    public static final String APPEARANCE_LIQUID_GLASS_INTENSITY = "HihigramAppearanceLiquidGlassIntensity";
+    public static final String APPEARANCE_PROFILE_BUBBLE = "HihigramAppearanceProfileBubble";
+    public static final String APPEARANCE_DRAWER_BUBBLE = "HihigramAppearanceDrawerBubble";
+
+    // P2-2 Peer badges
+    public static final String PEER_BADGES_ENABLED = "HihigramPeerBadgesEnabled";
+    public static final String PEER_BADGES_MASK = "HihigramPeerBadgesMask";
+    public static final String PEER_BADGES_SURFACE = "HihigramPeerBadgesSurface";
+
+    // P2-4 Chat remarks
+    public static final String CHAT_REMARKS_ENABLED = "HihigramChatRemarksEnabled";
+    public static final String CHAT_REMARKS_MAP = "HihigramChatRemarksMap";
+
+    // P2-5 Local-only overrides
+    public static final String LOCAL_PINNED_CHATS = "HihigramLocalPinnedChats";
+    public static final String LOCAL_UNLIMITED_FOLDERS = "HihigramLocalUnlimitedFolders";
+    public static final String LOCAL_FOLDER_ORDER = "HihigramLocalFolderOrder";
+    public static final String LOCAL_FOLDER_TAGS = "HihigramLocalFolderTags";
+    public static final String LOCAL_FAVED_STICKERS = "HihigramLocalFavedStickers";
+    public static final String LOCAL_PREMIUM_OVERRIDE = "HihigramLocalPremiumOverride";
+    public static final String LOCAL_STARS_BALANCE = "HihigramLocalStarsBalance";
+    public static final String LOCAL_INLINE_RULES = "HihigramLocalInlineRules";
+
+    // P2-6 AyuSync read state, WAL and kill button
+    public static final String AYU_SYNC_ENABLED = "HihigramAyuSyncEnabled";
+    public static final String AYU_SYNC_ENDPOINT = "HihigramAyuSyncEndpoint";
+    public static final String AYU_SYNC_TOKEN = "HihigramAyuSyncToken";
+    public static final String AYU_SYNC_READ_STATE = "HihigramAyuSyncReadState";
+    public static final String AYU_SYNC_WAL = "HihigramAyuSyncWal";
+    public static final String AYU_SYNC_WAL_MODE = "HihigramAyuSyncWalMode";
+    public static final String AYU_SYNC_KILL_BUTTON = "HihigramAyuSyncKillButton";
+    public static final String AYU_SYNC_KILL_CONFIRM = "HihigramAyuSyncKillConfirm";
+    public static final String AYU_SYNC_LAST_SYNC = "HihigramAyuSyncLastSync";
+    public static final String AYU_SYNC_LAST_STATE = "HihigramAyuSyncLastState";
+
+    // P2-7 Call recording
+    public static final String CALL_RECORD_ENABLED = "HihigramCallRecordEnabled";
+    public static final String CALL_RECORD_MODE = "HihigramCallRecordMode";
+    public static final String CALL_RECORD_FORMAT = "HihigramCallRecordFormat";
+    public static final String CALL_RECORD_NOTICE = "HihigramCallRecordNotice";
+    public static final String CALL_RECORD_KEEP_DAYS = "HihigramCallRecordKeepDays";
+    public static final String CALL_RECORD_LAST_PATH = "HihigramCallRecordLastPath";
+
+    // P2-8 Glyph notifications and Quick Settings tile
+    public static final String GLYPH_NOTIFICATIONS_ENABLED = "HihigramGlyphNotificationsEnabled";
+    public static final String GLYPH_PATTERN = "HihigramGlyphPattern";
+    public static final String GLYPH_ACCENT_COLOR = "HihigramGlyphAccentColor";
+    public static final String QS_TILE_ENABLED = "HihigramQsTileEnabled";
+    public static final String QS_TILE_PROXY = "HihigramQsTileProxy";
+    public static final String QS_TILE_GHOST = "HihigramQsTileGhost";
+    public static final String QS_TILE_ANONYMOUS = "HihigramQsTileAnonymous";
+
+    // P2-9 Feed 2.0
+    public static final String FEED_CATEGORIES = "HihigramFeedCategories";
+    public static final String FEED_SOURCE_MODE = "HihigramFeedSourceMode";
+    public static final String FEED_UNREAD_BADGE = "HihigramFeedUnreadBadge";
+    public static final String FEED_HIDE_MUTED = "HihigramFeedHideMuted";
+    public static final String FEED_MIN_FORWARD = "HihigramFeedMinForward";
+    public static final String FEED_KEYWORD_FILTER = "HihigramFeedKeywordFilter";
+    public static final String FEED_AUTO_MARK_READ = "HihigramFeedAutoMarkRead";
+
+    // P2-10 Export/import and backup hub
+    public static final String BACKUP_HUB_PROVIDER = "HihigramBackupHubProvider";
+    public static final String BACKUP_HUB_WEBDAV_URL = "HihigramBackupHubWebdavUrl";
+    public static final String BACKUP_HUB_WEBDAV_USER = "HihigramBackupHubWebdavUser";
+    public static final String BACKUP_HUB_WEBDAV_PASS = "HihigramBackupHubWebdavPass";
+    public static final String BACKUP_HUB_SELFHOST_URL = "HihigramBackupHubSelfhostUrl";
+    public static final String BACKUP_HUB_API_KEY = "HihigramBackupHubApiKey";
+    public static final String BACKUP_HUB_ENCRYPT = "HihigramBackupHubEncrypt";
+    public static final String BACKUP_HUB_PASSPHRASE = "HihigramBackupHubPassphrase";
+    public static final String BACKUP_HUB_AUTO_INTERVAL = "HihigramBackupHubAutoInterval";
+    public static final String BACKUP_HUB_LAST_AT = "HihigramBackupHubLastAt";
+    public static final String BACKUP_HUB_VERSIONS = "HihigramBackupHubVersions";
+    public static final String BACKUP_HUB_EXPORT_FORMAT = "HihigramBackupHubExportFormat";
+    public static final String BACKUP_CHAT_EXPORT_FORMAT = "HihigramBackupChatExportFormat";
+    public static final String BACKUP_HUB_SETTINGS_SNAPSHOT = "HihigramBackupHubSettingsSnapshot";
+
+    // P2-11 Utility tools
+    public static final String UTIL_DUPLICATE_SCAN = "HihigramUtilDuplicateScan";
+    public static final String UTIL_DOWNLOAD_RETENTION_DAYS = "HihigramUtilDownloadRetentionDays";
+    public static final String UTIL_BATCH_LEAVE_CONFIRM = "HihigramUtilBatchLeaveConfirm";
+    public static final String UTIL_SECURITY_CHECK = "HihigramUtilSecurityCheck";
+    public static final String UTIL_QUICKSHARE_SAFE_PATH = "HihigramUtilQuickShareSafePath";
+    public static final String UTIL_LAST_SCAN_RESULT = "HihigramUtilLastScanResult";
+    public static final String UTIL_LAST_CLEANUP_AT = "HihigramUtilLastCleanupAt";
+    public static final String UTIL_CHANNEL_LEAVE_LIST = "HihigramUtilChannelLeaveList";
+
+    // P2-12 Profile and header
+    public static final String PROFILE_CUSTOM_APP_TITLE = "HihigramProfileCustomAppTitle";
+    public static final String PROFILE_APP_IDENTITY_NAME = "HihigramProfileAppIdentityName";
+    public static final String PROFILE_GROUP_CONTACTS_FIRST = "HihigramProfileGroupContactsFirst";
+    public static final String PROFILE_ID_DATE_ESTIMATOR = "HihigramProfileIdDateEstimator";
+    public static final String PROFILE_OBSERVED_LAST_SEEN = "HihigramProfileObservedLastSeen";
+    public static final String PROFILE_LAST_SEEN_SOURCE = "HihigramProfileLastSeenSource";
+
+    // P2-14 System tweaks and translator 2.0
+    public static final String SYS_DISABLE_HAPTIC = "HihigramSysDisableHaptic";
+    public static final String SYS_DISABLE_NEXT_CHANNEL = "HihigramSysDisableNextChannel";
+    public static final String SYS_DISABLE_PREDICTIVE_BACK = "HihigramSysDisablePredictiveBack";
+    public static final String SYS_HIDE_UPDATE_APP = "HihigramSysHideUpdateApp";
+    public static final String SYS_QUIET_CONTACTS_NAG = "HihigramSysQuietContactsNag";
+    public static final String SYS_SUPPRESS_LANGUAGE_POPUP = "HihigramSysSuppressLanguagePopup";
+    public static final String SYS_TRANSLATOR_BUBBLE = "HihigramSysTranslatorBubble";
+    public static final String SYS_TRANSLATOR_COMPOSE = "HihigramSysTranslatorCompose";
+    public static final String SYS_TRANSLATOR_ON_DEVICE = "HihigramSysTranslatorOnDevice";
+    public static final String SYS_TRANSLATOR_AUTO_DETECT = "HihigramSysTranslatorAutoDetect";
+    public static final String SYS_FORCE_IPV6 = "HihigramSysForceIpv6";
+    public static final String SYS_ACTIVE_NOISE_SUPPRESSION = "HihigramSysActiveNoiseSuppression";
+    public static final String SYS_ACCENT_NOTIFICATION_COLOR = "HihigramSysAccentNotificationColor";
+    public static final String SYS_BRAILLE_SPOILER = "HihigramSysBrailleSpoiler";
+    public static final String SYS_OOM_HANDLER = "HihigramSysOomHandler";
+    public static final String SYS_BRANDED_SCREENSHOTS = "HihigramSysBrandedScreenshots";
+    public static final String SYS_EDGE_TO_EDGE = "HihigramSysEdgeToEdge";
+    public static final String SYS_SLOW_NETWORK = "HihigramSysSlowNetwork";
+
+    // P2-15 Miscellaneous micro features
+    public static final String MISC_CUSTOM_GREAT = "HihigramMiscCustomGreat";
+    public static final String MISC_CUSTOM_POOR = "HihigramMiscCustomPoor";
+    public static final String MISC_CUSTOM_CHANNEL_LABEL = "HihigramMiscCustomChannelLabel";
+    public static final String MISC_CUSTOM_ARTWORK_API = "HihigramMiscCustomArtworkApi";
+    public static final String MISC_CUSTOM_IP_STRATEGY = "HihigramMiscCustomIpStrategy";
+    public static final String MISC_FAKE_HIGH_PERFORMANCE = "HihigramMiscFakeHighPerformance";
+    public static final String MISC_FORCE_VIDEO_REWIND = "HihigramMiscForceVideoRewind";
+    public static final String MISC_OPEN_URL_BOT_WEBVIEW_REGEX = "HihigramMiscOpenUrlBotWebviewRegex";
+    public static final String MISC_QUICK_TOGGLE_ANONYMOUS = "HihigramMiscQuickToggleAnonymous";
+    public static final String MISC_COMMUNITY_AVATAR_TAP = "HihigramMiscCommunityAvatarTap";
+    public static final String MISC_COLORED_ADMIN_TITLE = "HihigramMiscColoredAdminTitle";
+    public static final String MISC_DELETED_GIFTS = "HihigramMiscDeletedGifts";
+
+    // New idea 1: unified privacy center
+    public static final String PRIVACY_PRESET = "HihigramPrivacyPreset";
+    public static final String PRIVACY_BIOMETRIC_UNLOCK = "HihigramPrivacyBiometricUnlock";
+    public static final String PRIVACY_PASSPHRASE_VAULT = "HihigramPrivacyPassphraseVault";
+    public static final String PRIVACY_PORTABLE_BACKUP = "HihigramPrivacyPortableBackup";
+    public static final String PRIVACY_GHOST_LINK = "HihigramPrivacyGhostLink";
+    public static final String PRIVACY_SCREENSHOT_GUARD = "HihigramPrivacyScreenshotGuard";
+    public static final String PRIVACY_APP_LOCK_TIMEOUT = "HihigramPrivacyAppLockTimeout";
+
+    // New idea 2: Declutter Studio
+    public static final String DECLUTTER_MINIMAL_MODE = "HihigramDeclutterMinimalMode";
+    public static final String DECLUTTER_HIDE_EXTRA_ADS = "HihigramDeclutterHideExtraAds";
+    public static final String DECLUTTER_HIDE_PREMIUM_CLUTTER = "HihigramDeclutterHidePremiumClutter";
+    public static final String DECLUTTER_LAST_PRESET = "HihigramDeclutterLastPreset";
+
+    // New idea 3: unified AI Hub
+    public static final String AI_PROVIDER = "HihigramAiProvider";
+    public static final String AI_MODEL_NAME = "HihigramAiModelName";
+    public static final String AI_SUMMARY_PROMPT = "HihigramAiSummaryPrompt";
+    public static final String AI_STT_LANGUAGE = "HihigramAiSttLanguage";
+    public static final String AI_MCP_TOOLS = "HihigramAiMcpTools";
+    public static final String AI_HISTORY_JSON = "HihigramAiHistoryJson";
+    public static final String AI_QUOTE_TEMPLATE = "HihigramAiQuoteTemplate";
+    public static final String AI_AUTO_SUMMARY = "HihigramAiAutoSummary";
+
+    // New idea 4: Automation Studio
+    public static final String AUTOMATION_ENABLED = "HihigramAutomationEnabled";
+    public static final String AUTOMATION_RULES = "HihigramAutomationRules";
+    public static final String AUTOMATION_DRY_RUN = "HihigramAutomationDryRun";
+    public static final String AUTOMATION_LOG = "HihigramAutomationLog";
+    public static final String AUTOMATION_MAX_PER_CHAT = "HihigramAutomationMaxPerChat";
+    public static final String AUTOMATION_COOLDOWN = "HihigramAutomationCooldownSeconds";
+    public static final String AUTOMATION_QUIET_START = "HihigramAutomationQuietStart";
+    public static final String AUTOMATION_QUIET_END = "HihigramAutomationQuietEnd";
+    public static final String AUTOMATION_LAST_RUN = "HihigramAutomationLastRun";
+    public static final String AUTOMATION_TEMPLATES = "HihigramAutomationTemplates";
+
+    // New idea 5/8: Reader 2.0
+    public static final String READER2_MEDIA_BOOKMARKS = "HihigramReader2MediaBookmarks";
+    public static final String READER2_SPOILER_COLLAPSE = "HihigramReader2SpoilerCollapse";
+    public static final String READER2_BUBBLE_STYLE = "HihigramReader2BubbleStyle";
+    public static final String READER2_FEED_PRUNER = "HihigramReader2FeedPruner";
+    public static final String READER2_QUICK_TRANSLATE = "HihigramReader2QuickTranslate";
+    public static final String READER2_CONTINUOUS = "HihigramReader2Continuous";
+    public static final String READER2_TTS_AUTO_NEXT = "HihigramReader2TtsAutoNext";
+    public static final String READER2_FEED_KEYWORDS = "HihigramReader2FeedKeywords";
+
+    // New idea 6: Sync & Backup Hub
+    public static final String SYNC_HUB_PROVIDER = "HihigramSyncHubProvider";
+    public static final String SYNC_HUB_WEBDAV_URL = "HihigramSyncHubWebdavUrl";
+    public static final String SYNC_HUB_WEBDAV_USER = "HihigramSyncHubWebdavUser";
+    public static final String SYNC_HUB_WEBDAV_PASS = "HihigramSyncHubWebdavPass";
+    public static final String SYNC_HUB_SELFHOST_URL = "HihigramSyncHubSelfhostUrl";
+    public static final String SYNC_HUB_TOKEN = "HihigramSyncHubToken";
+    public static final String SYNC_HUB_VERSIONING = "HihigramSyncHubVersioning";
+    public static final String SYNC_HUB_VERSIONS = "HihigramSyncHubVersions";
+    public static final String SYNC_HUB_READ_STATE = "HihigramSyncHubReadState";
+    public static final String SYNC_HUB_QR_PAIRING = "HihigramSyncHubQrPairing";
+    public static final String SYNC_HUB_AUTO_BACKUP = "HihigramSyncHubAutoBackup";
+    public static final String SYNC_HUB_ENCRYPT = "HihigramSyncHubEncrypt";
+    public static final String SYNC_HUB_LAST_AT = "HihigramSyncHubLastAt";
+
+    // New idea 7: Link & Network Shield
+    public static final String LINK_SHIELD_PROXY_GUARD = "HihigramLinkShieldProxyGuard";
+    public static final String LINK_SHIELD_LOG_UI = "HihigramLinkShieldLogUi";
+    public static final String LINK_SHIELD_ALLOWLIST = "HihigramLinkShieldAllowlist";
+    public static final String LINK_SHIELD_STRICT = "HihigramLinkShieldStrict";
+    public static final String LINK_SHIELD_LAST_RESOLVED = "HihigramLinkShieldLastResolved";
+    public static final String LINK_SHIELD_VPN_GUARD = "HihigramLinkShieldVpnGuard";
+
+    // New idea 9: Player 2.0
+    public static final String PLAYER2_STYLE = "HihigramPlayer2Style";
+    public static final String PLAYER2_DECODER = "HihigramPlayer2Decoder";
+    public static final String PLAYER2_PARTICLES = "HihigramPlayer2Particles";
+    public static final String PLAYER2_RHYTHM = "HihigramPlayer2Rhythm";
+    public static final String PLAYER2_VOICE_TO_MUSIC = "HihigramPlayer2VoiceToMusic";
+    public static final String PLAYER2_LYRICS_SIZE = "HihigramPlayer2LyricsSize";
+    public static final String PLAYER2_SEEK_STEP = "HihigramPlayer2SeekStep";
+    public static final String PLAYER2_CANVAS_STYLE = "HihigramPlayer2CanvasStyle";
+
+    // New idea 10: Local-first layer
+    public static final String LOCAL_FIRST_ENABLED = "HihigramLocalFirstEnabled";
+    public static final String LOCAL_FIRST_WARN_SYNC = "HihigramLocalFirstWarnSync";
+    public static final String LOCAL_FIRST_NOTE = "HihigramLocalFirstNote";
+
+    // New idea 11: Camera 2.0
+    public static final String CAMERA2_PRESET = "HihigramCamera2Preset";
+    public static final String CAMERA2_ZOOM = "HihigramCamera2Zoom";
+    public static final String CAMERA2_FALLBACK_SAFE = "HihigramCamera2FallbackSafe";
+    public static final String CAMERA2_PRO_MODE = "HihigramCamera2ProMode";
+    public static final String CAMERA2_HDR = "HihigramCamera2Hdr";
+
+    // New idea 12: Menu & Action Bar Editor
+    public static final String MENU2_REORDER = "HihigramMenu2Reorder";
+    public static final String MENU2_PER_CHAT_TYPE = "HihigramMenu2PerChatType";
+    public static final String MENU2_BLUR = "HihigramMenu2Blur";
+    public static final String MENU2_SEARCH = "HihigramMenu2Search";
+    public static final String MENU2_ORDER_CHAT = "HihigramMenu2OrderChat";
+    public static final String MENU2_ORDER_MESSAGE = "HihigramMenu2OrderMessage";
+    public static final String MENU2_ORDER_CHAT_TYPE = "HihigramMenu2OrderChatType";
+
+    // New idea 13: Speech & Subtitles offline
+    public static final String SUB2_ENABLED = "HihigramSub2Enabled";
+    public static final String SUB2_MODE = "HihigramSub2Mode";
+    public static final String SUB2_LANGUAGE = "HihigramSub2Language";
+    public static final String SUB2_AUTO_TRANSCRIBE = "HihigramSub2AutoTranscribe";
+    public static final String SUB2_PROVIDER = "HihigramSub2Provider";
+    public static final String SUB2_AUTO_TRANSLATE = "HihigramSub2AutoTranslate";
+    public static final String SUB2_FONT_SIZE = "HihigramSub2FontSize";
+
+    // New idea 14: Command Palette / Quick Actions
+    public static final String CMDPAL_ENABLED = "HihigramCmdPalEnabled";
+    public static final String CMDPAL_SHORTCUT = "HihigramCmdPalShortcut";
+    public static final String CMDPAL_ACTIONS = "HihigramCmdPalActions";
+    public static final String CMDPAL_RECENT = "HihigramCmdPalRecent";
+    public static final String CMDPAL_TILE = "HihigramCmdPalTile";
+    public static final String CMDPAL_ANONYMOUS = "HihigramCmdPalAnonymous";
+
+    // New idea 15: Migration Hub
+    public static final String MIGRATION_SOURCE = "HihigramMigrationSource";
+    public static final String MIGRATION_VERSION_CHECK = "HihigramMigrationVersionCheck";
+    public static final String MIGRATION_ROLLBACK = "HihigramMigrationRollback";
+    public static final String MIGRATION_LAST_EXPORT = "HihigramMigrationLastExport";
+    public static final String MIGRATION_AYU_DB_PATH = "HihigramMigrationAyuDbPath";
+    public static final String MIGRATION_DRY_RUN = "HihigramMigrationDryRun";
+    public static final String MIGRATION_AUTO_BACKUP = "HihigramMigrationAutoBackup";
+    public static final String MIGRATION_LAST_RESULT = "HihigramMigrationLastResult";
+
     // Shared internal/state keys
     public static final String VERSION_SEEN = "HihigramToolsVersionSeen";
     public static final String AI_KEY_ROTATION_INDEX = "HihigramAiKeyRotationIndex";
